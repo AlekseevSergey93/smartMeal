@@ -58,7 +58,7 @@ flowchart LR
     I --> J[скачивание фото]
 ```
 
-- Адаптеры: `RecipeSourceAdapter` → `EdaRuAdapter`, `AllrecipesAdapter` (allrecipes по умолчанию выключен, см. ADR-4).
+- Адаптеры: `RecipeSourceAdapter` → `EdaRuAdapter`, `AllrecipesAdapter` (Allrecipes включён в конфигурацию проекта на основании подтверждения владельца о наличии письменного разрешения; см. ADR-4).
 - `raw_recipe(id, source, url, payload jsonb, http_status, status, error, recipe_id, fetched_at, parsed_at)` хранит JSON-LD рецепта и позволяет перезапускать парсинг без повторного обхода. Статусы: `FETCHED`, `NO_RECIPE` (страница без JSON-LD или 404 — больше не запрашивается), `FETCH_FAILED` (повторяется при следующем обходе), `PARSED`, `PARSE_FAILED`.
 - Форматы строк ингредиентов: «название, количество» (eda.ru: «Сербская брынза, 40 г», «Соль, 1 по вкусу») и «количество единица название» (allrecipes: «1 (14.5 ounce) can diced tomatoes»).
 - Сопоставление (временно, до LLM в фазе 7): словарь названий и алиасов `ingredient_alias`; слова сравниваются с учётом словоформ, побеждает самый специфичный термин («красный лук» сильнее «лук»). Отчёт импорта показывает долю несопоставленных строк и самые частые из них — кандидаты в алиасы.

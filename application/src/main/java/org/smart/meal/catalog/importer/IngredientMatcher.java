@@ -29,6 +29,8 @@ public class IngredientMatcher {
             "и", "в", "с", "со", "для", "на", "из", "по", "или", "а", "к",
             "and", "or", "of", "the", "for", "a", "an", "to", "in", "with");
 
+    private static final double SIMILAR_WORD_WEIGHT = 0.5;
+
     private final Map<String, List<Term>> termsByLocale = new HashMap<>();
     private final Map<String, Ingredient> exact = new HashMap<>();
 
@@ -52,15 +54,29 @@ public class IngredientMatcher {
     }
 
     public Optional<Ingredient> match(String name, AppLocale locale) {
+        return matchWithCoverage(name, locale).map(Match::ingredient);
+    }
+
+    /**
+     * Like {@link #match}, with the share of the significant words of {@code name} covered by the matched
+     * term (1 for an exact match of the whole name). A word matched only by a similar form counts as half a
+     * word: the crude stemming is right for "tomatoes" ~ "tomato", but also gives "peach" ~ "peas".
+     */
+    public Optional<Match> matchWithCoverage(String name, AppLocale locale) {
         List<String> lineWords = words(name);
         if (lineWords.isEmpty()) {
             return Optional.empty();
         }
         Ingredient exactMatch = exact.get(locale.code() + ':' + String.join(" ", lineWords));
         if (exactMatch != null) {
-            return Optional.of(exactMatch);
+            return Optional.of(new Match(exactMatch, 1.0));
         }
+        return bestTerm(lineWords, locale).map(found -> new Match(found.term().ingredient(),
+                (found.exactWords() + SIMILAR_WORD_WEIGHT * (found.term().words().size() - found.exactWords()))
+                        / lineWords.size()));
+    }
 
+    private Optional<TermMatch> bestTerm(List<String> lineWords, AppLocale locale) {
         Term best = null;
         int bestExact = -1;
         for (Term term : termsByLocale.getOrDefault(locale.code(), List.of())) {
@@ -76,7 +92,13 @@ public class IngredientMatcher {
                 bestExact = exactWords;
             }
         }
-        return Optional.ofNullable(best).map(Term::ingredient);
+        return best == null ? Optional.empty() : Optional.of(new TermMatch(best, bestExact));
+    }
+
+    private record TermMatch(Term term, int exactWords) {
+    }
+
+    public record Match(Ingredient ingredient, double coverage) {
     }
 
     private static boolean isBetter(Term term, int exactWords, Term best, int bestExact) {

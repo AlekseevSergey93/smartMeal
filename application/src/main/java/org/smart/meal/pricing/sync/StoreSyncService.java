@@ -1,0 +1,167 @@
+package org.smart.meal.pricing.sync;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.smart.meal.pricing.PricesUpdated;
+import org.smart.meal.pricing.domain.ScrapeRun;
+import org.smart.meal.pricing.domain.ScrapeRunRepository;
+import org.smart.meal.pricing.domain.Store;
+import org.smart.meal.pricing.domain.StoreRepository;
+import org.smart.meal.pricing.scraper.ScrapedProduct;
+import org.smart.meal.pricing.scraper.StoreScraper;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * Synchronization of one store (docs/domain/pricing.md, ADR-5):
+ * {@code scrape_run RUNNING} → scraper → {@code store_product_snapshot} → sanity check → new and returned →
+ * disappeared → prices + history (one transaction) → {@code SUCCESS} + {@link PricesUpdated}.
+ * A scraper error marks the run {@code FAILED}, a failed sanity check {@code ABORTED}; products are not
+ * changed in both cases. The snapshot is kept in every case for re-processing (NFR-05).
+ */
+@Service
+public class StoreSyncService {
+
+    private static final Logger log = LoggerFactory.getLogger(StoreSyncService.class);
+
+    private final List<StoreScraper> scrapers;
+    private final StoreRepository stores;
+    private final ScrapeRunRepository runs;
+    private final SyncSteps steps;
+    private final PricingProperties properties;
+    private final TransactionTemplate transactions;
+    private final ApplicationEventPublisher events;
+
+    public StoreSyncService(List<StoreScraper> scrapers, StoreRepository stores, ScrapeRunRepository runs,
+                            SyncSteps steps, PricingProperties properties, TransactionTemplate transactions,
+                            ApplicationEventPublisher events) {
+        this.scrapers = scrapers;
+        this.stores = stores;
+        this.runs = runs;
+        this.steps = steps;
+        this.properties = properties;
+        this.transactions = transactions;
+        this.events = events;
+    }
+
+    /** Synchronizes the store with its scraper; never throws for scraper or sanity problems (see the run). */
+    public SyncOutcome sync(String storeCode) {
+        StoreScraper scraper = scrapers.stream()
+                .filter(s -> s.storeCode().equalsIgnoreCase(storeCode))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("No scraper for store " + storeCode));
+        return sync(scraper);
+    }
+
+    /** Synchronizes the store with the given scraper (tests, manual re-runs). */
+    public SyncOutcome sync(StoreScraper scraper) {
+        Store store = stores.findByCode(scraper.storeCode())
+                .orElseThrow(() -> new IllegalArgumentException("Unknown store " + scraper.storeCode()));
+        if (!store.isEnabled()) {
+            throw new IllegalStateException("Store " + store.getCode() + " is disabled");
+        }
+        ScrapeRun started = transactions.execute(tx -> runs.save(new ScrapeRun(store.getId(), OffsetDateTime.now())));
+        UUID runId = started.getId();
+        log.info("Sync of store {} started, run {}", store.getCode(), runId);
+
+        List<ScrapedProduct> products;
+        try {
+            products = unique(scraper.scrape(), store.getCode());
+        } catch (Exception e) {
+            log.error("Scraper of store {} failed, run {}", store.getCode(), runId, e);
+            return finish(runId, run -> run.fail("Scraper failed: " + describe(e), OffsetDateTime.now()));
+        }
+
+        SyncOutcome outcome;
+        try {
+            transactions.executeWithoutResult(tx -> steps.insertSnapshot(runId, store.getId(), products));
+            outcome = transactions.execute(tx -> diff(store, runId, products.size()));
+        } catch (RuntimeException e) {
+            log.error("Sync of store {} failed, run {}: no changes saved", store.getCode(), runId, e);
+            outcome = finish(runId, run -> run.fail("Sync failed: " + describe(e), OffsetDateTime.now()));
+        }
+        deleteOldSnapshots();
+        log.info("Sync of store {} finished: {}", store.getCode(), outcome);
+        return outcome;
+    }
+
+    /** Sanity check and the diff steps, all in the caller's transaction. */
+    private SyncOutcome diff(Store store, UUID runId, int found) {
+        ScrapeRun run = runs.findById(runId).orElseThrow();
+        int active = steps.countActive(store.getId());
+        int missing = steps.countMissing(store.getId(), runId);
+        Optional<String> violation = SanityCheck.violation(found, active, missing,
+                properties.sync().maxDisappearRatio());
+        if (violation.isPresent()) {
+            log.error("Sync of store {} aborted, nothing changed: {}", store.getCode(), violation.get());
+            run.abort(found, violation.get(), OffsetDateTime.now());
+            return outcome(run);
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+        int added = steps.insertNew(runId, now) + steps.restoreReturned(runId);
+        int removed = steps.markMissing(store.getId(), runId);
+        int priceChanged = steps.updatePrices(runId, now);
+        steps.refreshSeen(runId, now);
+        run.succeed(found, added, removed, priceChanged, OffsetDateTime.now());
+        events.publishEvent(new PricesUpdated(store.getId(), store.getCode(), runId, added, removed, priceChanged));
+        return outcome(run);
+    }
+
+    private SyncOutcome finish(UUID runId, Consumer<ScrapeRun> change) {
+        return transactions.execute(tx -> {
+            ScrapeRun run = runs.findById(runId).orElseThrow();
+            change.accept(run);
+            return outcome(run);
+        });
+    }
+
+    /** Old snapshots are only diagnostics: a failure to delete them does not affect the run. */
+    private void deleteOldSnapshots() {
+        try {
+            int deleted = transactions.execute(tx -> steps.deleteSnapshotsBefore(
+                    OffsetDateTime.now().minus(properties.sync().snapshotRetention())));
+            if (deleted > 0) {
+                log.info("Deleted {} snapshot rows older than {}", deleted, properties.sync().snapshotRetention());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Old snapshots were not deleted", e);
+        }
+    }
+
+    /** A product listed twice (several categories of the source) is kept once, the first occurrence wins. */
+    private static List<ScrapedProduct> unique(List<ScrapedProduct> scraped, String storeCode) {
+        Map<String, ScrapedProduct> byId = new LinkedHashMap<>();
+        for (ScrapedProduct product : scraped) {
+            byId.putIfAbsent(product.externalId(), product);
+        }
+        if (byId.size() < scraped.size()) {
+            log.info("Store {}: {} duplicate products in the scrape ignored", storeCode, scraped.size() - byId.size());
+        }
+        return new ArrayList<>(byId.values());
+    }
+
+    private static String describe(Exception e) {
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
+    private static SyncOutcome outcome(ScrapeRun run) {
+        return new SyncOutcome(run.getId(), run.getStatus(), nullToZero(run.getItemsFound()),
+                nullToZero(run.getAdded()), nullToZero(run.getRemoved()), nullToZero(run.getPriceChanged()),
+                run.getError());
+    }
+
+    private static int nullToZero(Integer value) {
+        return value == null ? 0 : value;
+    }
+}

@@ -2,52 +2,75 @@
 
 ## Сущности
 
-**`store`**: id, code, name, type (`ONLINE`, `OFFLINE`), base_url, delivery_fee, free_delivery_from, min_order, enabled.
+**`store`**: id, code, name, type, locale, base_url, delivery_fee, free_delivery_from, min_order, enabled.
+- `type`: `ONLINE`, `OFFLINE` или `REFERENCE`. `REFERENCE` — справочный источник цен по рынку Кипра (e-kalathi). Он участвует в оценке стоимости блюд и доступности рецептов, но это не магазин, где покупают: в оптимизации корзины (фаза 6) его не учитываем.
+- `locale` — язык названий товаров на источнике (`en`, `el`).
+- Строки магазинов создаются миграциями. Параметры доставки заполняются в фазе 6.
 
 **`store_product`**
 
 | Поле | Описание |
 |---|---|
 | id | UUID |
-| store_id, external_id | уникальная пара; `external_id` — ID/SKU товара на сайте |
-| name_original | название как в магазине (часто греческое) |
-| name_en | перевод на английский |
-| url | ссылка на карточку товара |
-| pack_qty, pack_unit | фасовка (500, `G`) |
+| store_id, external_id | уникальная пара; `external_id` — ID/SKU товара на источнике |
+| name_original | название как на источнике (может быть греческим) |
+| name_en | английское название: копия для англоязычных источников или машинный перевод |
+| brand | бренд, если источник отдаёт его отдельно (Metro) |
+| category | раздел источника («Drinks / WINE»): контекст для модерации, нон-фуд не сопоставляется |
+| url | ссылка на карточку товара; у Metro — страница акций, у e-kalathi — нет |
+| pack_qty, pack_unit | фасовка: `G`, `ML`, `PCS` (кг и л приводятся к г и мл) |
 | regular_price | обычная цена, EUR |
-| promo_price, promo_label, promo_until | скидка: цена, тип («1+1», «-30%»), срок |
-| ingredient_id | сопоставленный ингредиент, nullable |
-| match_confidence, match_status | `AUTO`, `CONFIRMED`, `REJECTED`, `PENDING` |
+| promo_price, promo_label, promo_until | скидка: цена, метка («-21%», «1+1»), последний день |
+| ingredient_id | сопоставленный (или предложенный для `PENDING`) ингредиент, nullable |
+| match_confidence, match_status | `NULL` (ещё не обработан), `AUTO`, `PENDING`, `CONFIRMED`, `REJECTED` |
 | is_deleted | товар пропал из выгрузки |
 | first_seen_at, last_seen_at | |
 
-Переводы на RU: `store_product_i18n`. Название для показа берётся из сопоставленного ингредиента или переводится.
+Переводы на RU: `store_product_i18n`. Таблица создана, но пока не заполняется. Название для показа берётся из сопоставленного ингредиента или из `name_en`.
 
-**`price_history`**: store_product_id, regular_price, promo_price, captured_at.
-**`scrape_run`**: id, store_id, started_at, finished_at, status (`RUNNING`, `SUCCESS`, `FAILED`, `ABORTED`), items_found, added, removed, price_changed, error.
-**`store_product_snapshot`**: run_id, store_id, external_id, name, url, pack, regular_price, promo_price, promo_label, promo_until.
+**`price_history`**: store_product_id, regular_price, promo_price, captured_at. Строка пишется при первом появлении товара и при каждом изменении обычной или акционной цены.
+
+**`scrape_run`**: id, store_id, started_at, finished_at, status (`RUNNING`, `SUCCESS`, `FAILED`, `ABORTED`), items_found, added (новые и вернувшиеся), removed, price_changed, error.
+
+**`store_product_snapshot`**: run_id, store_id, external_id, name, brand, category, url, pack, regular_price, promo_price, promo_label, promo_until.
 
 ## Эффективная цена
-`effective_price = promo_price`, если `promo_price` задана и `promo_until ≥ today`, иначе `regular_price`.
+`effective_price = promo_price`, если акция идёт, иначе `regular_price`. Акция идёт, если:
+- `promo_price` задана и меньше `regular_price`;
+- и `promo_until ≥ today` или `promo_until` не задан.
 
-## Источники
-- Онлайн-каталоги супермаркетов Лимасола (Alphamega, Sklavenitis, Papantoniou, Metro и др.). Список уточняется в фазе 5.
-- Офлайн-магазины (например, Lidl) напрямую не сканируются. Варианты: государственный сервис цен e-kalathi (формат и условия нужно проверить), агрегаторы доставки (Wolt / Bolt Market), ручной ввод.
-- Скраперы: интерфейс `StoreScraper` → `List<ScrapedProduct>`; Jsoup или Playwright.
+Акция без даты окончания считается действующей: источник показывает её сейчас, а ежедневная синхронизация снимет её, когда она исчезнет.
+
+## Источники (проверено 12.2026)
+
+| Источник | Что есть | Решение |
+|---|---|---|
+| **METRO** (2 магазина в Лимасоле) | `metro.com.cy/en/current_offers`: в HTML встроен JSON `window.METRO_OFFERS`, ~1700 позиций. Есть цена до и после скидки, метка, дата окончания, цена за кг/л, раздел, бренд, артикул (в имени файла фото) | `MetroOffersScraper`, магазин `METRO` |
+| **e-kalathi.gov.cy** (государственный сервис цен) | Публичный JSON API `…/ekalathi-website-server/api/fetch-product-list`, ~480 базовых товаров. Публично доступна только **минимальная цена по всем сетям** (`startPrice`). Цены по сетям требуют авторизации, эндпоинт истории цен (`fetch-product-price-diagram`) не отвечает (502) | `EKalathiScraper`, справочный магазин `EKALATHI` (`REFERENCE`) |
+| Alphamega | Cloudflare challenge (403 для не-браузеров), `robots.txt` запрещает ClaudeBot | Не реализовано: обход защиты от ботов не делаем. Цены Alphamega частично видны через минимум e-kalathi |
+| Sklavenitis / Papantoniou, Lidl | Онлайн-каталога с ценами нет: маркетинговые сайты | Нечего выгружать |
+| Wolt / Bolt Market | Не исследовались | — |
+
+- Скраперы: интерфейс `StoreScraper` → `List<ScrapedProduct>`. Скрапер возвращает каталог целиком или бросает исключение.
+- HTTP: `RateLimitedPricingHttpClient`, интервал между запросами к хосту (`smartmeal.pricing.http.request-interval`), HTTP/1.1. При HTTP/2 JDK-клиент переиспользует соединения, которые e-kalathi уже закрыл, и получает «EOF reached while reading».
+- `robots.txt` источников не проверяется — решение владельца проекта для личного использования (как для allrecipes в ADR-4). Ограничение частоты запросов (NFR-05) соблюдается.
+- **Ограничение для фазы 6.** Полный набор цен по магазинам есть только у METRO. По остальным сетям известен лишь минимум рынка из e-kalathi.
 
 ## Расписание (конфиг)
 ```yaml
 smartmeal:
   pricing:
     sync:
-      cron: "0 0 4 * * *"          # по умолчанию раз в сутки
+      cron: "0 0 4 * * *"          # SMARTMEAL_PRICING_CRON, по умолчанию раз в сутки; "-" — выключено
       max-disappear-ratio: 0.2
+      snapshot-retention: 14d
+      lock-at-most-for: 2h
     stores:
-      alphamega:
+      metro:
         enabled: true
         cron: "0 0 4 * * *"        # опционально — своё расписание
 ```
-Запуск через `@Scheduled` + ShedLock.
+`StoreSyncJob` (`SchedulingConfigurer`) регистрирует cron-задачу на каждый включённый магазин, у которого есть скрапер. Каждый запуск держит ShedLock-блокировку `pricing-sync-<code>` (таблица `shedlock`), поэтому один магазин не синхронизируется дважды одновременно (NFR-04).
 
 ## Алгоритм синхронизации магазина
 
@@ -55,27 +78,65 @@ smartmeal:
 flowchart TD
     A[cron] --> B[scrape_run RUNNING]
     B --> C[скрапер → store_product_snapshot]
+    C -- ошибка скрапера --> Y[scrape_run FAILED, изменений нет]
     C --> D{выгрузка пустая или пропало<br/>> max-disappear-ratio?}
-    D -- да --> X[scrape_run ABORTED, алерт,<br/>изменений нет]
-    D -- нет --> E[1. Новые: INSERT, которых нет;<br/>вернувшиеся: is_deleted=false]
+    D -- да --> X[scrape_run ABORTED, лог ERROR,<br/>изменений нет, snapshot сохранён]
+    D -- нет --> E[1. Новые: INSERT + первая цена в history;<br/>вернувшиеся: is_deleted=false]
     E --> F[2. Пропавшие: is_deleted=true]
     F --> G[3. Цены: для is_deleted=false,<br/>где regular/promo изменились →<br/>UPDATE + INSERT price_history]
-    G --> H[scrape_run SUCCESS]
-    H --> I[новые товары → перевод EL→EN<br/>и сопоставление с Ingredient]
-    H --> J[событие PricesUpdated]
+    G --> G2[4. Название, фасовка, раздел, метка и срок акции,<br/>last_seen_at всех товаров снимка]
+    G2 --> H[scrape_run SUCCESS + событие PricesUpdated]
+    H --> I[перевод EL→EN и сопоставление новых товаров]
+    I --> J[пересчёт доступности рецептов и стоимости блюд]
 ```
 
-- Шаги 1–3 — set-based SQL в одной транзакции на магазин.
-- Товар идентифицируется по `(store_id, external_id)`, не по названию.
-- `last_seen_at` обновляется у всех товаров, найденных в снимке.
-- Снимки старше N дней удаляются (конфиг).
+- Шаги 1–4 — set-based SQL (`SyncSteps`) в одной транзакции на магазин. В той же транзакции событие `PricesUpdated` записывается в outbox (ADR-9).
+- Товар идентифицируется по `(store_id, external_id)`, не по названию. Дубли `external_id` в одной выгрузке схлопываются (остаётся первый).
+- Переименованный товар теряет `name_en`, RU-перевод и автоматическое сопоставление: возможно, это уже другой товар. Ручные решения (`CONFIRMED`, `REJECTED`) сохраняются.
+- Снимки прогонов старше `snapshot-retention` удаляются после каждой синхронизации.
+- Слушатель `PricesUpdated` асинхронный. Обогащение и пересчёт сериализованы блокировкой в JVM: параллельные запуски (несколько магазинов на одном cron, повторная доставка события) обновляли бы одни и те же строки в разном порядке и ловили deadlock. Для одного экземпляра монолита (ADR-1) этого достаточно, для нескольких экземпляров нужна блокировка в БД.
 
 ## Перевод названий
-Греческое название → EN (LLM-батч). Результат кэшируется по хэшу `name_original`, повторно не переводится.
+Для источников с `locale = en` `name_en` копирует `name_original`. Остальные названия переводятся через `TranslationService` (EL→EN, батч). Результат кэшируется по SHA-256 названия в `translation_cache` и повторно не переводится. До фазы 7 переводчик — заглушка: греческие названия остаются без `name_en`. `AppLocale.EL` — язык только для данных: выбрать его языком пользователя нельзя, рецепты на него не переводятся.
 
 ## Сопоставление товар ↔ ингредиент
-1. Парсинг фасовки из названия (`500g`, `1kg`, `1L`, `6x`).
-2. Правила и словарь синонимов (`ingredient_alias`).
-3. LLM-классификатор → `ingredient_code` + `confidence`.
-4. `confidence ≥ порог` → `AUTO`, иначе `PENDING` (ручная модерация на админ-странице).
+Обрабатываются товары с `match_status IS NULL`, кроме нон-фуд разделов (`smartmeal.pricing.matching.non-food-categories`: Personal Care, Home & Cleaning, Pets, Baby care). Такие товары не сопоставляются и не попадают в очередь модерации.
+
+1. **Очистка названия** (`name_en`, иначе `name_original`). Удаляются бренд и токены с цифрами: фасовка, количество, проценты, диапазоны. Пример: «Halvatzis Steamed Beetroot 500g» → «Steamed Beetroot».
+2. **Словарь** — названия и алиасы ингредиентов, те же правила, что для строк рецептов (`IngredientNameMatcher` из catalog). `confidence` — доля слов очищенного названия, покрытых найденным термином. Слово, совпавшее только по похожей форме, весит 0.5: грубый стемминг верен для «tomatoes» ≈ «tomato», но даёт и «peach» ≈ «peas».
+3. **LLM-классификатор** (порт `ProductClassifier`, до фазы 7 — заглушка) вызывается только для товаров, где правила не уверены. Побеждает более уверенный кандидат, при равенстве — правила.
+4. `confidence ≥ smartmeal.pricing.matching.auto-threshold` (0.8) → `AUTO`, иначе `PENDING` с предложенным ингредиентом (или без него).
 5. `CONFIRMED` и `REJECTED` не пересчитываются автоматически.
+
+Проверка на живых данных (12.2026, без LLM):
+- METRO: из 1714 товаров 769 нон-фуд; 34 `AUTO` (≈ 88% верных), 506 `PENDING` с подсказкой.
+- e-kalathi: 3 `AUTO`, 188 с подсказкой.
+- Типичные ошибки правил — товары, где после удаления бренда остаётся одно слово без контекста раздела: «Xixo Lemon» (газировка) → lemon, «Lacta Milk» (шоколад) → milk. Это задача классификатора фазы 7 и модерации.
+
+## Админ-API
+Доступ только у администраторов: роль `ADMIN` в токене (claim `roles`), её получают пользователи с email из `smartmeal.security.admin-emails` (`SMARTMEAL_ADMIN_EMAILS`, через запятую, без учёта регистра). Роль вычисляется при входе: изменение списка действует для новых токенов. Остальным пользователям — 403. UI — фаза 8.
+
+### Ручная синхронизация
+`POST /api/v1/admin/pricing/stores/{code}/sync` синхронизирует магазин сразу и синхронно (секунды — минута из-за ограничения частоты запросов). Ответ: `runId`, `status` (`SUCCESS`, `ABORTED`, `FAILED`), счётчики, `error`.
+- Блокировка ShedLock та же, что у планового запуска: пока идёт синхронизация магазина, ответ 409.
+- Ручной запуск снимает блокировку сразу после окончания. Плановый держит её не меньше минуты, чтобы экземпляры с расходящимися часами не повторили его.
+- Неизвестный магазин (нет скрапера) — 404; магазин выключен в конфиге или в `store.enabled` — 409.
+
+### Модерация сопоставлений
+
+| Метод | Путь | Описание |
+|---|---|---|
+| POST | `/api/v1/admin/pricing/stores/{code}/sync` | ручная синхронизация магазина (см. выше) |
+| GET | `/api/v1/admin/pricing/matches?status=PENDING&page=0&size=50` | товары в статусе; сначала с подсказкой, по убыванию `confidence`; названия ингредиентов по `Accept-Language` |
+| PUT | `/api/v1/admin/pricing/matches/{productId}` | `{"status": "CONFIRMED", "ingredientCode": "feta"}` — подтвердить (без `ingredientCode` — предложенный); `{"status": "REJECTED"}` — отклонить. Неизвестный ингредиент, подтверждение без подсказки и другие статусы → 422 |
+
+Ручное решение влияет на цены и доступность со следующего пересчёта, то есть после ближайшей синхронизации.
+
+## Доступность рецептов и стоимость блюд
+Пересчитываются по `PricesUpdated` (`PriceRecalculationService`). Учитываются только «пригодные» товары: `AUTO`/`CONFIRMED`, не удалённые, магазин `enabled`.
+
+- **`availability_score`** (catalog, `RecipeAvailabilityService`) — доля строк рецепта, которые можно купить. Базовые продукты (staple) считаются доступными («проверьте дома»), несопоставленные строки — нет.
+- **Цена грамма ингредиента** — среднее по пригодным товарам: эффективная цена / граммы упаковки. Миллилитры переводятся через плотность (по умолчанию 1 г/мл), штуки — через вес штуки. Товары, чью упаковку не перевести в граммы, пропускаются.
+- **Стоимость порции** = Σ граммы × цена грамма, с округлением до центов. Staple и строки «по вкусу» не стоят ничего. Если цену хотя бы одной другой строки посчитать нельзя (не сопоставлена, нет веса, нет цены), стоимость неизвестна: заниженная оценка вводит бюджет в заблуждение сильнее неизвестной.
+- Стоимости хранятся в Redis: хэш `smartmeal:pricing:recipe-portion-cost` с полем-маркером `calculated-at`. Хэш заменяется целиком через `RENAME` временного ключа, поэтому читатели не видят наполовину пересчитанное состояние. Планировщик читает стоимости через `RecipeCostQuery` (адаптер `PricingMealCostEstimator`).
+- **Если Redis недоступен** (ошибка или таймаут 500 мс) или кэш не заполнен (хэша нет: Redis перезапустился без данных, пересчёта ещё не было), `RecipeCostQuery` считает стоимость запрошенных рецептов напрямую из БД тем же `PortionCostComputation`. Факт пишется в лог: `WARN` при недоступном Redis, `INFO` при незаполненном кэше. Ошибка записи в кэш при пересчёте пробрасывается: публикация `PricesUpdated` остаётся незавершённой и будет доставлена повторно.

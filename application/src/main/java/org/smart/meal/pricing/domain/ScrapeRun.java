@@ -1,0 +1,83 @@
+package org.smart.meal.pricing.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+/** One synchronization run of a store and its outcome. */
+@Getter
+@Entity
+@Table(name = "scrape_run")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class ScrapeRun {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "store_id", nullable = false, updatable = false)
+    private UUID storeId;
+
+    @Column(name = "started_at", nullable = false, updatable = false)
+    private OffsetDateTime startedAt;
+
+    @Column(name = "finished_at")
+    private OffsetDateTime finishedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private RunStatus status;
+
+    @Column(name = "items_found")
+    private Integer itemsFound;
+
+    private Integer added;
+
+    private Integer removed;
+
+    @Column(name = "price_changed")
+    private Integer priceChanged;
+
+    private String error;
+
+    public ScrapeRun(UUID storeId, OffsetDateTime startedAt) {
+        this.id = UUID.randomUUID();
+        this.storeId = storeId;
+        this.startedAt = startedAt;
+        this.status = RunStatus.RUNNING;
+    }
+
+    public void succeed(int itemsFound, int added, int removed, int priceChanged, OffsetDateTime at) {
+        this.itemsFound = itemsFound;
+        this.added = added;
+        this.removed = removed;
+        this.priceChanged = priceChanged;
+        finish(RunStatus.SUCCESS, null, at);
+    }
+
+    public void abort(int itemsFound, String reason, OffsetDateTime at) {
+        this.itemsFound = itemsFound;
+        finish(RunStatus.ABORTED, reason, at);
+    }
+
+    public void fail(String error, OffsetDateTime at) {
+        finish(RunStatus.FAILED, error, at);
+    }
+
+    private void finish(RunStatus status, String error, OffsetDateTime at) {
+        if (this.status != RunStatus.RUNNING) {
+            throw new IllegalStateException("Run " + id + " is already " + this.status);
+        }
+        this.status = status;
+        this.error = error;
+        this.finishedAt = at;
+    }
+}

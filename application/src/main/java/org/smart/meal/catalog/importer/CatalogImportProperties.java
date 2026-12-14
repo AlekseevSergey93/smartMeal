@@ -19,7 +19,7 @@ import java.util.List;
 @ConfigurationProperties(prefix = "smartmeal.catalog.import")
 public record CatalogImportProperties(
         @DefaultValue List<ImportStage> stages,
-        @DefaultValue("EDA_RU") List<RecipeSource> sources,
+        @DefaultValue({"EDA_RU", "ALLRECIPES"}) List<RecipeSource> sources,
         @DefaultValue("200") int maxPages,
         @DefaultValue("1s") Duration requestInterval,
         @DefaultValue("30s") Duration timeout,

@@ -88,6 +88,33 @@ class IngredientMatcherTest {
         assertThat(matcher.match("eggs", AppLocale.RU)).isEmpty();
     }
 
+    @Test
+    void coverageIsTheShareOfTheNameCoveredByTheMatchedTerm() {
+        assertThat(matcher.matchWithCoverage("Cucumber", AppLocale.EN))
+                .hasValueSatisfying(m -> {
+                    assertThat(m.ingredient().getCode()).isEqualTo("cucumber");
+                    assertThat(m.coverage()).isEqualTo(1.0);
+                });
+        // a similar word form ("onions" ~ "onion") is only half a word: crude stemming also gives "peach" ~ "peas"
+        assertThat(matcher.matchWithCoverage("red onions", AppLocale.EN))
+                .hasValueSatisfying(m -> {
+                    assertThat(m.ingredient().getCode()).isEqualTo("red_onion");
+                    assertThat(m.coverage()).isEqualTo(0.75);
+                });
+        assertThat(matcher.matchWithCoverage("cucumbers", AppLocale.EN))
+                .hasValueSatisfying(m -> assertThat(m.coverage()).isEqualTo(0.5));
+        // "fresh" is not covered by "cucumber"
+        assertThat(matcher.matchWithCoverage("fresh cucumber", AppLocale.EN))
+                .hasValueSatisfying(m -> assertThat(m.coverage()).isEqualTo(0.5));
+        // stop words and pack words in parentheses do not count
+        assertThat(matcher.matchWithCoverage("cream cheese (light) with chives", AppLocale.EN))
+                .hasValueSatisfying(m -> {
+                    assertThat(m.ingredient().getCode()).isEqualTo("cream_cheese");
+                    assertThat(m.coverage()).isCloseTo(2.0 / 3, org.assertj.core.data.Offset.offset(1e-9));
+                });
+        assertThat(matcher.matchWithCoverage("napkins", AppLocale.EN)).isEmpty();
+    }
+
     private static Ingredient ingredient(String code, String en, String ru, String ruAliases, String enAliases) {
         Ingredient ingredient = new Ingredient(code, IngredientCategory.OTHER, BaseUnit.G)
                 .withName(AppLocale.EN, en)

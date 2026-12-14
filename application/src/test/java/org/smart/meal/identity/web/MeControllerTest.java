@@ -102,6 +102,11 @@ class MeControllerTest {
                         {"locale": "de"}
                         """))
                 .andExpect(status().isBadRequest());
+        // Greek is only a source language of store products
+        mockMvc.perform(authorized(put("/api/v1/me/locale")).content("""
+                        {"locale": "el"}
+                        """))
+                .andExpect(status().isBadRequest());
     }
 
     // --- profile and daily target ---------------------------------------------------------------
