@@ -19,8 +19,9 @@ public class SecurityConfig {
     }
 
     /**
-     * Temporary REST security until real authentication is implemented (phase 2):
-     * registration and catalog reads are public, everything else requires authentication.
+     * Stateless REST security: a JWT from {@code POST /api/v1/auth/login} is sent as
+     * {@code Authorization: Bearer <token>}. Registration, login and catalog reads are public.
+     * CSRF protection is not needed: no cookies are used for authentication.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -28,12 +29,13 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/login").permitAll()
                         // recipe catalog is public read-only data
-                        .requestMatchers(HttpMethod.GET, "/api/v1/recipes/**", "/api/v1/catalog/**", "/media/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/recipes/**", "/api/v1/ingredients/**", "/api/v1/catalog/**",
+                                "/media/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
-                .httpBasic(Customizer.withDefaults())
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
                 .build();
     }
 }

@@ -64,6 +64,21 @@ docker compose up -d
 ./gradlew :application:bootRun
 ```
 
+## Аутентификация
+
+REST защищён JWT. Регистрация, вход и чтение каталога доступны без токена, остальное требует `Authorization: Bearer <token>`:
+
+```bash
+export SMARTMEAL_JWT_SECRET=$(openssl rand -base64 48)   # без ключа токены не переживают перезапуск
+curl -X POST localhost:8080/api/v1/users -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"secret-password","locale":"ru"}'
+curl -X POST localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"secret-password"}'      # → {"accessToken": "...", ...}
+curl localhost:8080/api/v1/me/daily-target -H "Authorization: Bearer $TOKEN"
+```
+
+Профиль, цель, суточная норма, аллергии, исключения и предпочтения — `/api/v1/me/**`, см. [docs/domain/user.md](docs/domain/user.md).
+
 ## Импорт рецептов
 
 Импорт выполняется стадиями при старте приложения (по умолчанию выключен). Каждая стадия идемпотентна, её можно перезапускать:
@@ -84,7 +99,7 @@ SMARTMEAL_IMPORT_STAGES=CRAWL,PARSE,NUTRIENTS,DEDUP,TRANSLATE,IMAGES \
 | `TRANSLATE` | переводит рецепты (до фазы 7 переводчик-заглушка) |
 | `IMAGES` | скачивает фото рецептов и шагов в `SMARTMEAL_IMAGES_DIR` (по умолчанию `./data/images`), отдаются по `/media/**` |
 
-REST каталога (публичный): `GET /api/v1/recipes`, `GET /api/v1/recipes/{id}`, `GET /api/v1/recipes/{id}/ingredients?servings=N`, `GET /api/v1/catalog/references`. Язык — заголовок `Accept-Language` (`ru` / `en`).
+REST каталога (публичный): `GET /api/v1/recipes`, `GET /api/v1/recipes/{id}`, `GET /api/v1/recipes/{id}/ingredients?servings=N`, `GET /api/v1/catalog/references`, `GET /api/v1/ingredients?q=` (поиск ингредиентов по коду, названию и алиасам). Язык — заголовок `Accept-Language` (`ru` / `en`).
 
 ## Документация
 

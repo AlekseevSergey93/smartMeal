@@ -13,6 +13,7 @@ import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import org.smart.meal.catalog.Allergen;
+import org.smart.meal.catalog.IngredientCategory;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.nutrition.FoodNutrients;
 import org.smart.meal.nutrition.NutritionFacts;

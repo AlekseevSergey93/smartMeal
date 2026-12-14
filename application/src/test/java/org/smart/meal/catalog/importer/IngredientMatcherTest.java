@@ -5,7 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.smart.meal.catalog.domain.BaseUnit;
 import org.smart.meal.catalog.domain.Ingredient;
-import org.smart.meal.catalog.domain.IngredientCategory;
+import org.smart.meal.catalog.IngredientCategory;
 import org.smart.meal.i18n.AppLocale;
 
 import java.util.List;

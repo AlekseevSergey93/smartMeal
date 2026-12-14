@@ -7,6 +7,7 @@ public record CatalogReferences(
         List<LocalizedCode> cuisines,
         List<LocalizedCode> mealCategories,
         List<LocalizedCode> tags,
-        List<LocalizedCode> equipment
+        List<LocalizedCode> equipment,
+        List<LocalizedCode> ingredientCategories
 ) {
 }

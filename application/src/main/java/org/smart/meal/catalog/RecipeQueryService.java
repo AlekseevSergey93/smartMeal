@@ -98,7 +98,9 @@ public class RecipeQueryService {
                 localizedAll(Type.CUISINE, Arrays.asList(Cuisine.values()), Cuisine.class, locale),
                 localizedAll(Type.MEAL_CATEGORY, Arrays.asList(MealCategory.values()), MealCategory.class, locale),
                 localizedAll(Type.TAG, Arrays.asList(Tag.values()), Tag.class, locale),
-                localizedAll(Type.EQUIPMENT, Arrays.asList(Equipment.values()), Equipment.class, locale));
+                localizedAll(Type.EQUIPMENT, Arrays.asList(Equipment.values()), Equipment.class, locale),
+                localizedAll(Type.INGREDIENT_CATEGORY, Arrays.asList(IngredientCategory.values()),
+                        IngredientCategory.class, locale));
     }
 
     private RecipeSummary summary(Recipe recipe, AppLocale locale) {

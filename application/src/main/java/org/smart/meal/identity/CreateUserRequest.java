@@ -4,6 +4,9 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * @param locale preferred language ({@code en} / {@code ru}); optional, defaults to the request language
+ */
 public record CreateUserRequest (
 
     @NotBlank
@@ -12,5 +15,7 @@ public record CreateUserRequest (
 
     @NotBlank
     @Size(min = 8, max = 100)
-    String password
+    String password,
+
+    String locale
 ) {}
