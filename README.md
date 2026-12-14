@@ -1,59 +1,73 @@
-SmartMeal
+# SmartMeal
 
-+----------------------------+
+Личное приложение для планирования питания в **Лимасоле (Кипр)**.
 
-Identity
+SmartMeal составляет меню на 1, 3 или 7 дней с учётом цели, КБЖУ, бюджета и кухни. Для каждого дня предлагает до 3 вариантов и позволяет заменить любое блюдо. Показывает пошаговые рецепты и ингредиенты на порцию, считает суммарный список продуктов на период. По ежедневно обновляемым ценам магазинов Лимасола находит самую выгодную закупку, при этом не дробит заказ ради мелочей.
 
-Recipe Catalog
+Интерфейс и данные на двух языках: **RU / EN**. Валюта — **EUR**.
 
-Meal Planning
+## Основной поток
 
-Nutrition
+```mermaid
+flowchart TD
+    U([Пользователь]) --> P[Параметры: дни, приёмы пищи,<br/>цель, КБЖУ, бюджет, кухни, исключения]
+    P --> G[planning: генерация до 3 вариантов на день]
+    CAT[(catalog: рецепты eda.ru + allrecipes)] --> G
+    PR[(pricing: цены магазинов)] -.оценка стоимости.-> G
+    G --> V{Выбор варианта /<br/>замена блюда карточками}
+    V -- заменить --> G
+    V -- выбрать --> S[shopping: суммарный список ингредиентов]
+    S --> O[optimization: где дешевле купить<br/>с учётом доставки и min-order]
+    PR --> O
+    O --> R[Варианты корзины по магазинам + ссылки на товары]
+    AI[ai: подсказки по питанию] -.опционально.-> V
 
-Shopping
+    SCH((cron из конфига)) --> SYNC[pricing: синхронизация магазинов<br/>новые / пропавшие / цены и скидки]
+    SYNC --> PR
+```
 
-Price Aggregation
+## Модули
 
-Store Integration
+| Модуль | Назначение |
+|---|---|
+| `identity` | пользователь, профиль, цель, аллергии, исключения, язык |
+| `catalog` | рецепты, ингредиенты, шаги, кухни, категории, импорт и дедупликация |
+| `nutrition` | расчёт КБЖУ по ингредиентам (USDA FoodData Central), суточные нормы |
+| `planning` | генерация вариантов меню, замена блюда |
+| `shopping` | суммарный список ингредиентов на период |
+| `pricing` | магазины, товары, цены, скидки, синхронизация, сопоставление товар↔ингредиент |
+| `optimization` | выбор набора магазинов и корзины |
+| `i18n` | переводы данных RU/EN, перевод греческих названий товаров |
+| `ai` | опциональные подсказки (LLM) |
 
-AI Recommendation
+Подробнее — в [docs/architecture.md](docs/architecture.md).
 
+## Стек
 
-│ Пользователь │
-└────┬─────┘
-│
-▼
-Создать план питания
-(Command)
-│
-▼
-MealPlanCreated
-(Event)
-│
-▼
-Создать список покупок
-(Policy)
-│
-▼
-ShoppingListCreated
-(Event)
-│
-▼
-Найти цены
-(Policy)
-│
-▼
-PricesCollected
-(Event)
-│
-▼
-Оптимизировать покупки
-(Policy)
-│
-▼
-BestCartCalculated
-(Event)
-│
-▼
-Показать пользователю
-(Read Model)
+- Backend: Java 21, Spring Boot 3.5, Spring Modulith, Spring Data JPA, Flyway, PostgreSQL 17, Redis
+- Импорт и парсинг: Jsoup, Playwright (для JS-сайтов)
+- Frontend: React + TypeScript (Vite), i18next
+- Тесты: JUnit 5, Testcontainers
+
+## Запуск (локально)
+
+```bash
+docker compose up -d     # PostgreSQL + Redis
+./gradlew :application:bootRun
+```
+
+Порты по умолчанию: PostgreSQL 5432, Redis 6379, приложение 8080. Если порты заняты другими проектами, их можно переопределить переменными окружения. Одни и те же переменные читают и `docker-compose.yml`, и `application.yml`:
+
+```bash
+export SMARTMEAL_DB_PORT=5442 SMARTMEAL_REDIS_PORT=6389 SMARTMEAL_PORT=8081
+docker compose up -d
+./gradlew :application:bootRun
+```
+
+## Документация
+
+- [docs/vision.md](docs/vision.md) — цель продукта и границы MVP
+- [docs/requirements.md](docs/requirements.md) — требования
+- [docs/architecture.md](docs/architecture.md) — архитектура и ключевые решения
+- [docs/domain/](docs/domain/) — доменная модель по контекстам
+- [task.md](task.md) — план работ по фазам
