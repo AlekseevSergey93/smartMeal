@@ -17,6 +17,7 @@ import org.smart.meal.planning.domain.MealPlan;
 import org.smart.meal.planning.domain.MealPlanRepository;
 import org.smart.meal.planning.domain.PlannedMeal;
 import org.smart.meal.planning.domain.RecipeUse;
+import org.smart.meal.planning.generator.DayCost;
 import org.smart.meal.planning.generator.DayEvaluator;
 import org.smart.meal.planning.generator.GeneratedDay;
 import org.smart.meal.planning.generator.GeneratedVariant;
@@ -369,19 +370,15 @@ public class MealPlanService {
         Map<UUID, BigDecimal> portionCosts = costs.portionCosts(recipeIds);
 
         Macros totals = Macros.ZERO;
-        Double cost = 0.0;
+        DayCost cost = DayCost.EMPTY;
         for (PlannedMeal meal : variant.getMeals()) {
             double multiplier = meal.getPortionMultiplier().doubleValue();
             PortionNutrition portion = nutrition.get(meal.getRecipeId());
-            if (portion != null) {
-                totals = totals.plus(Macros.of(portion).scale(multiplier));
-            }
-            BigDecimal portionCost = portionCosts.get(meal.getRecipeId());
-            cost = cost == null || portionCost == null ? null : cost + portionCost.doubleValue() * multiplier;
+            Macros portionMacros = portion == null ? Macros.ZERO : Macros.of(portion);
+            totals = totals.plus(portionMacros.scale(multiplier));
+            cost = cost.plus(toDouble(portionCosts.get(meal.getRecipeId())), portionMacros.kcal(), multiplier);
         }
-        if (variant.getMeals().isEmpty()) {
-            cost = null;
-        }
+        Double totalCost = variant.getMeals().isEmpty() ? null : cost.total();
 
         Map<UUID, Set<LocalDate>> uses = uses(plan, variant.getDayNo(), userId);
         LocalDate date = plan.date(variant.getDayNo());
@@ -396,7 +393,7 @@ public class MealPlanService {
                 : plan.getBudgetEur().doubleValue() / plan.getDays();
         double score = evaluator.score(totals, Macros.of(plan.target()), cost, dayBudget, repeats);
         variant.applyTotals(round(totals.kcal()), round(totals.protein()), round(totals.fat()), round(totals.carbs()),
-                money(cost), score(score));
+                money(totalCost), score(score));
     }
 
     /** Dates of recipes in confirmed plans and in the selected variants of the plan's other days. */

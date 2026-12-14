@@ -70,7 +70,7 @@ flowchart LR
 - [x] Ручной режим: остаток КБЖУ и бюджета (бюджет — когда известны цены).
 - [x] REST: генерация, выбор варианта, замена, ручной вариант, подтверждение → событие `MealPlanSelected` (event publication registry, ADR-9).
 - [x] Генерация на 7 дней ≤ 2 с (NFR-06) → тест генератора на 6000 рецептах и тест REST-запроса.
-- [ ] Порт `MealCostEstimator` на ценах pricing (после фазы 5): стоимость блюда, бюджет в оценке.
+- [x] Порт `MealCostEstimator` на ценах pricing (после фазы 5): стоимость блюда, бюджет в оценке (по блюдам с известной ценой, пропорционально их калориям) → `RandomizedScoringGeneratorTest`, `MealPlanControllerTest.appliesBudgetWhenPricesAreKnown`.
 
 ## Фаза 4 — shopping
 - [x] Миграции: `shopping_list`, `shopping_item` (V7).

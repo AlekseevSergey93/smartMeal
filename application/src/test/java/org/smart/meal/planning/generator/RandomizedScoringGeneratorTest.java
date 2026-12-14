@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
+import java.util.function.IntFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -175,13 +176,70 @@ class RandomizedScoringGeneratorTest {
     @Test
     void budgetOverrunIsPenalized() {
         DayEvaluator evaluator = new DayEvaluator(properties.weights(), properties.tolerance());
-        double withinBudget = evaluator.score(TARGET, TARGET, 10.0, 12.0, 0);
-        double overBudget = evaluator.score(TARGET, TARGET, 15.0, 12.0, 0);
-        double unknownCost = evaluator.score(TARGET, TARGET, null, 12.0, 0);
+        double withinBudget = evaluator.score(TARGET, TARGET, priced(10.0, TARGET.kcal()), 12.0, 0);
+        double overBudget = evaluator.score(TARGET, TARGET, priced(15.0, TARGET.kcal()), 12.0, 0);
+        double noPrices = evaluator.score(TARGET, TARGET, DayCost.EMPTY.plus(null, TARGET.kcal(), 1), 12.0, 0);
+        double noBudget = evaluator.score(TARGET, TARGET, priced(15.0, TARGET.kcal()), null, 0);
 
         assertThat(withinBudget).isZero();
-        assertThat(unknownCost).isZero();
+        assertThat(noPrices).isZero();
+        assertThat(noBudget).isZero();
         assertThat(overBudget).isEqualTo(3 * 3.0 / 12.0);
+    }
+
+    /** A meal without a price does not switch the budget off: priced meals get their kcal share of the budget. */
+    @Test
+    void budgetAppliesToPricedMealsWhenSomePricesAreUnknown() {
+        DayEvaluator evaluator = new DayEvaluator(properties.weights(), properties.tolerance());
+        // priced meals: half of the day kcal → half of the 12 € budget
+        DayCost withinShare = priced(5.0, 1000).plus(null, 1000, 1);
+        DayCost overShare = priced(9.0, 1000).plus(null, 1000, 1);
+
+        assertThat(withinShare.total()).as("the day cost is unknown").isNull();
+        assertThat(evaluator.score(TARGET, TARGET, withinShare, 12.0, 0)).isZero();
+        assertThat(evaluator.score(TARGET, TARGET, overShare, 12.0, 0)).isCloseTo(3 * 3.0 / 6.0,
+                org.assertj.core.data.Offset.offset(1e-9));
+    }
+
+    @Test
+    void costOfVariantIsSumOfPricedPortions() {
+        List<PlannerRecipe> catalog = withCosts(TestPlanning.catalog(40, 12), i -> 1.0 + i % 5);
+        Map<UUID, PlannerRecipe> byId = TestPlanning.byId(catalog);
+
+        for (GeneratedDay day : generate(catalog, 2, 3, Map.of(), 5)) {
+            for (GeneratedVariant variant : day.variants()) {
+                double expected = 0;
+                for (MealChoice meal : variant.meals()) {
+                    expected += byId.get(meal.recipeId()).portionCost() * meal.portionMultiplier().doubleValue();
+                }
+                assertThat(variant.cost()).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-6));
+            }
+        }
+    }
+
+    /**
+     * A third of the recipes has no price, a third is cheap, a third is far too expensive for the budget. Days
+     * mixing an unpriced recipe with expensive ones must not escape the budget: the best days avoid expensive ones.
+     */
+    @Test
+    void tightBudgetAvoidsExpensiveRecipesEvenNextToUnpricedOnes() {
+        List<PlannerRecipe> catalog = withCosts(TestPlanning.catalog(60, 13),
+                i -> switch (i % 3) {
+                    case 0 -> null;
+                    case 1 -> 1.0;
+                    default -> 10.0;
+                });
+        Map<UUID, PlannerRecipe> byId = TestPlanning.byId(catalog);
+
+        List<GeneratedDay> days = generator.generate(new GenerationInput(START, 3, TestPlanning.meals(properties, 3),
+                TARGET, 6.0, catalog, Map.of(), new SplittableRandom(21)));
+
+        for (GeneratedDay day : days) {
+            GeneratedVariant best = day.variants().getFirst();
+            assertThat(best.meals()).as("day %d", day.dayNo())
+                    .noneMatch(meal -> Double.valueOf(10.0).equals(byId.get(meal.recipeId()).portionCost()));
+            assertThat(best.withinTolerance()).isTrue();
+        }
     }
 
     @Test
@@ -208,6 +266,20 @@ class RandomizedScoringGeneratorTest {
                                         Map<UUID, Set<LocalDate>> previous, long seed) {
         return generator.generate(new GenerationInput(START, days, TestPlanning.meals(properties, mealsPerDay), TARGET,
                 null, catalog, previous, new SplittableRandom(seed)));
+    }
+
+    private static DayCost priced(double cost, double kcal) {
+        return DayCost.EMPTY.plus(cost, kcal, 1);
+    }
+
+    /** The catalog with portion costs by recipe index; {@code null} = no price. */
+    private static List<PlannerRecipe> withCosts(List<PlannerRecipe> catalog, IntFunction<Double> cost) {
+        List<PlannerRecipe> priced = new ArrayList<>(catalog.size());
+        for (int i = 0; i < catalog.size(); i++) {
+            PlannerRecipe r = catalog.get(i);
+            priced.add(new PlannerRecipe(r.id(), r.category(), r.portion(), cost.apply(i)));
+        }
+        return priced;
     }
 
     private static Set<UUID> ids(GeneratedVariant variant) {

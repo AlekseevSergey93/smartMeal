@@ -20,7 +20,7 @@ import java.util.Set;
  * @param startDate   first day of the plan; default today
  * @param mealsPerDay default from the preferences
  * @param target      daily target; default the user's daily target (required if the user has none)
- * @param budgetEur   budget for the whole period; not enforced until prices are known (pricing)
+ * @param budgetEur   budget for the whole period; a soft goal of the score, applied to meals with a known price
  * @param cuisines    default from the preferences; empty = any cuisine
  */
 public record GenerateMealPlanRequest(
