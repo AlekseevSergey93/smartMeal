@@ -36,6 +36,9 @@ dependencies {
     compileOnly("org.projectlombok:lombok:1.18.46")
     annotationProcessor("org.projectlombok:lombok:1.18.46")
 
+    // HTML / sitemap parsing for the recipe import
+    implementation("org.jsoup:jsoup:1.18.3")
+
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
 

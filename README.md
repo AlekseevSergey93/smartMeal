@@ -12,7 +12,7 @@ SmartMeal составляет меню на 1, 3 или 7 дней с учёт�
 flowchart TD
     U([Пользователь]) --> P[Параметры: дни, приёмы пищи,<br/>цель, КБЖУ, бюджет, кухни, исключения]
     P --> G[planning: генерация до 3 вариантов на день]
-    CAT[(catalog: рецепты eda.ru + allrecipes)] --> G
+    CAT[(catalog: рецепты eda.ru)] --> G
     PR[(pricing: цены магазинов)] -.оценка стоимости.-> G
     G --> V{Выбор варианта /<br/>замена блюда карточками}
     V -- заменить --> G
@@ -45,7 +45,7 @@ flowchart TD
 ## Стек
 
 - Backend: Java 21, Spring Boot 3.5, Spring Modulith, Spring Data JPA, Flyway, PostgreSQL 17, Redis
-- Импорт и парсинг: Jsoup, Playwright (для JS-сайтов)
+- Импорт и парсинг: Jsoup, JSON-LD schema.org/Recipe; USDA FoodData Central для нутриентов
 - Frontend: React + TypeScript (Vite), i18next
 - Тесты: JUnit 5, Testcontainers
 
@@ -63,6 +63,28 @@ export SMARTMEAL_DB_PORT=5442 SMARTMEAL_REDIS_PORT=6389 SMARTMEAL_PORT=8081
 docker compose up -d
 ./gradlew :application:bootRun
 ```
+
+## Импорт рецептов
+
+Импорт выполняется стадиями при старте приложения (по умолчанию выключен). Каждая стадия идемпотентна, её можно перезапускать:
+
+```bash
+export FDC_API_KEY=...   # бесплатный ключ: https://fdc.nal.usda.gov/api-key-signup (DEMO_KEY сильно ограничен)
+SMARTMEAL_IMPORT_STAGES=CRAWL,PARSE,NUTRIENTS,DEDUP,TRANSLATE,IMAGES \
+  ./gradlew :application:bootRun --args='--smartmeal.catalog.import.max-pages=500'
+```
+
+| Стадия | Что делает |
+|---|---|
+| `CRAWL` | читает sitemap, скачивает новые страницы (1 запрос/с) и сохраняет JSON-LD в `raw_recipe`; скачанное повторно не запрашивается |
+| `PARSE` / `REPARSE` | разбирает новые / все сырые рецепты: ингредиенты, граммы на порцию, сопоставление, КБЖУ, теги, статус. В логе — доля несопоставленных строк и самые частые из них (кандидаты в алиасы) |
+| `NUTRIENTS` | заполняет нутриенты ингредиентов из USDA FDC и пересчитывает рецепты |
+| `RECALCULATE` | пересчитывает КБЖУ, теги, аллергены и статусы |
+| `DEDUP` | связывает дубли (`duplicate_of`), пограничные пары — в `recipe_duplicate_candidate` |
+| `TRANSLATE` | переводит рецепты (до фазы 7 переводчик-заглушка) |
+| `IMAGES` | скачивает фото рецептов и шагов в `SMARTMEAL_IMAGES_DIR` (по умолчанию `./data/images`), отдаются по `/media/**` |
+
+REST каталога (публичный): `GET /api/v1/recipes`, `GET /api/v1/recipes/{id}`, `GET /api/v1/recipes/{id}/ingredients?servings=N`, `GET /api/v1/catalog/references`. Язык — заголовок `Accept-Language` (`ru` / `en`).
 
 ## Документация
 
