@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: smart-meal
+
+  datasource:
+    # Ports are overridable so the app can coexist with other local projects (see README).
+    url: jdbc:postgresql://localhost:${SMARTMEAL_DB_PORT:5432}/smart_meal
+    username: smart_meal
+    password: smart_meal
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+server:
+  port: ${SMARTMEAL_PORT:8080}

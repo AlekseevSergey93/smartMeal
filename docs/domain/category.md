@@ -1,11 +1,14 @@
-Breakfast
+# MealCategory (справочник)
 
-Lunch
+Код хранится в EN, перевод — в `*_i18n`. Категория определяет, в какие слоты дня может попасть блюдо.
 
-Dinner
+| code | RU | Слоты |
+|---|---|---|
+| `BREAKFAST` | Завтрак | BREAKFAST |
+| `SOUP` | Суп | LUNCH |
+| `MAIN` | Основное блюдо | LUNCH, DINNER |
+| `SALAD` | Салат | LUNCH, DINNER, SNACK |
+| `SNACK` | Перекус | SNACK |
+| `DESSERT` | Десерт | SNACK |
 
-Dessert
-
-Soup
-
-Snack
+Категория определяется при импорте из данных источника (`recipeCategory` в JSON-LD или раздел сайта) и при необходимости уточняется вручную.
