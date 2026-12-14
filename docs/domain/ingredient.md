@@ -8,7 +8,7 @@
 |---|---|---|
 | id | UUID | |
 | code | string | EN-код, уникальный (`chicken_breast`) |
-| category | enum | `MEAT`, `FISH`, `DAIRY`, `VEGETABLE`, `FRUIT`, `GRAIN`, `SPICE`, `OIL`, `OTHER` |
+| category | enum (FK `ingredient_category`) | `MEAT`, `FISH`, `DAIRY`, `VEGETABLE`, `FRUIT`, `GRAIN`, `SPICE`, `OIL`, `OTHER`; переводы — `ingredient_category_i18n`. Пользователь может исключить категорию целиком. Яйца относятся к `OTHER`, их исключают аллергеном `EGGS` |
 | base_unit | enum | `G`, `ML`, `PCS` |
 | grams_per_piece | numeric, nullable | вес одной штуки (яйцо — 50 г) |
 | density_g_per_ml | numeric, nullable | для перевода объёма в массу |
@@ -22,6 +22,9 @@
 
 Переводы: `ingredient_i18n(ingredient_id, locale, name)`.
 Синонимы для сопоставления: `ingredient_alias(ingredient_id, locale, alias)`.
+
+## Поиск
+`GET /api/v1/ingredients?q=` (публичный) ищет подстроку без учёта регистра в коде, названиях на всех языках и алиасах. Названия в ответе — на языке из `Accept-Language`. Запрос устроен как `id IN (… UNION …)`: каждая ветка использует свой trigram-индекс (`gin_trgm_ops`, миграция `V5`). Тест `IngredientSearchTest.searchQueryUsesTrigramIndexes` проверяет это через `EXPLAIN`.
 
 ## Правила
 - `code` неизменяем: на него ссылаются рецепты и товары.

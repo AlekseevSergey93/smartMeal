@@ -51,7 +51,36 @@ smartmeal:
       high-protein-min-share: 0.25
       low-carb-max-share: 0.20
       quick-max-minutes: 30
+  security:
+    jwt:
+      # HMAC key, >= 32 bytes. Empty = random key per start (tokens die on restart; local development only).
+      secret: ${SMARTMEAL_JWT_SECRET:}
+      ttl: 24h
   nutrition:
+    # Daily target calculation (docs/domain/nutrition.md); a single map entry can be overridden.
+    target:
+      activity-factors:
+        SEDENTARY: 1.2
+        LIGHT: 1.375
+        MODERATE: 1.55
+        ACTIVE: 1.725
+        VERY_ACTIVE: 1.9
+      goal-adjustments:
+        LOSE_WEIGHT: -0.15
+        MAINTAIN: 0
+        GAIN_MASS: 0.10
+      protein-per-kg:
+        LOSE_WEIGHT: 2.0
+        MAINTAIN: 1.6
+        GAIN_MASS: 1.8
+      fat-share: 0.25
+      # a deficit never takes the target below this (nor is the target raised above TDEE by it)
+      min-kcal:
+        MALE: 1500
+        FEMALE: 1200
+      # protein is based on the adjusted weight above BMI 25: reference + 0.4 × (weight − reference)
+      protein-reference-bmi: 25
+      adjusted-weight-factor: 0.4
     fdc:
       base-url: https://api.nal.usda.gov/fdc/v1
       # DEMO_KEY is heavily rate limited; get a free key at https://fdc.nal.usda.gov/api-key-signup

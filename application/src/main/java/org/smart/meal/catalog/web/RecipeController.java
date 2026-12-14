@@ -2,10 +2,13 @@ package org.smart.meal.catalog.web;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.smart.meal.catalog.Allergen;
 import org.smart.meal.catalog.CatalogReferences;
 import org.smart.meal.catalog.Cuisine;
 import org.smart.meal.catalog.Equipment;
+import org.smart.meal.catalog.IngredientQueryService;
+import org.smart.meal.catalog.IngredientRef;
 import org.smart.meal.catalog.MealCategory;
 import org.smart.meal.catalog.PageResponse;
 import org.smart.meal.catalog.RecipeDetails;
@@ -39,9 +42,11 @@ import java.util.UUID;
 class RecipeController {
 
     private final RecipeQueryService queries;
+    private final IngredientQueryService ingredients;
 
-    RecipeController(RecipeQueryService queries) {
+    RecipeController(RecipeQueryService queries, IngredientQueryService ingredients) {
         this.queries = queries;
+        this.ingredients = ingredients;
     }
 
     @GetMapping("/recipes")
@@ -79,6 +84,16 @@ class RecipeController {
     @GetMapping("/catalog/references")
     ResponseEntity<CatalogReferences> references(Locale locale) {
         return localized(queries.references(AppLocale.from(locale)));
+    }
+
+    /** Canonical ingredients by code, name or alias (e.g. to choose excluded ingredients). */
+    @GetMapping("/ingredients")
+    ResponseEntity<PageResponse<IngredientRef>> ingredients(
+            @RequestParam(name = "q", required = false) @Size(max = 100) String query,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            Locale locale) {
+        return localized(ingredients.search(query, AppLocale.from(locale), page, size));
     }
 
     /** Responses depend on Accept-Language: tell caches about it. */

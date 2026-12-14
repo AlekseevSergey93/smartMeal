@@ -11,7 +11,7 @@ import org.smart.meal.catalog.Tag;
 import org.smart.meal.catalog.domain.BaseUnit;
 import org.smart.meal.catalog.domain.Diet;
 import org.smart.meal.catalog.domain.Ingredient;
-import org.smart.meal.catalog.domain.IngredientCategory;
+import org.smart.meal.catalog.IngredientCategory;
 import org.smart.meal.catalog.domain.MeasureUnit;
 import org.smart.meal.catalog.domain.Recipe;
 import org.smart.meal.catalog.domain.RecipeContent;

@@ -53,15 +53,18 @@ flowchart LR
 - [x] REST: список рецептов с фильтрами, карточка рецепта, ингредиенты на порцию; `Accept-Language` → ответы на RU и EN.
 
 ## Фаза 2 — identity / профиль
-- [ ] Миграции: `user_profile`, `daily_target`, `user_allergy`, `user_excluded_ingredient`, `user_preference`, `weight_history`, `users.locale`.
-- [ ] Аутентификация (сессия или JWT) для REST.
-- [ ] Расчёт суточной нормы (Mifflin–St Jeor + активность + цель) → unit-тесты.
-- [ ] REST: профиль, цель, аллергии, исключения, ручное переопределение КБЖУ.
+- [x] Миграции: `user_profile`, `daily_target`, `user_allergy`, `user_excluded_ingredient`, `user_preference` (+ `user_preference_cuisine`), `weight_history`, `users.locale`.
+- [x] Аутентификация для REST: JWT HS256, `POST /api/v1/auth/login` (ADR-8).
+- [x] Расчёт суточной нормы (Mifflin–St Jeor + активность + цель, минимум калорий, белок от скорректированного веса) → unit-тесты `DailyTargetCalculatorTest`.
+- [x] REST: профиль, цель, аллергии, исключения, ручное переопределение КБЖУ, язык; также предпочтения и история веса → интеграционные тесты `MeControllerTest`.
+- [x] Публичный API для planning: `UserPlanningQuery` (норма, ограничения, предпочтения).
+- [x] Публичный поиск ингредиентов `GET /api/v1/ingredients?q=` (для выбора исключений на клиенте), trigram-индексы.
+- [x] Групповые исключения: категории ингредиентов (справочник с переводами, `/me/excluded-ingredient-categories`).
 
 ## Фаза 3 — planning
 - [ ] Миграции: `meal_plan`, `meal_plan_variant`, `planned_meal`.
 - [ ] Конфиг: распределение калорий по слотам, допуски, K, веса оценки, `repeat-interval-days`, порог `availability_score`.
-- [ ] `MenuGenerator` / `RandomizedScoringGenerator`: фильтр, K кандидатов, оценка, 3 лучших непохожих → тесты: попадание в допуски, нет повторов, исключения соблюдены.
+- [ ] `MenuGenerator` / `RandomizedScoringGenerator`: фильтр (в том числе исключённые ингредиенты, их категории и аллергены из `UserPlanningQuery`), K кандидатов, оценка, 3 лучших непохожих → тесты: попадание в допуски, нет повторов, исключения соблюдены.
 - [ ] Подбор `portion_multiplier`.
 - [ ] Замена блюда: альтернативы по близости КБЖУ и стоимости.
 - [ ] Ручной режим: проверка остатка КБЖУ и бюджета.

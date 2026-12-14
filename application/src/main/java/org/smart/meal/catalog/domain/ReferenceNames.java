@@ -8,13 +8,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Localized names of reference data (meal categories, cuisines, tags, equipment). The tables only
+ * Localized names of reference data (meal categories, cuisines, tags, equipment, ingredient categories). The tables only
  * change through migrations, so they are loaded once and kept in memory.
  */
 @Component
 public class ReferenceNames {
 
-    public enum Type { MEAL_CATEGORY, CUISINE, TAG, EQUIPMENT }
+    public enum Type { MEAL_CATEGORY, CUISINE, TAG, EQUIPMENT, INGREDIENT_CATEGORY }
 
     private final JdbcTemplate jdbc;
     private volatile Map<Type, Map<String, Map<String, String>>> names;
@@ -42,6 +42,8 @@ public class ReferenceNames {
                     UNION ALL SELECT 'CUISINE', cuisine_code, locale, name FROM cuisine_i18n
                     UNION ALL SELECT 'TAG', tag_code, locale, name FROM tag_i18n
                     UNION ALL SELECT 'EQUIPMENT', equipment_code, locale, name FROM equipment_i18n
+                    UNION ALL SELECT 'INGREDIENT_CATEGORY', ingredient_category_code, locale, name
+                              FROM ingredient_category_i18n
                     """, rs -> {
                 loaded.computeIfAbsent(Type.valueOf(rs.getString("type")), t -> new HashMap<>())
                         .computeIfAbsent(rs.getString("code"), c -> new HashMap<>())
