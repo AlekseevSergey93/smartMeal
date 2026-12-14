@@ -73,10 +73,11 @@ flowchart LR
 - [ ] Порт `MealCostEstimator` на ценах pricing (после фазы 5): стоимость блюда, бюджет в оценке.
 
 ## Фаза 4 — shopping
-- [ ] Миграции: `shopping_list`, `shopping_item`.
-- [ ] Обработчик `MealPlanSelected` (`@ApplicationModuleListener`, идемпотентный) → агрегация ингредиентов с учётом `portion_multiplier`.
-- [ ] Вывод в удобных единицах; блок staple «проверьте дома».
-- [ ] REST: список покупок, включение и исключение позиций.
+- [x] Миграции: `shopping_list`, `shopping_item` (V7).
+- [x] Обработчик `MealPlanSelected` (`@ApplicationModuleListener`, асинхронный — `@EnableAsync`, повторная отправка незавершённых событий при старте, идемпотентный) → агрегация ингредиентов с учётом `portion_multiplier`; несопоставленные строки сохраняются (по названию) → тесты `ShoppingListAggregatorTest`, повторная доставка события.
+- [x] Вывод в удобных единицах (шт, г/кг, мл/л, округление вверх); блок staple «проверьте дома» → `ConvenientQuantityTest`.
+- [x] REST: список покупок, включение и исключение позиций → `ShoppingListControllerTest`.
+- [ ] Событие `ShoppingListBuilt` для optimization (в фазе 6, когда появится потребитель).
 
 ## Фаза 5 — pricing
 - [ ] Исследование магазинов Лимасола: какие есть онлайн-каталоги, структура, ToS, `robots.txt`; проверить e-kalathi → список магазинов и источников.

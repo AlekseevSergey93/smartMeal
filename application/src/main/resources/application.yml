@@ -19,6 +19,11 @@ spring:
   flyway:
     enabled: true
 
+  modulith:
+    events:
+      # Publications not completed by their listener (failure, shutdown) are delivered again on start (ADR-9)
+      republish-outstanding-events-on-restart: true
+
   web:
     # API language comes from Accept-Language; without the header the base locale is used, not the JVM one
     locale: en

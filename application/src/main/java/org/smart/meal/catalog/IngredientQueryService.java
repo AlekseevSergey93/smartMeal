@@ -51,6 +51,17 @@ public class IngredientQueryService {
         return refs(ingredients.findAllById(ids), locale);
     }
 
+    /** Ingredients with their measures (unit, piece weight, density), names in the requested locale. */
+    public List<IngredientMeasure> findMeasures(Collection<UUID> ids, AppLocale locale) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return ingredients.findAllById(ids).stream()
+                .map(i -> new IngredientMeasure(i.getId(), i.getCode(), i.name(locale), i.getCategory(),
+                        i.getBaseUnit(), i.getGramsPerPiece(), i.getDensityGPerMl(), i.isStaple()))
+                .toList();
+    }
+
     private static List<IngredientRef> refs(List<Ingredient> found, AppLocale locale) {
         return found.stream()
                 .map(i -> new IngredientRef(i.getId(), i.getCode(), i.name(locale)))

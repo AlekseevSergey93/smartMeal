@@ -1,0 +1,48 @@
+package org.smart.meal.catalog;
+
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Ingredient lines of many recipes at once (one SQL query), for consumers that aggregate them,
+ * such as the shopping list. Unlike {@link RecipeQueryService#ingredients} it returns no texts for display.
+ */
+@Service
+@Transactional(readOnly = true)
+public class RecipeIngredientQuery {
+
+    private static final String SQL = """
+            SELECT ri.recipe_id, ri.ingredient_id, ri.name, ri.grams_per_portion, ri.to_taste,
+                   COALESCE(i.is_staple, FALSE) AS staple
+            FROM recipe_ingredient ri
+            LEFT JOIN ingredient i ON i.id = ri.ingredient_id
+            WHERE ri.recipe_id IN (:recipeIds)
+            ORDER BY ri.recipe_id, ri.position
+            """;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public RecipeIngredientQuery(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Lines of the given recipes for one portion, in recipe order; unknown recipe ids are skipped. */
+    public List<PortionIngredientLine> portionLines(Collection<UUID> recipeIds) {
+        if (recipeIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(SQL, Map.of("recipeIds", List.copyOf(recipeIds)), (rs, row) -> new PortionIngredientLine(
+                rs.getObject("recipe_id", UUID.class),
+                rs.getObject("ingredient_id", UUID.class),
+                rs.getString("name"),
+                rs.getBigDecimal("grams_per_portion"),
+                rs.getBoolean("to_taste"),
+                rs.getBoolean("staple")));
+    }
+}

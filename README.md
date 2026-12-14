@@ -88,6 +88,17 @@ curl -X POST localhost:8080/api/v1/meal-plans -H "Authorization: Bearer $TOKEN" 
 
 До 3 вариантов на день, замена блюда (`…/meals/{m}/alternatives`, `PUT …/meals/{m}`), ручной режим и подтверждение плана (`POST /api/v1/meal-plans/{id}/confirm` → событие `MealPlanSelected`). Параметры генерации — `smartmeal.planning.*` в `application.yml`, подробности и все эндпоинты — [docs/domain/meal-planning.md](docs/domain/meal-planning.md). Пока цены магазинов не собираются (фаза 5), бюджет сохраняется, но не влияет на подбор.
 
+## Список покупок
+
+После подтверждения плана список строится асинхронно (слушатель `MealPlanSelected`): ингредиенты за период суммируются с учётом размера порций и выводятся в удобных единицах, базовые продукты — отдельным блоком «проверьте дома».
+
+```bash
+curl "localhost:8080/api/v1/shopping-lists?mealPlanId=$PLAN_ID" -H "Authorization: Bearer $TOKEN"
+curl localhost:8080/api/v1/shopping-lists/$LIST_ID -H "Authorization: Bearer $TOKEN" -H 'Accept-Language: ru'
+```
+
+Включение и исключение позиций — `PATCH …/items/{itemId}`, подробности — [docs/domain/shopping.md](docs/domain/shopping.md).
+
 ## Импорт рецептов
 
 Импорт выполняется стадиями при старте приложения (по умолчанию выключен). Каждая стадия идемпотентна, её можно перезапускать:

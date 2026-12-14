@@ -8,7 +8,7 @@ import org.smart.meal.catalog.MealCategory;
 import org.smart.meal.catalog.RecipeSource;
 import org.smart.meal.catalog.RecipeStatus;
 import org.smart.meal.catalog.Tag;
-import org.smart.meal.catalog.domain.BaseUnit;
+import org.smart.meal.catalog.BaseUnit;
 import org.smart.meal.catalog.domain.Diet;
 import org.smart.meal.catalog.domain.Ingredient;
 import org.smart.meal.catalog.IngredientCategory;
