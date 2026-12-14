@@ -1,0 +1,60 @@
+{
+ "totalHits": 2,
+ "foods": [
+  {
+   "fdcId": 1,
+   "description": "Something without energy",
+   "dataType": "SR Legacy",
+   "foodNutrients": [
+    {
+     "nutrientId": 1003,
+     "value": 1.0,
+     "unitName": "G"
+    }
+   ]
+  },
+  {
+   "fdcId": 2646170,
+   "description": "Chicken, breast, boneless, skinless, raw",
+   "dataType": "Foundation",
+   "foodNutrients": [
+    {
+     "nutrientId": 1093,
+     "nutrientName": "Sodium, Na",
+     "unitName": "MG",
+     "value": 65.8
+    },
+    {
+     "nutrientId": 1004,
+     "nutrientName": "Total lipid (fat)",
+     "unitName": "G",
+     "value": 1.93
+    },
+    {
+     "nutrientId": 1003,
+     "nutrientName": "Protein",
+     "unitName": "G",
+     "value": 22.5
+    },
+    {
+     "nutrientId": 1005,
+     "nutrientName": "Carbohydrate, by difference",
+     "unitName": "G",
+     "value": 0.0
+    },
+    {
+     "nutrientId": 2047,
+     "nutrientName": "Energy (Atwater General Factors)",
+     "unitName": "KCAL",
+     "value": 106
+    },
+    {
+     "nutrientId": 2048,
+     "nutrientName": "Energy (Atwater Specific Factors)",
+     "unitName": "KCAL",
+     "value": 112
+    }
+   ]
+  }
+ ]
+}

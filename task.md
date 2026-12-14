@@ -38,19 +38,19 @@ flowchart LR
 - [x] Порты БД, Redis и приложения настраиваются через `SMARTMEAL_DB_PORT`, `SMARTMEAL_REDIS_PORT`, `SMARTMEAL_PORT` (по умолчанию 5432 / 6379 / 8080) → приложение работает локально рядом с другими проектами.
 
 ## Фаза 1 — catalog + i18n + импорт рецептов
-- [ ] Миграции: `ingredient`, `ingredient_i18n`, `ingredient_alias`, `recipe`, `recipe_i18n`, `recipe_ingredient`, `recipe_step`, `recipe_step_i18n`, справочники (cuisine, tag, equipment + `*_i18n`), `raw_recipe`; расширение `pg_trgm`.
-- [ ] Наполнить справочники (category, cuisine, tags, equipment) с переводами.
-- [ ] Проверить наличие JSON-LD schema.org/Recipe на eda.ru и allrecipes.com → решение «общий парсер + адаптеры» подтверждено или скорректировано.
-- [ ] `RecipeSourceAdapter` + `EdaRuAdapter`, `AllrecipesAdapter`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
-- [ ] Парсер JSON-LD → доменная модель рецепта.
-- [ ] Разбор строк ингредиентов RU/EN и таблица конверсий единиц → покрыто unit-тестами.
-- [ ] Сопоставление ингредиентов с каноническими (словарь + LLM) → доля несопоставленных в отчёте.
-- [ ] Импорт нутриентов USDA FoodData Central для ингредиентов; расчёт КБЖУ порции; сверка с `source_kcal` → `NEEDS_REVIEW` при расхождении больше 25%.
-- [ ] Дедупликация (блокировка, trigram + Jaccard, пороги в конфиге, `duplicate_of`) → тест на известных дублях.
-- [ ] Перевод RU↔EN (батч, кэш по хэшу).
-- [ ] Скачивание фото рецептов и шагов в локальное хранилище.
-- [ ] Вычисляемые теги и аллергены.
-- [ ] REST: список рецептов с фильтрами, карточка рецепта, ингредиенты на порцию; `Accept-Language` → ответы на RU и EN.
+- [x] Миграции: `ingredient`, `ingredient_i18n`, `ingredient_alias`, `recipe`, `recipe_i18n`, `recipe_ingredient`, `recipe_step`, `recipe_step_i18n`, справочники (meal_category, cuisine, tag, equipment + `*_i18n`), `raw_recipe`, `recipe_duplicate_candidate`, `translation_cache`; расширение `pg_trgm`.
+- [x] Наполнить справочники (category, cuisine, tags, equipment) с переводами; словарь ~120 канонических ингредиентов RU/EN с алиасами.
+- [x] Проверить наличие JSON-LD schema.org/Recipe на eda.ru и allrecipes.com → подтверждено для eda.ru (теперь `eda.rambler.ru`, Recipe внутри `@graph`); allrecipes запрещает скрапинг в ToS/robots.txt — адаптер есть, по умолчанию выключен (ADR-4).
+- [x] `RecipeSourceAdapter` + `EdaRuAdapter`, `AllrecipesAdapter`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
+- [x] Парсер JSON-LD → доменная модель рецепта.
+- [x] Разбор строк ингредиентов RU/EN и таблица конверсий единиц → покрыто unit-тестами.
+- [x] Сопоставление ингредиентов с каноническими (словарь; LLM — в фазе 7) → доля несопоставленных в отчёте импорта (на 30 реальных рецептах eda.ru — 14%).
+- [x] Импорт нутриентов USDA FoodData Central для ингредиентов; расчёт КБЖУ порции; сверка с `source_kcal` → `NEEDS_REVIEW` при расхождении больше 25%.
+- [x] Дедупликация (блокировка, trigram + Jaccard, пороги в конфиге, `duplicate_of`) → тест на известных дублях.
+- [x] Перевод RU↔EN (батч, кэш по хэшу) — порт `MachineTranslator`, временная реализация ничего не переводит до фазы 7.
+- [x] Скачивание фото рецептов и шагов в локальное хранилище (`/media/**`).
+- [x] Вычисляемые теги и аллергены.
+- [x] REST: список рецептов с фильтрами, карточка рецепта, ингредиенты на порцию; `Accept-Language` → ответы на RU и EN.
 
 ## Фаза 2 — identity / профиль
 - [ ] Миграции: `user_profile`, `daily_target`, `user_allergy`, `user_excluded_ingredient`, `user_preference`, `weight_history`, `users.locale`.
@@ -94,7 +94,7 @@ flowchart LR
 ## Фаза 7 — AI
 - [ ] Порт `AiAdvisor`, адаптер Claude API, флаг `smartmeal.ai.enabled`.
 - [ ] Подсказки по меню (без PII, с дисклеймером).
-- [ ] Вынести перевод и классификацию из фаз 1 и 5 на этот порт (если там использовались временные реализации).
+- [ ] Вынести перевод и классификацию из фаз 1 и 5 на этот порт: реализовать `MachineTranslator` (i18n) адаптером к Claude API, добавить LLM-сопоставление строк ингредиентов для несопоставленных словарём.
 
 ## Фаза 8 — web-клиент
 - [ ] Модуль `web/`: Vite + React + TypeScript, i18next (RU/EN), переключатель языка.

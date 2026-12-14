@@ -12,15 +12,19 @@
 | base_unit | enum | `G`, `ML`, `PCS` |
 | grams_per_piece | numeric, nullable | вес одной штуки (яйцо — 50 г) |
 | density_g_per_ml | numeric, nullable | для перевода объёма в массу |
-| kcal_100, protein_100, fat_100, carbs_100, fiber_100, sugar_100, salt_100 | numeric | нутриенты на 100 г |
-| fdc_id | string, nullable | ID записи USDA FoodData Central |
+| kcal_100, protein_100, fat_100, carbs_100, fiber_100, sugar_100, salt_100 | numeric, nullable | нутриенты на 100 г (пусты до импорта из FDC) |
+| fdc_id | string, nullable | ID записи USDA FoodData Central (если задан — нутриенты берутся по нему) |
+| fdc_query | string, nullable | поисковый запрос в FDC (по умолчанию EN-название) |
+| nutrient_source | enum, nullable | `FDC` или `MANUAL`; `MANUAL` импорт не перезаписывает |
 | is_staple | boolean | обычно есть дома (соль, специи, масло) |
-| allergens | set | `GLUTEN`, `LACTOSE`, `NUTS`, `EGGS`, `FISH`, `SHELLFISH`, `SOY`… |
+| diet | enum | `VEGAN`, `VEGETARIAN` (молочное, яйца, мёд), `NON_VEGETARIAN` (мясо, рыба, бульон, желатин) — для тегов |
+| allergens | set (`ingredient_allergen`) | `GLUTEN`, `LACTOSE`, `NUTS`, `PEANUTS`, `EGGS`, `FISH`, `SHELLFISH`, `SOY`, `SESAME`, `CELERY`, `MUSTARD` |
 
 Переводы: `ingredient_i18n(ingredient_id, locale, name)`.
 Синонимы для сопоставления: `ingredient_alias(ingredient_id, locale, alias)`.
 
 ## Правила
 - `code` неизменяем: на него ссылаются рецепты и товары.
-- Нутриенты берутся из USDA FDC. Ручная правка разрешена с пометкой источника.
+- Нутриенты берутся из USDA FDC (Foundation и SR Legacy; энергия — `Energy`, при отсутствии — Atwater; соль = натрий × 2.5). Ручная правка разрешена с пометкой `nutrient_source = MANUAL`.
+- Начальный словарь (~120 ингредиентов с RU/EN-названиями и алиасами) задан миграцией `V3`; расширяется по отчёту несопоставленных строк импорта.
 - Ингредиент без сопоставленных товаров в Лимасоле снижает `availability_score` рецептов, в которых используется.

@@ -1,0 +1,157 @@
+package org.smart.meal.catalog.importer;
+
+import org.smart.meal.catalog.domain.Ingredient;
+import org.smart.meal.catalog.domain.IngredientAlias;
+import org.smart.meal.i18n.AppLocale;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Dictionary-based matching of ingredient names from recipes with canonical ingredients
+ * (temporary implementation until the LLM classifier of phase 7).
+ * <p>
+ * A term (name or alias) matches when every word of the term matches a different word of the line.
+ * Words match when equal or when they share a long common prefix, which covers Russian word forms
+ * ("огурцы" ~ "огурец") and English plurals. Among matching terms the most specific wins: more words,
+ * then more exactly equal words, then the longer term ("красный лук" beats "лук").
+ */
+public class IngredientMatcher {
+
+    private static final Set<String> STOP_WORDS = Set.of(
+            "и", "в", "с", "со", "для", "на", "из", "по", "или", "а", "к",
+            "and", "or", "of", "the", "for", "a", "an", "to", "in", "with");
+
+    private final Map<String, List<Term>> termsByLocale = new HashMap<>();
+    private final Map<String, Ingredient> exact = new HashMap<>();
+
+    public IngredientMatcher(Collection<Ingredient> ingredients) {
+        for (Ingredient ingredient : ingredients) {
+            ingredient.getNames().forEach((locale, name) -> add(ingredient, locale, name));
+            for (IngredientAlias alias : ingredient.getAliases()) {
+                add(ingredient, alias.getLocale(), alias.getAlias());
+            }
+        }
+    }
+
+    private void add(Ingredient ingredient, String locale, String text) {
+        List<String> words = words(text);
+        if (words.isEmpty()) {
+            return;
+        }
+        termsByLocale.computeIfAbsent(locale, l -> new ArrayList<>())
+                .add(new Term(ingredient, words, String.join(" ", words).length()));
+        exact.putIfAbsent(locale + ':' + String.join(" ", words), ingredient);
+    }
+
+    public Optional<Ingredient> match(String name, AppLocale locale) {
+        List<String> lineWords = words(name);
+        if (lineWords.isEmpty()) {
+            return Optional.empty();
+        }
+        Ingredient exactMatch = exact.get(locale.code() + ':' + String.join(" ", lineWords));
+        if (exactMatch != null) {
+            return Optional.of(exactMatch);
+        }
+
+        Term best = null;
+        int bestExact = -1;
+        for (Term term : termsByLocale.getOrDefault(locale.code(), List.of())) {
+            if (term.words.size() > lineWords.size()) {
+                continue;
+            }
+            int exactWords = matchTerm(term.words, lineWords);
+            if (exactWords < 0) {
+                continue;
+            }
+            if (best == null || isBetter(term, exactWords, best, bestExact)) {
+                best = term;
+                bestExact = exactWords;
+            }
+        }
+        return Optional.ofNullable(best).map(Term::ingredient);
+    }
+
+    private static boolean isBetter(Term term, int exactWords, Term best, int bestExact) {
+        if (term.words.size() != best.words.size()) {
+            return term.words.size() > best.words.size();
+        }
+        if (exactWords != bestExact) {
+            return exactWords > bestExact;
+        }
+        return term.length > best.length;
+    }
+
+    /** Number of exactly equal words when every term word matches a distinct line word, otherwise -1. */
+    private static int matchTerm(List<String> termWords, List<String> lineWords) {
+        boolean[] used = new boolean[lineWords.size()];
+        int exactWords = 0;
+        for (String termWord : termWords) {
+            int found = -1;
+            boolean foundExact = false;
+            for (int i = 0; i < lineWords.size(); i++) {
+                if (used[i]) {
+                    continue;
+                }
+                String lineWord = lineWords.get(i);
+                if (lineWord.equals(termWord)) {
+                    found = i;
+                    foundExact = true;
+                    break;
+                }
+                if (found < 0 && similarWordForms(termWord, lineWord)) {
+                    found = i;
+                }
+            }
+            if (found < 0) {
+                return -1;
+            }
+            used[found] = true;
+            if (foundExact) {
+                exactWords++;
+            }
+        }
+        return exactWords;
+    }
+
+    /**
+     * Crude stemming: words of the same lemma usually differ only in the last 2 letters
+     * ("огурцы"/"огурец", "помидоры"/"помидор", "tomatoes"/"tomato"). A 3-letter common prefix is
+     * only enough for short words ("яйцо"/"яйца"), otherwise "манго" would match "манка" and
+     * "масло" would match "маслины".
+     */
+    static boolean similarWordForms(String a, String b) {
+        int prefix = 0;
+        int max = Math.min(a.length(), b.length());
+        while (prefix < max && a.charAt(prefix) == b.charAt(prefix)) {
+            prefix++;
+        }
+        int longest = Math.max(a.length(), b.length());
+        int shortest = Math.min(a.length(), b.length());
+        return prefix >= 3 && prefix >= longest - 2 && (prefix >= 4 || shortest <= 4);
+    }
+
+    static List<String> words(String text) {
+        String normalized = text.toLowerCase(Locale.ROOT)
+                .replace('ё', 'е')
+                .replaceAll("\\([^)]*\\)", " ")
+                .replaceAll("[^\\p{L}\\p{N}%]+", " ")
+                .trim();
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
+        return Arrays.stream(normalized.split(" "))
+                .filter(w -> w.length() > 1 && !STOP_WORDS.contains(w))
+                .toList();
+    }
+
+    private record Term(Ingredient ingredient, List<String> words, int length) {
+    }
+}

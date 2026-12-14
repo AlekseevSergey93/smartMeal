@@ -1,0 +1,52 @@
+package org.smart.meal.catalog.importer;
+
+import org.smart.meal.catalog.domain.BaseUnit;
+import org.smart.meal.catalog.domain.Ingredient;
+import org.smart.meal.catalog.domain.MeasureUnit;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Optional;
+
+/**
+ * Converts an amount of an ingredient to grams (see {@link MeasureUnit} for the conversion table).
+ * Volumes use the ingredient density (1 g/ml for liquids without explicit density), pieces use the
+ * ingredient weight of one piece. Returns empty when the weight cannot be derived.
+ */
+public final class UnitConverter {
+
+    private UnitConverter() {
+    }
+
+    /**
+     * @param ingredient matched canonical ingredient, or {@code null} when the line is not matched
+     */
+    public static Optional<BigDecimal> toGrams(BigDecimal quantity, MeasureUnit unit, Ingredient ingredient) {
+        if (quantity == null || unit == null) {
+            return Optional.empty();
+        }
+        BigDecimal grams = switch (unit.kind()) {
+            case MASS, FIXED -> quantity.multiply(unit.factor());
+            case ZERO -> BigDecimal.ZERO;
+            case VOLUME -> {
+                BigDecimal density = density(ingredient);
+                yield density == null ? null : quantity.multiply(unit.factor()).multiply(density);
+            }
+            case COUNT -> ingredient == null || ingredient.getGramsPerPiece() == null
+                    ? null
+                    : quantity.multiply(ingredient.getGramsPerPiece());
+            case UNKNOWN -> null;
+        };
+        return Optional.ofNullable(grams).map(g -> g.setScale(2, RoundingMode.HALF_UP));
+    }
+
+    private static BigDecimal density(Ingredient ingredient) {
+        if (ingredient == null) {
+            return null;
+        }
+        if (ingredient.getDensityGPerMl() != null) {
+            return ingredient.getDensityGPerMl();
+        }
+        return ingredient.getBaseUnit() == BaseUnit.ML ? BigDecimal.ONE : null;
+    }
+}

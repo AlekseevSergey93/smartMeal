@@ -20,7 +20,7 @@ public class SecurityConfig {
 
     /**
      * Temporary REST security until real authentication is implemented (phase 2):
-     * registration is public, everything else requires authentication.
+     * registration and catalog reads are public, everything else requires authentication.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -29,6 +29,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
+                        // recipe catalog is public read-only data
+                        .requestMatchers(HttpMethod.GET, "/api/v1/recipes/**", "/api/v1/catalog/**", "/media/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())

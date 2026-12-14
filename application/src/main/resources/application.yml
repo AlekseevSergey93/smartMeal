@@ -12,9 +12,48 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      # lazy collections of recipe lists (texts, tags...) are loaded in batches instead of N+1 queries
+      hibernate.default_batch_fetch_size: 100
 
   flyway:
     enabled: true
 
+  web:
+    # API language comes from Accept-Language; without the header the base locale is used, not the JVM one
+    locale: en
+    locale-resolver: accept-header
+
 server:
   port: ${SMARTMEAL_PORT:8080}
+
+smartmeal:
+  catalog:
+    import:
+      # Stages to run on startup, e.g. CRAWL,PARSE,NUTRIENTS,DEDUP,TRANSLATE,IMAGES (empty = disabled).
+      stages: ${SMARTMEAL_IMPORT_STAGES:}
+      # EDA_RU and/or ALLRECIPES (allrecipes ToS prohibit scraping, see docs/architecture.md ADR-4).
+      sources: EDA_RU
+      max-pages: 200
+      request-interval: 1s
+      timeout: 30s
+      user-agent: "SmartMealBot/0.1 (personal meal planner)"
+      max-images: 500
+    images:
+      dir: ${SMARTMEAL_IMAGES_DIR:./data/images}
+    dedup:
+      title-threshold: 0.7
+      ingredients-threshold: 0.8
+      review-threshold: 0.6
+    rules:
+      max-kcal-deviation: 0.25
+      keto-max-carbs-g: 10
+      high-protein-min-share: 0.25
+      low-carb-max-share: 0.20
+      quick-max-minutes: 30
+  nutrition:
+    fdc:
+      base-url: https://api.nal.usda.gov/fdc/v1
+      # DEMO_KEY is heavily rate limited; get a free key at https://fdc.nal.usda.gov/api-key-signup
+      api-key: ${FDC_API_KEY:DEMO_KEY}
+      request-interval: 500ms
