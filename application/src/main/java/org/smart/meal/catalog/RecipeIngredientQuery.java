@@ -32,6 +32,12 @@ public class RecipeIngredientQuery {
         this.jdbc = jdbc;
     }
 
+    /** Ids of recipes that can be planned ({@code ACTIVE}, not a duplicate), in id order. */
+    public List<UUID> plannableRecipeIds() {
+        return jdbc.getJdbcTemplate().queryForList(
+                "SELECT id FROM recipe WHERE status = 'ACTIVE' AND duplicate_of IS NULL ORDER BY id", UUID.class);
+    }
+
     /** Lines of the given recipes for one portion, in recipe order; unknown recipe ids are skipped. */
     public List<PortionIngredientLine> portionLines(Collection<UUID> recipeIds) {
         if (recipeIds.isEmpty()) {

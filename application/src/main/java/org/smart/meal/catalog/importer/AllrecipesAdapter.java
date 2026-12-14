@@ -12,9 +12,8 @@ import java.util.regex.Pattern;
 /**
  * allrecipes.com. Recipe pages: {@code /recipe/<id>/<slug>/}.
  * <p>
- * Note: the site's terms and robots.txt prohibit automated scraping without written permission
- * (see docs/architecture.md, ADR-4). The adapter exists at the owner's explicit decision and is not
- * crawled by default ({@code smartmeal.catalog.import.sources} defaults to EDA_RU only).
+ * The site's terms and robots.txt prohibit automated scraping without written permission
+ * (see docs/architecture.md, ADR-4). The project owner confirmed written permission for this source.
  */
 @Component
 class AllrecipesAdapter implements RecipeSourceAdapter {

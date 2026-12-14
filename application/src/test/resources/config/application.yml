@@ -1,0 +1,16 @@
+# Test overrides of src/main/resources/application.yml (config/ has priority on the classpath).
+smartmeal:
+  pricing:
+    sync:
+      # scheduled store syncs never call real sites from tests; tests call StoreSyncService directly
+      cron: "-"
+    stores:
+      metro:
+        enabled: true
+        cron: "-"
+      ekalathi:
+        enabled: true
+        cron: "-"
+  security:
+    # administrator of tests (see TestUsers)
+    admin-emails: admin@smartmeal.test

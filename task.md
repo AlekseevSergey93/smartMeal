@@ -40,7 +40,7 @@ flowchart LR
 ## Фаза 1 — catalog + i18n + импорт рецептов
 - [x] Миграции: `ingredient`, `ingredient_i18n`, `ingredient_alias`, `recipe`, `recipe_i18n`, `recipe_ingredient`, `recipe_step`, `recipe_step_i18n`, справочники (meal_category, cuisine, tag, equipment + `*_i18n`), `raw_recipe`, `recipe_duplicate_candidate`, `translation_cache`; расширение `pg_trgm`.
 - [x] Наполнить справочники (category, cuisine, tags, equipment) с переводами; словарь ~120 канонических ингредиентов RU/EN с алиасами.
-- [x] Проверить наличие JSON-LD schema.org/Recipe на eda.ru и allrecipes.com → подтверждено для eda.ru (теперь `eda.rambler.ru`, Recipe внутри `@graph`); allrecipes запрещает скрапинг в ToS/robots.txt — адаптер есть, по умолчанию выключен (ADR-4).
+- [x] Проверить наличие JSON-LD schema.org/Recipe на eda.ru и allrecipes.com → подтверждено для eda.ru (теперь `eda.rambler.ru`, Recipe внутри `@graph`); Allrecipes требует письменного разрешения для скрапинга; владелец проекта подтвердил наличие разрешения, адаптер включён (ADR-4).
 - [x] `RecipeSourceAdapter` + `EdaRuAdapter`, `AllrecipesAdapter`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
 - [x] Парсер JSON-LD → доменная модель рецепта.
 - [x] Разбор строк ингредиентов RU/EN и таблица конверсий единиц → покрыто unit-тестами.
@@ -80,15 +80,19 @@ flowchart LR
 - [ ] Событие `ShoppingListBuilt` для optimization (в фазе 6, когда появится потребитель).
 
 ## Фаза 5 — pricing
-- [ ] Исследование магазинов Лимасола: какие есть онлайн-каталоги, структура, ToS, `robots.txt`; проверить e-kalathi → список магазинов и источников.
-- [ ] Миграции: `store`, `store_product`, `store_product_i18n`, `price_history`, `scrape_run`, `store_product_snapshot`, ShedLock-таблица.
-- [ ] `StoreScraper` + реализации для 1–2 магазинов (Jsoup или Playwright), парсинг фасовки и скидок.
-- [ ] `StoreSyncJob`: cron из конфига (общий и по магазину), ShedLock.
-- [ ] Sync: snapshot → sanity check → новые и вернувшиеся → пропавшие (`is_deleted`) → цены + `price_history`, одна транзакция → интеграционные тесты на Testcontainers для всех веток, в том числе abort.
-- [ ] Эффективная цена с учётом срока акции.
-- [ ] Перевод названий EL→EN с кэшем.
-- [ ] Сопоставление товар ↔ ингредиент (правила + LLM + confidence) и админ-страница модерации `PENDING`.
-- [ ] Пересчёт `availability_score` рецептов и кэша стоимости блюд по `PricesUpdated`.
+- [x] Исследование магазинов Лимасола: какие есть онлайн-каталоги, структура, ToS, `robots.txt`; проверить e-kalathi → список магазинов и источников (docs/domain/pricing.md, ADR-10).
+- [x] Миграции: `store`, `store_product`, `store_product_i18n`, `price_history`, `scrape_run`, `store_product_snapshot`, ShedLock-таблица (V8).
+- [x] `StoreScraper` + реализации для 1–2 магазинов (Jsoup или Playwright), парсинг фасовки и скидок → METRO (встроенный JSON), e-kalathi (JSON API); `PackParserTest`, тесты скраперов на фикстурах.
+- [x] `StoreSyncJob`: cron из конфига (общий и по магазину), ShedLock → `StoreSyncJobTest`, `PricingPropertiesTest`.
+- [x] Sync: snapshot → sanity check → новые и вернувшиеся → пропавшие (`is_deleted`) → цены + `price_history`, одна транзакция → интеграционные тесты на Testcontainers для всех веток, в том числе abort (`StoreSyncServiceTest`).
+- [x] Эффективная цена с учётом срока акции → `EffectivePriceTest`.
+- [x] Перевод названий EL→EN с кэшем (`AppLocale.EL` — только язык данных; до фазы 7 переводчик-заглушка).
+- [x] Сопоставление товар ↔ ингредиент (правила + LLM + confidence) и админ-страница модерации `PENDING` → REST `/api/v1/admin/pricing/matches` (UI — фаза 8), LLM-классификатор — порт с заглушкой до фазы 7; `ProductMatcherTest`, `ProductEnrichmentServiceTest`, `ProductMatchControllerTest`.
+- [x] Пересчёт `availability_score` рецептов и кэша стоимости блюд (Redis) по `PricesUpdated` → `PriceRecalculationServiceTest`; планировщик учитывает бюджет (`PricingMealCostEstimator`).
+- [x] Роль администратора (`smartmeal.security.admin-emails` → claim `roles`), `/api/v1/admin/**` только для `ADMIN`; ручная синхронизация `POST /api/v1/admin/pricing/stores/{code}/sync` под той же ShedLock-блокировкой → `StoreSyncControllerTest`, `StoreSyncRunnerTest`.
+- [x] Redis недоступен или кэш пуст → стоимость блюд из БД с записью в лог → `RecipeCostQueryTest`, `PriceRecalculationServiceTest`.
+- [ ] Источник цен и позиций по магазинам (текущих METRO + минимум e-kalathi недостаточно для сравнения магазинов) — решение владельца проекта.
+- [ ] Перевод названий товаров на RU (`store_product_i18n`) — вместе с LLM-переводчиком фазы 7.
 
 ## Фаза 6 — optimization
 - [ ] Параметры магазинов (доставка, порог, min-order) и пользователя (`max_stores`, `visit_penalty`).

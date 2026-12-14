@@ -1,22 +1,37 @@
 package org.smart.meal.i18n;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Locales supported for data and UI. {@link #EN} is the base locale: codes are English and it is
- * the first fallback when a translation is missing.
+ * Locales of data and UI. {@link #EN} is the base locale: codes are English and it is the first fallback
+ * when a translation is missing. {@link #EL} is only a source language (Greek store product names
+ * translated to English): data is not translated to it and users cannot choose it.
  */
 public enum AppLocale {
 
-    EN("en"),
-    RU("ru");
+    EN("en", true),
+    RU("ru", true),
+    EL("el", false);
 
     public static final AppLocale BASE = EN;
 
     private final String code;
+    private final boolean userFacing;
 
-    AppLocale(String code) {
+    AppLocale(String code, boolean userFacing) {
         this.code = code;
+        this.userFacing = userFacing;
+    }
+
+    /** Locales of the UI and of translated content (recipes, ingredients, products). */
+    public static List<AppLocale> userFacing() {
+        return Arrays.stream(values()).filter(l -> l.userFacing).toList();
+    }
+
+    public boolean isUserFacing() {
+        return userFacing;
     }
 
     /** Language code stored in {@code *_i18n.locale} columns. */
@@ -38,7 +53,7 @@ public enum AppLocale {
         if (locale == null) {
             return BASE;
         }
-        for (AppLocale candidate : values()) {
+        for (AppLocale candidate : userFacing()) {
             if (candidate.code.equalsIgnoreCase(locale.getLanguage())) {
                 return candidate;
             }

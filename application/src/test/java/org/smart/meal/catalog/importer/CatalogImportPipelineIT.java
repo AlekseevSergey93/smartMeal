@@ -77,6 +77,8 @@ class CatalogImportPipelineIT {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("smartmeal.catalog.images.dir", IMAGES_DIR::toString);
         registry.add("smartmeal.catalog.import.request-interval", () -> "0s");
+        // only eda.ru is stubbed: the test does not depend on the sources enabled in application.yml
+        registry.add("smartmeal.catalog.import.sources", () -> "EDA_RU");
     }
 
     @Autowired

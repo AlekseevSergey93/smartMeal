@@ -86,7 +86,7 @@ curl -X POST localhost:8080/api/v1/meal-plans -H "Authorization: Bearer $TOKEN" 
   -H 'Accept-Language: ru' -d '{"days": 7}'     # цель, приёмы пищи и кухни — из профиля; можно передать явно
 ```
 
-До 3 вариантов на день, замена блюда (`…/meals/{m}/alternatives`, `PUT …/meals/{m}`), ручной режим и подтверждение плана (`POST /api/v1/meal-plans/{id}/confirm` → событие `MealPlanSelected`). Параметры генерации — `smartmeal.planning.*` в `application.yml`, подробности и все эндпоинты — [docs/domain/meal-planning.md](docs/domain/meal-planning.md). Пока цены магазинов не собираются (фаза 5), бюджет сохраняется, но не влияет на подбор.
+До 3 вариантов на день, замена блюда (`…/meals/{m}/alternatives`, `PUT …/meals/{m}`), ручной режим и подтверждение плана (`POST /api/v1/meal-plans/{id}/confirm` → событие `MealPlanSelected`). Параметры генерации — `smartmeal.planning.*` в `application.yml`, подробности и все эндпоинты — [docs/domain/meal-planning.md](docs/domain/meal-planning.md). Бюджет учитывается для блюд с известной стоимостью (см. «Цены магазинов»).
 
 ## Список покупок
 
@@ -99,6 +99,22 @@ curl localhost:8080/api/v1/shopping-lists/$LIST_ID -H "Authorization: Bearer $TO
 
 Включение и исключение позиций — `PATCH …/items/{itemId}`, подробности — [docs/domain/shopping.md](docs/domain/shopping.md).
 
+## Цены магазинов
+
+Товары и цены выгружаются по расписанию (по умолчанию в 04:00): METRO (акции и обычные цены) и e-kalathi (минимальная цена по рынку Кипра). Для каждого магазина — снимок, проверка на сбой парсера, diff и история цен. Затем новые товары переводятся и сопоставляются с ингредиентами, а доступность рецептов и стоимость блюд (Redis) пересчитываются.
+
+Админ-эндпоинты (`/api/v1/admin/**`) доступны только администраторам — пользователям с email из `SMARTMEAL_ADMIN_EMAILS` (через запятую; роль попадает в токен при входе):
+
+```bash
+SMARTMEAL_ADMIN_EMAILS=me@example.com ./gradlew :application:bootRun
+curl -X POST localhost:8080/api/v1/admin/pricing/stores/METRO/sync -H "Authorization: Bearer $TOKEN"   # синхронизировать сейчас
+curl "localhost:8080/api/v1/admin/pricing/matches?status=PENDING" -H "Authorization: Bearer $TOKEN"
+curl -X PUT localhost:8080/api/v1/admin/pricing/matches/$PRODUCT_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"status": "CONFIRMED", "ingredientCode": "feta"}'
+```
+
+Неуверенные сопоставления ждут модерации (`PENDING`). Если Redis недоступен, стоимость блюд считается напрямую из БД (с записью в лог). Источники, алгоритм и настройки `smartmeal.pricing.*` — [docs/domain/pricing.md](docs/domain/pricing.md).
+
 ## Импорт рецептов
 
 Импорт выполняется стадиями при старте приложения (по умолчанию выключен). Каждая стадия идемпотентна, её можно перезапускать:
@@ -108,6 +124,8 @@ export FDC_API_KEY=...   # бесплатный ключ: https://fdc.nal.usda.g
 SMARTMEAL_IMPORT_STAGES=CRAWL,PARSE,NUTRIENTS,DEDUP,TRANSLATE,IMAGES \
   ./gradlew :application:bootRun --args='--smartmeal.catalog.import.max-pages=500'
 ```
+
+Источники по умолчанию — EDA и Allrecipes; Allrecipes включён по подтверждению владельца проекта о наличии письменного разрешения.
 
 | Стадия | Что делает |
 |---|---|

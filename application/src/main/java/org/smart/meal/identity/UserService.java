@@ -69,11 +69,16 @@ public class UserService {
     }
 
     private static AppLocale parseLocale(String code) {
+        AppLocale locale;
         try {
-            return AppLocale.fromCode(code);
+            locale = AppLocale.fromCode(code);
         } catch (IllegalArgumentException e) {
             throw new UnsupportedLocaleException(code);
         }
+        if (!locale.isUserFacing()) {
+            throw new UnsupportedLocaleException(code);
+        }
+        return locale;
     }
 
     private static UserResponse toResponse(User user) {

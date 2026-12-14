@@ -43,6 +43,11 @@ dependencies {
     // HTML / sitemap parsing for the recipe import
     implementation("org.jsoup:jsoup:1.18.3")
 
+    // Pricing: cache of meal costs (docs/domain/pricing.md) and scheduled store sync without parallel runs (NFR-04)
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    implementation("net.javacrumbs.shedlock:shedlock-spring:6.10.0")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:6.10.0")
+
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
 

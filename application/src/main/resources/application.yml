@@ -19,6 +19,14 @@ spring:
   flyway:
     enabled: true
 
+  data:
+    redis:
+      host: ${SMARTMEAL_REDIS_HOST:localhost}
+      port: ${SMARTMEAL_REDIS_PORT:6379}
+      # short timeouts: when Redis is down, meal costs fall back to the database instead of hanging the request
+      connect-timeout: 500ms
+      timeout: 500ms
+
   modulith:
     events:
       # Publications not completed by their listener (failure, shutdown) are delivered again on start (ADR-9)
@@ -37,8 +45,10 @@ smartmeal:
     import:
       # Stages to run on startup, e.g. CRAWL,PARSE,NUTRIENTS,DEDUP,TRANSLATE,IMAGES (empty = disabled).
       stages: ${SMARTMEAL_IMPORT_STAGES:}
-      # EDA_RU and/or ALLRECIPES (allrecipes ToS prohibit scraping, see docs/architecture.md ADR-4).
-      sources: EDA_RU
+      # ALLRECIPES is enabled based on the project owner's confirmation of written permission.
+      sources:
+        - EDA_RU
+        - ALLRECIPES
       max-pages: 200
       request-interval: 1s
       timeout: 30s
@@ -61,6 +71,8 @@ smartmeal:
       # HMAC key, >= 32 bytes. Empty = random key per start (tokens die on restart; local development only).
       secret: ${SMARTMEAL_JWT_SECRET:}
       ttl: 24h
+    # Administrators (comma separated emails): store syncs and moderation, /api/v1/admin/**
+    admin-emails: ${SMARTMEAL_ADMIN_EMAILS:}
   nutrition:
     # Daily target calculation (docs/domain/nutrition.md); a single map entry can be overridden.
     target:
@@ -133,3 +145,30 @@ smartmeal:
     # Recipes with a calculated availability score below it are skipped; not calculated yet = allowed
     min-availability: 0.8
     alternatives-limit: 10
+  pricing:
+    # Store synchronization (docs/domain/pricing.md, ADR-5). Cron "-" disables a schedule.
+    sync:
+      cron: ${SMARTMEAL_PRICING_CRON:0 0 4 * * *}
+      # a run is aborted without changes when more than this share of active products disappeared (NFR-03)
+      max-disappear-ratio: 0.2
+      snapshot-retention: 14d
+      lock-at-most-for: 2h
+    # Per store (code in lower case): enabled and an optional own cron, e.g. cron: "0 30 4 * * *".
+    stores:
+      metro:
+        enabled: true
+      ekalathi:
+        enabled: true
+    http:
+      request-interval: 2s
+      timeout: 60s
+      user-agent: "SmartMealBot/0.1 (personal meal planner)"
+    matching:
+      # confidence >= auto-threshold → AUTO, otherwise PENDING (manual moderation)
+      auto-threshold: 0.8
+      # departments of the sources that are not food (METRO: "Personal Care / HAIRCARE")
+      non-food-categories:
+        - Personal Care
+        - Home & Cleaning
+        - Pets
+        - Baby care

@@ -43,7 +43,7 @@ public class RecipeTranslator {
     public Report translateMissing() {
         int translated = 0;
         int untranslated = 0;
-        for (AppLocale target : AppLocale.values()) {
+        for (AppLocale target : AppLocale.userFacing()) {
             List<UUID> ids = jdbc.queryForList("""
                     SELECT r.id FROM recipe r
                     WHERE r.source_locale <> ?

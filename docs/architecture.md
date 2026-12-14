@@ -82,7 +82,7 @@ sequenceDiagram
 | Язык / платформа | Java 21, Spring Boot 3.5, Spring Modulith |
 | Хранилище | PostgreSQL 17 (+ `pg_trgm` для дедупликации), Flyway |
 | События | Spring Modulith events, registry в PostgreSQL (`spring-modulith-starter-jdbc`) |
-| Кэш | Redis (оценки стоимости блюд, переводы) |
+| Кэш | Redis (стоимость порций блюд); переводы — таблица `translation_cache` в PostgreSQL |
 | Расписание | `@Scheduled(cron = "${...}")` + ShedLock |
 | Парсинг | Jsoup (HTML, sitemap), JSON-LD schema.org/Recipe; Playwright — только если понадобится для магазинов (фаза 5) |
 | Картинки | локальное хранилище / MinIO |
@@ -106,7 +106,7 @@ sequenceDiagram
 
 Проверено при реализации (12.2026):
 - eda.ru переехал на `eda.rambler.ru`, отдаёт статический HTML с JSON-LD (Recipe внутри `@graph`), фото есть у каждого шага; Playwright не нужен. Sitemap — `map_RecipePagesGroup_*.xml.gz`, ~58 тыс. рецептов. `robots.txt` для `*` запрещает только `/search`.
-- allrecipes.com в `robots.txt` и условиях использования прямо запрещает автоматический скрапинг, создание датасетов и использование контента с LLM без письменного разрешения. Адаптер реализован по решению владельца проекта, но в `smartmeal.catalog.import.sources` по умолчанию только `EDA_RU`; включение — осознанный риск владельца.
+- allrecipes.com в `robots.txt` и условиях использования запрещает автоматический скрапинг, создание датасетов и использование контента с LLM без письменного разрешения. Владелец проекта подтвердил наличие письменного разрешения; поэтому `ALLRECIPES` включён в `smartmeal.catalog.import.sources` по умолчанию.
 
 Импорт запускается стадиями (`smartmeal.catalog.import.stages`), каждая идемпотентна: `CRAWL → PARSE → NUTRIENTS → DEDUP → TRANSLATE → IMAGES` (+ `REPARSE`, `RECALCULATE`). Сопоставление ингредиентов и перевод до фазы 7 работают на временных реализациях: словарь с алиасами и `MachineTranslator`, который ничего не переводит (API отдаёт текст на языке источника, поле `locale` в ответе это показывает).
 
@@ -122,6 +122,8 @@ sequenceDiagram
 Кандидаты отбираются одним SQL-запросом в `catalog` (`RecipeCandidateQuery`: статус, дубли, доступность, кухни, аллергены, исключённые ингредиенты и категории) и целиком загружаются в память. Генератор — чистый код без БД и Spring, со внешним источником случайности: тесты детерминированы, 7 дней на каталоге из тысяч рецептов считаются за десятки миллисекунд (NFR-06). Стоимость блюд — порт `MealCostEstimator`; до фазы 5 цены неизвестны и бюджет не влияет на оценку. Подробности — [docs/domain/meal-planning.md](domain/meal-planning.md).
 
 ### ADR-8. Аутентификация REST — JWT (HS256)
+Роли: в токене claim `roles` (`USER`, `ADMIN`), `/api/v1/admin/**` требует `ADMIN`. Администраторы задаются списком email в `smartmeal.security.admin-emails`; роль вычисляется при входе, поэтому хранить её в БД пока не нужно. Когда понадобится назначать администраторов из интерфейса, роль переедет в `users`.
+
 `POST /api/v1/auth/login` выдаёт access token, подписанный HMAC-SHA256 (`spring-boot-starter-oauth2-resource-server`, Nimbus). Сервер не хранит состояние: сессий и CSRF нет, токен передаётся в `Authorization: Bearer`. `sub` — id пользователя, `iss` проверяется. Ключ — `SMARTMEAL_JWT_SECRET` (не меньше 32 байт). Если ключ не задан, при старте генерируется случайный: это режим только для локальной разработки, токены после перезапуска недействительны.
 
 Компромиссы: нет серверного logout и отзыва токена до истечения TTL (`smartmeal.security.jwt.ttl`, по умолчанию 24 ч); refresh token не реализован. Для одного пользователя это приемлемо. В SPA (фаза 8) токен храним в памяти, чтобы снизить риск XSS.
@@ -130,6 +132,30 @@ sequenceDiagram
 Первое событие — `MealPlanSelected` (planning → shopping). Публикация записывается в таблицу `event_publication` в транзакции, которая меняет состояние (transactional outbox), и помечается завершённой после успешного `@ApplicationModuleListener`. Если слушатель упал или приложение остановилось, событие не теряется и может быть отправлено повторно. Выбран `spring-modulith-starter-jdbc`, а не JPA-вариант: схема создаётся Flyway-миграцией (V6) и не зависит от внутренней сущности Modulith при `ddl-auto: validate`. Слушатели должны быть идемпотентны (доставка at-least-once).
 
 `@ApplicationModuleListener` асинхронный (`@EnableAsync`): слушатель работает после commit, в своей транзакции и в отдельном потоке, поэтому его сбой не влияет на ответ публикующего запроса. Незавершённые публикации отправляются повторно при старте приложения (`spring.modulith.events.republish-outstanding-events-on-restart: true`). Первый слушатель — построение списка покупок в `shopping`: повторная доставка пропускается по уникальному `shopping_list.meal_plan_id`.
+
+### ADR-10. Источники цен: METRO и справочный e-kalathi
+Проверка магазинов Лимасола (12.2026) показала, что полного онлайн-каталога с ценами по магазину, доступного для скрапинга, почти ни у кого нет:
+- METRO отдаёт ~1700 товаров с акциями во встроенном JSON;
+- государственный e-kalathi публично отдаёт только минимальную цену по всем сетям;
+- Alphamega закрыт Cloudflare challenge;
+- у Sklavenitis, Papantoniou и Lidl каталога с ценами нет.
+
+Решение:
+- METRO — обычный магазин.
+- e-kalathi — магазин нового типа `REFERENCE`: цены рынка для оценки стоимости блюд и доступности рецептов, не место покупки.
+- Защиту от ботов не обходим. `robots.txt` не проверяем по решению владельца (личное использование), ограничение частоты запросов соблюдаем.
+
+Следствие для фазы 6: цены по магазинам есть только у METRO. Корзина по нескольким сетям потребует нового источника (ручной ввод, договорённость с e-kalathi или сетью).
+
+### ADR-11. Стоимость блюд в Redis, производные значения пересчитываются по событию
+Стоимость порции нужна генератору меню для тысяч рецептов за запрос (NFR-06), а меняется только после синхронизации цен. Поэтому `PricesUpdated` запускает:
+- перевод и сопоставление новых товаров;
+- пересчёт `availability_score` (UPDATE в catalog через его публичный `RecipeAvailabilityService`);
+- пересчёт стоимостей с полной заменой Redis-хэша через `RENAME`.
+
+Зависимость направлена `pricing → catalog`: catalog ничего не знает о ценах. Обогащение и пересчёт сериализованы блокировкой в JVM, иначе параллельные запуски ловят deadlock на одних и тех же строках. Этого достаточно для одного экземпляра (ADR-1).
+
+Если Redis недоступен или кэш пуст, стоимость считается напрямую из БД (медленнее), это пишется в лог; таймауты Redis — 500 мс, чтобы запрос не зависал на подключении.
 
 ## Структура пакетов (целевая)
 
@@ -152,6 +178,7 @@ org.smart.meal
 
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
+pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, e-kalathi, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
 ```
 
 Правило Spring Modulith: другие модули обращаются только к базовому пакету модуля. Подпакеты — внутренние. Нарушение границ ловит тест `ModularityTests` при сборке.
