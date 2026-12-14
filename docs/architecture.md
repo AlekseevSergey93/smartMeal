@@ -81,6 +81,7 @@ sequenceDiagram
 |---|---|
 | Язык / платформа | Java 21, Spring Boot 3.5, Spring Modulith |
 | Хранилище | PostgreSQL 17 (+ `pg_trgm` для дедупликации), Flyway |
+| События | Spring Modulith events, registry в PostgreSQL (`spring-modulith-starter-jdbc`) |
 | Кэш | Redis (оценки стоимости блюд, переводы) |
 | Расписание | `@Scheduled(cron = "${...}")` + ShedLock |
 | Парсинг | Jsoup (HTML, sitemap), JSON-LD schema.org/Recipe; Playwright — только если понадобится для магазинов (фаза 5) |
@@ -118,10 +119,15 @@ sequenceDiagram
 ### ADR-7. Генерация меню — рандомизированный подбор с оценкой
 Строится K случайных дней из допустимых рецептов, каждый оценивается (КБЖУ, бюджет, разнообразие), выбираются 3 лучших непохожих. Генератор реализует стратегию `MenuGenerator` и может быть заменён (ILP, LLM) без изменения API.
 
+Кандидаты отбираются одним SQL-запросом в `catalog` (`RecipeCandidateQuery`: статус, дубли, доступность, кухни, аллергены, исключённые ингредиенты и категории) и целиком загружаются в память. Генератор — чистый код без БД и Spring, со внешним источником случайности: тесты детерминированы, 7 дней на каталоге из тысяч рецептов считаются за десятки миллисекунд (NFR-06). Стоимость блюд — порт `MealCostEstimator`; до фазы 5 цены неизвестны и бюджет не влияет на оценку. Подробности — [docs/domain/meal-planning.md](domain/meal-planning.md).
+
 ### ADR-8. Аутентификация REST — JWT (HS256)
 `POST /api/v1/auth/login` выдаёт access token, подписанный HMAC-SHA256 (`spring-boot-starter-oauth2-resource-server`, Nimbus). Сервер не хранит состояние: сессий и CSRF нет, токен передаётся в `Authorization: Bearer`. `sub` — id пользователя, `iss` проверяется. Ключ — `SMARTMEAL_JWT_SECRET` (не меньше 32 байт). Если ключ не задан, при старте генерируется случайный: это режим только для локальной разработки, токены после перезапуска недействительны.
 
 Компромиссы: нет серверного logout и отзыва токена до истечения TTL (`smartmeal.security.jwt.ttl`, по умолчанию 24 ч); refresh token не реализован. Для одного пользователя это приемлемо. В SPA (фаза 8) токен храним в памяти, чтобы снизить риск XSS.
+
+### ADR-9. Межмодульные события — Spring Modulith event publication registry (JDBC)
+Первое событие — `MealPlanSelected` (planning → shopping). Публикация записывается в таблицу `event_publication` в транзакции, которая меняет состояние (transactional outbox), и помечается завершённой после успешного `@ApplicationModuleListener`. Если слушатель упал или приложение остановилось, событие не теряется и может быть отправлено повторно. Выбран `spring-modulith-starter-jdbc`, а не JPA-вариант: схема создаётся Flyway-миграцией (V6) и не зависит от внутренней сущности Modulith при `ddl-auto: validate`. Слушатели должны быть идемпотентны (доставка at-least-once).
 
 ## Структура пакетов (целевая)
 
@@ -141,6 +147,8 @@ org.smart.meal
 ├── i18n
 ├── ai
 └── shared        (общие value objects: Money, Quantity, Locale)
+
+planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 ```
 
 Правило Spring Modulith: другие модули обращаются только к базовому пакету модуля. Подпакеты — внутренние. Нарушение границ ловит тест `ModularityTests` при сборке.

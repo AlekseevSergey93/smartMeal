@@ -79,6 +79,15 @@ curl localhost:8080/api/v1/me/daily-target -H "Authorization: Bearer $TOKEN"
 
 Профиль, цель, суточная норма, аллергии, исключения и предпочтения — `/api/v1/me/**`, см. [docs/domain/user.md](docs/domain/user.md).
 
+## Планирование меню
+
+```bash
+curl -X POST localhost:8080/api/v1/meal-plans -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -H 'Accept-Language: ru' -d '{"days": 7}'     # цель, приёмы пищи и кухни — из профиля; можно передать явно
+```
+
+До 3 вариантов на день, замена блюда (`…/meals/{m}/alternatives`, `PUT …/meals/{m}`), ручной режим и подтверждение плана (`POST /api/v1/meal-plans/{id}/confirm` → событие `MealPlanSelected`). Параметры генерации — `smartmeal.planning.*` в `application.yml`, подробности и все эндпоинты — [docs/domain/meal-planning.md](docs/domain/meal-planning.md). Пока цены магазинов не собираются (фаза 5), бюджет сохраняется, но не влияет на подбор.
+
 ## Импорт рецептов
 
 Импорт выполняется стадиями при старте приложения (по умолчанию выключен). Каждая стадия идемпотентна, её можно перезапускать:

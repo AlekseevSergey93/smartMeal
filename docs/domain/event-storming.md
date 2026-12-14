@@ -13,7 +13,7 @@
 | Command | `ReplaceMeal` | planning | замена блюда в слоте |
 | Command | `SelectDayVariant` | planning | выбор варианта дня |
 | Command | `ConfirmMealPlan` | planning | |
-| Event | `MealPlanSelected` | planning | |
+| Event | `MealPlanSelected` | planning | блюда выбранных вариантов; хранится в event publication registry |
 | Policy | «Когда план выбран — построить список покупок» | shopping | |
 | Event | `ShoppingListBuilt` | shopping | |
 | Policy | «Когда список построен — рассчитать корзины» | optimization | |
