@@ -16,16 +16,37 @@ public class DayEvaluator {
         this.tolerance = tolerance;
     }
 
-    public double score(Macros totals, Macros target, Double cost, Double budget, int repeats) {
+    /**
+     * @param cost   {@code null} = the cost is not considered
+     * @param budget budget of the day in EUR, {@code null} = no budget
+     */
+    public double score(Macros totals, Macros target, DayCost cost, Double budget, int repeats) {
         double score = weights.kcal() * deviation(totals.kcal(), target.kcal())
                 + weights.protein() * deviation(totals.protein(), target.protein())
                 + weights.fat() * deviation(totals.fat(), target.fat())
                 + weights.carbs() * deviation(totals.carbs(), target.carbs())
                 + weights.repeat() * repeats;
         if (cost != null && budget != null && budget > 0) {
-            score += weights.budget() * Math.max(0, cost - budget) / budget;
+            score += weights.budget() * budgetOverrun(cost, totals.kcal(), budget);
         }
         return score;
+    }
+
+    /**
+     * Relative overrun of the budget by the priced meals. Meals without a price are left out: the priced ones are
+     * compared with the share of the day budget equal to their share of the day kcal.
+     */
+    static double budgetOverrun(DayCost cost, double dayKcal, double budget) {
+        double share;
+        if (cost.complete()) {
+            share = 1;
+        } else if (cost.knownKcal() > 0 && dayKcal > 0) {
+            share = Math.min(1, cost.knownKcal() / dayKcal);
+        } else {
+            return 0;
+        }
+        double knownBudget = budget * share;
+        return Math.max(0, cost.known() - knownBudget) / knownBudget;
     }
 
     public boolean withinTolerance(Macros totals, Macros target) {

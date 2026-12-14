@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Cost of one portion of a recipe by the average effective price of its ingredients in Limassol
- * (docs/domain/meal-planning.md). Implemented on top of pricing in phase 5.
+ * (docs/domain/meal-planning.md), implemented by {@link PricingMealCostEstimator}.
  */
 public interface MealCostEstimator {
 

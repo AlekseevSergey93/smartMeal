@@ -167,7 +167,7 @@ public class RandomizedScoringGenerator implements MenuGenerator {
     /** Greedy multiplier tuning: one step up or down per meal while the day score improves. */
     private Sample tune(Sample sample, List<MealPool> pools, GenerationInput input) {
         Macros totals = sample.totals();
-        Double cost = sample.cost();
+        DayCost cost = sample.cost();
         double score = evaluator.score(totals, input.dailyTarget(), cost, input.dayBudget(), sample.repeats);
         for (int pass = 0; pass < TUNING_PASSES; pass++) {
             boolean improved = false;
@@ -182,7 +182,7 @@ public class RandomizedScoringGenerator implements MenuGenerator {
                         continue;
                     }
                     Macros newTotals = totals.plus(recipe.portion().scale(candidate - current));
-                    Double newCost = cost == null ? null : cost + recipe.portionCost() * (candidate - current);
+                    DayCost newCost = cost.plus(recipe.portionCost(), recipe.portion().kcal(), candidate - current);
                     double newScore = evaluator.score(newTotals, input.dailyTarget(), newCost, input.dayBudget(),
                             sample.repeats);
                     if (newScore < score - EPSILON) {
@@ -239,7 +239,7 @@ public class RandomizedScoringGenerator implements MenuGenerator {
         private final double[] multipliers;
         private final int repeats;
         private Macros totals;
-        private Double cost;
+        private DayCost cost;
         private double score;
         private boolean withinTolerance;
 
@@ -257,13 +257,10 @@ public class RandomizedScoringGenerator implements MenuGenerator {
             return sum;
         }
 
-        private Double cost() {
-            double sum = 0;
+        private DayCost cost() {
+            DayCost sum = DayCost.EMPTY;
             for (int i = 0; i < recipes.length; i++) {
-                if (recipes[i].portionCost() == null) {
-                    return null;
-                }
-                sum += recipes[i].portionCost() * multipliers[i];
+                sum = sum.plus(recipes[i].portionCost(), recipes[i].portion().kcal(), multipliers[i]);
             }
             return sum;
         }
@@ -283,7 +280,7 @@ public class RandomizedScoringGenerator implements MenuGenerator {
                 meals.add(new MealChoice(spec.mealNo(), spec.slot(), recipes[i].id(),
                         PortionFitter.toDecimal(multipliers[i])));
             }
-            return new GeneratedVariant(meals, totals, cost, score, withinTolerance);
+            return new GeneratedVariant(meals, totals, cost.total(), score, withinTolerance);
         }
     }
 }

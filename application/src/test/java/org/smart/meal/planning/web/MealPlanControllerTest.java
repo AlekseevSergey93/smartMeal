@@ -7,10 +7,12 @@ import org.junit.jupiter.api.Test;
 import org.smart.meal.TestRecipes;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.planning.MealPlanSelected;
+import org.smart.meal.pricing.cost.RecipeCostCache;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,16 +22,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -49,6 +56,8 @@ class MealPlanControllerTest {
     private static final String TARGET = """
             {"kcal": 2000, "protein": 120, "fat": 67, "carbs": 230}""";
     private static final LocalDate START = LocalDate.of(2027, 1, 4);
+    /** Redis hash of portion costs (docs/domain/pricing.md); deleted after a test fills it. */
+    private static final String COST_CACHE_KEY = "smartmeal:pricing:recipe-portion-cost";
 
     private static boolean catalogCreated;
 
@@ -63,6 +72,12 @@ class MealPlanControllerTest {
 
     @Autowired
     private ApplicationEvents events;
+
+    @Autowired
+    private RecipeCostCache costCache;
+
+    @Autowired
+    private StringRedisTemplate redis;
 
     private String token;
 
@@ -99,6 +114,60 @@ class MealPlanControllerTest {
             }
         }
         assertThat(plan.get("selectedCostEur").isNull()).isTrue();
+    }
+
+    /**
+     * Prices are known (the cost cache of pricing is filled): a quarter of the recipes is far too expensive for
+     * the budget, the rest is cheap. The selected days avoid expensive recipes; costs of meals, days and the plan
+     * are consistent; alternatives carry their cost.
+     */
+    @Test
+    void appliesBudgetWhenPricesAreKnown() throws Exception {
+        List<UUID> catalog = jdbc.queryForList("SELECT id FROM recipe WHERE cuisine_code = ? ORDER BY id",
+                UUID.class, CUISINE);
+        Map<UUID, BigDecimal> portionCosts = new HashMap<>();
+        for (int i = 0; i < catalog.size(); i++) {
+            portionCosts.put(catalog.get(i), new BigDecimal(i % 4 == 0 ? "20.00" : "1.50"));
+        }
+        costCache.replaceAll(portionCosts);
+        try {
+            JsonNode plan = json(perform(post("/api/v1/meal-plans"), """
+                    {"days": 3, "startDate": "%s", "mealsPerDay": 3, "target": %s, "budgetEur": 24.00,
+                     "cuisines": ["%s"]}""".formatted(START, TARGET, CUISINE))
+                    .andExpect(status().isCreated()));
+
+            BigDecimal selected = BigDecimal.ZERO;
+            for (JsonNode day : plan.get("dayPlans")) {
+                for (JsonNode variant : day.get("variants")) {
+                    BigDecimal sum = BigDecimal.ZERO;
+                    for (JsonNode meal : variant.get("meals")) {
+                        BigDecimal cost = meal.get("costEur").decimalValue();
+                        BigDecimal multiplier = meal.get("portionMultiplier").decimalValue();
+                        UUID recipeId = UUID.fromString(meal.get("recipe").get("id").asText());
+                        assertThat(cost).isEqualByComparingTo(portionCosts.get(recipeId).multiply(multiplier)
+                                .setScale(2, RoundingMode.HALF_UP));
+                        sum = sum.add(cost);
+                    }
+                    assertThat(variant.get("estCostEur").decimalValue()).isCloseTo(sum, within(new BigDecimal("0.02")));
+                }
+                JsonNode best = day.get("variants").get(0);
+                assertThat(best.get("meals")).as("day %d", day.get("dayNo").asInt())
+                        .allSatisfy(meal -> assertThat(meal.get("costEur").decimalValue()).isLessThan(BigDecimal.TEN));
+                selected = selected.add(best.get("estCostEur").decimalValue());
+            }
+            assertThat(plan.get("budgetEur").decimalValue()).isEqualByComparingTo("24.00");
+            assertThat(plan.get("selectedCostEur").decimalValue()).isEqualByComparingTo(selected);
+            assertThat(plan.get("remainingBudgetEur").decimalValue())
+                    .isEqualByComparingTo(new BigDecimal("24.00").subtract(selected));
+
+            String mealUrl = "/api/v1/meal-plans/" + plan.get("id").asText() + "/days/1/variants/1/meals/2";
+            JsonNode alternatives = json(perform(get(mealUrl + "/alternatives?limit=5"), null)
+                    .andExpect(status().isOk()));
+            assertThat(alternatives).isNotEmpty()
+                    .allSatisfy(a -> assertThat(a.get("costEur").isNull()).isFalse());
+        } finally {
+            redis.delete(COST_CACHE_KEY);
+        }
     }
 
     /** NFR-06: generation of 7 days (including loading the candidates and saving the plan) ≤ 2 s. */
