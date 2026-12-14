@@ -87,6 +87,13 @@ public class RecipeQueryService {
                 recipe.getSteps().stream().map(s -> step(s, textLocale, recipe.sourceLocale())).toList());
     }
 
+    /** Cards of the given recipes (unknown ids are skipped), in the order of the ids. */
+    public List<RecipeSummary> summaries(Collection<UUID> ids, AppLocale locale) {
+        Map<UUID, Recipe> byId = recipes.findAllById(ids).stream()
+                .collect(Collectors.toMap(Recipe::getId, Function.identity()));
+        return ids.stream().distinct().map(byId::get).filter(Objects::nonNull).map(r -> summary(r, locale)).toList();
+    }
+
     /** Ingredients for the given number of portions. */
     public List<RecipeIngredientView> ingredients(UUID id, AppLocale locale, int servings) {
         Recipe recipe = recipes.findById(id).orElseThrow(() -> new RecipeNotFoundException(id));

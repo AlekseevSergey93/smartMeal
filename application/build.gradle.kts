@@ -34,6 +34,8 @@ dependencies {
     // JWT (HMAC) access tokens: Nimbus encoder/decoder + bearer token authentication
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
+    // Event publication registry (transactional outbox) in PostgreSQL; table event_publication — Flyway V6
+    implementation("org.springframework.modulith:spring-modulith-starter-jdbc")
 
     compileOnly("org.projectlombok:lombok:1.18.46")
     annotationProcessor("org.projectlombok:lombok:1.18.46")

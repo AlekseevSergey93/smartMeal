@@ -62,18 +62,19 @@ flowchart LR
 - [x] Групповые исключения: категории ингредиентов (справочник с переводами, `/me/excluded-ingredient-categories`).
 
 ## Фаза 3 — planning
-- [ ] Миграции: `meal_plan`, `meal_plan_variant`, `planned_meal`.
-- [ ] Конфиг: распределение калорий по слотам, допуски, K, веса оценки, `repeat-interval-days`, порог `availability_score`.
-- [ ] `MenuGenerator` / `RandomizedScoringGenerator`: фильтр (в том числе исключённые ингредиенты, их категории и аллергены из `UserPlanningQuery`), K кандидатов, оценка, 3 лучших непохожих → тесты: попадание в допуски, нет повторов, исключения соблюдены.
-- [ ] Подбор `portion_multiplier`.
-- [ ] Замена блюда: альтернативы по близости КБЖУ и стоимости.
-- [ ] Ручной режим: проверка остатка КБЖУ и бюджета.
-- [ ] REST: генерация, выбор варианта, замена, подтверждение → событие `MealPlanSelected`.
-- [ ] Генерация на 7 дней ≤ 2 с (NFR-06).
+- [x] Миграции: `meal_plan` (+ `meal_plan_cuisine`), `meal_plan_variant`, `planned_meal`; `event_publication` для Spring Modulith (V6).
+- [x] Конфиг `smartmeal.planning`: распределение калорий по слотам (1–6 приёмов), категории слотов, допуски, K, веса оценки, `repeat-interval-days`, порог `availability_score` (не рассчитанный — проходит до фазы 5).
+- [x] `MenuGenerator` / `RandomizedScoringGenerator`: фильтр (`catalog.RecipeCandidateQuery`: исключённые ингредиенты, их категории и аллергены из `UserPlanningQuery`), K кандидатов, оценка, 3 лучших непохожих → тесты: попадание в допуски, нет повторов (в том числе с подтверждёнными планами), исключения соблюдены.
+- [x] Подбор `portion_multiplier` (ближайший шаг + жадная подстройка по оценке дня).
+- [x] Замена блюда: альтернативы по близости КБЖУ и стоимости.
+- [x] Ручной режим: остаток КБЖУ и бюджета (бюджет — когда известны цены).
+- [x] REST: генерация, выбор варианта, замена, ручной вариант, подтверждение → событие `MealPlanSelected` (event publication registry, ADR-9).
+- [x] Генерация на 7 дней ≤ 2 с (NFR-06) → тест генератора на 6000 рецептах и тест REST-запроса.
+- [ ] Порт `MealCostEstimator` на ценах pricing (после фазы 5): стоимость блюда, бюджет в оценке.
 
 ## Фаза 4 — shopping
 - [ ] Миграции: `shopping_list`, `shopping_item`.
-- [ ] Обработчик `MealPlanSelected` → агрегация ингредиентов с учётом `portion_multiplier`.
+- [ ] Обработчик `MealPlanSelected` (`@ApplicationModuleListener`, идемпотентный) → агрегация ингредиентов с учётом `portion_multiplier`.
 - [ ] Вывод в удобных единицах; блок staple «проверьте дома».
 - [ ] REST: список покупок, включение и исключение позиций.
 

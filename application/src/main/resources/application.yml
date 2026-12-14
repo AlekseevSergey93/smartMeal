@@ -86,3 +86,45 @@ smartmeal:
       # DEMO_KEY is heavily rate limited; get a free key at https://fdc.nal.usda.gov/api-key-signup
       api-key: ${FDC_API_KEY:DEMO_KEY}
       request-interval: 500ms
+  planning:
+    # Menu generation (docs/domain/meal-planning.md); a single map entry can be overridden.
+    # Meals of the day and their share of the daily kcal, per meals per day (1..6, shares add up to 1).
+    slots:
+      "[3]":
+        - { slot: BREAKFAST, share: 0.30 }
+        - { slot: LUNCH, share: 0.40 }
+        - { slot: DINNER, share: 0.30 }
+      "[4]":
+        - { slot: BREAKFAST, share: 0.25 }
+        - { slot: SNACK, share: 0.10 }
+        - { slot: LUNCH, share: 0.35 }
+        - { slot: DINNER, share: 0.30 }
+    # Meal categories that can fill a slot (docs/domain/category.md)
+    slot-categories:
+      BREAKFAST: BREAKFAST
+      LUNCH: SOUP, MAIN, SALAD
+      DINNER: MAIN, SALAD
+      SNACK: SALAD, SNACK, DESSERT
+    tolerance:
+      kcal: 0.10        # day kcal ±10%
+      macros: 0.15      # day protein / fat / carbs ±15%
+      slot-kcal: 0.25   # a meal after portion fitting vs its slot kcal
+    portion:
+      min: 0.75
+      max: 1.5
+      step: 0.25
+    # score = Σ weight × relative deviation + budget × overrun share + repeat × repeats (lower is better)
+    weights:
+      kcal: 4
+      protein: 2
+      fat: 1
+      carbs: 1
+      budget: 3
+      repeat: 2
+    candidates-per-day: 200     # K random days per plan day
+    variants-per-day: 3
+    max-shared-recipes: 1       # between two variants of a day
+    repeat-interval-days: 3     # a recipe again no earlier than 3 days later (confirmed plans included)
+    # Recipes with a calculated availability score below it are skipped; not calculated yet = allowed
+    min-availability: 0.8
+    alternatives-limit: 10
