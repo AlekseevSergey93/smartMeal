@@ -129,6 +129,8 @@ sequenceDiagram
 ### ADR-9. Межмодульные события — Spring Modulith event publication registry (JDBC)
 Первое событие — `MealPlanSelected` (planning → shopping). Публикация записывается в таблицу `event_publication` в транзакции, которая меняет состояние (transactional outbox), и помечается завершённой после успешного `@ApplicationModuleListener`. Если слушатель упал или приложение остановилось, событие не теряется и может быть отправлено повторно. Выбран `spring-modulith-starter-jdbc`, а не JPA-вариант: схема создаётся Flyway-миграцией (V6) и не зависит от внутренней сущности Modulith при `ddl-auto: validate`. Слушатели должны быть идемпотентны (доставка at-least-once).
 
+`@ApplicationModuleListener` асинхронный (`@EnableAsync`): слушатель работает после commit, в своей транзакции и в отдельном потоке, поэтому его сбой не влияет на ответ публикующего запроса. Незавершённые публикации отправляются повторно при старте приложения (`spring.modulith.events.republish-outstanding-events-on-restart: true`). Первый слушатель — построение списка покупок в `shopping`: повторная доставка пропускается по уникальному `shopping_list.meal_plan_id`.
+
 ## Структура пакетов (целевая)
 
 ```
@@ -149,6 +151,7 @@ org.smart.meal
 └── shared        (общие value objects: Money, Quantity, Locale)
 
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
+shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
 ```
 
 Правило Spring Modulith: другие модули обращаются только к базовому пакету модуля. Подпакеты — внутренние. Нарушение границ ловит тест `ModularityTests` при сборке.

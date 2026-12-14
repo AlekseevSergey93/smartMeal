@@ -1,6 +1,6 @@
 package org.smart.meal.catalog.importer;
 
-import org.smart.meal.catalog.domain.BaseUnit;
+import org.smart.meal.catalog.BaseUnit;
 import org.smart.meal.catalog.domain.Ingredient;
 import org.smart.meal.catalog.domain.MeasureUnit;
 

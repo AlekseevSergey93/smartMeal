@@ -1,7 +1,7 @@
 package org.smart.meal.catalog.importer;
 
 import org.junit.jupiter.api.Test;
-import org.smart.meal.catalog.domain.BaseUnit;
+import org.smart.meal.catalog.BaseUnit;
 import org.smart.meal.catalog.domain.Ingredient;
 import org.smart.meal.catalog.IngredientCategory;
 import org.smart.meal.catalog.domain.MeasureUnit;
