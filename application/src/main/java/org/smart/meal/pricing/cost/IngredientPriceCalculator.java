@@ -34,7 +34,7 @@ public final class IngredientPriceCalculator {
         Map<UUID, List<BigDecimal>> prices = new HashMap<>();
         for (PricedProduct product : products) {
             IngredientMeasure measure = measures.get(product.ingredientId());
-            BigDecimal grams = measure == null ? null : grams(product.pack(), measure);
+            BigDecimal grams = measure == null ? null : packGrams(product.pack(), measure);
             if (grams == null || grams.signum() <= 0) {
                 continue;
             }
@@ -49,7 +49,11 @@ public final class IngredientPriceCalculator {
         return average;
     }
 
-    private static BigDecimal grams(Pack pack, IngredientMeasure measure) {
+    /**
+     * Weight of a pack in grams: ml × density (1 g/ml when unknown), pieces × weight of a piece;
+     * {@code null} when there is no pack or the pieces of the ingredient have no known weight.
+     */
+    public static BigDecimal packGrams(Pack pack, IngredientMeasure measure) {
         if (pack == null) {
             return null;
         }
