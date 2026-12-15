@@ -41,7 +41,7 @@ flowchart LR
     PL --> CAT & NUT & ID & PR
     CAT --> NUT & I18N
     SH --> CAT
-    OPT --> SH & PR
+    OPT --> SH & PR & ID
     PR --> I18N
     I18N --> AI
     PR -. матчинг .-> AI
@@ -69,9 +69,10 @@ sequenceDiagram
     U->>PL: ReplaceMeal / SelectVariant
     U->>PL: ConfirmMealPlan
     PL->>SH: MealPlanSelected
-    SH->>OPT: ShoppingListBuilt
-    OPT->>PR: запрос эффективных цен
-    OPT-->>U: CartOptionsCalculated
+    U->>OPT: GetCartOptions(список)
+    OPT->>SH: позиции к покупке
+    OPT->>PR: магазины и товары (эффективные цены, фасовка)
+    OPT-->>U: 2–3 варианта корзины
     Note over PR: по cron: ScrapeCompleted → PricesUpdated → пересчёт оценок стоимости блюд
 ```
 
@@ -116,6 +117,8 @@ sequenceDiagram
 ### ADR-6. Оптимизация корзины точным перебором подмножеств магазинов
 Магазинов в Лимасоле 5–10, поэтому перебор 2^N подмножеств (не больше 1024) точен и быстр. Фиксированная стоимость магазина (доставка или штраф за поход) естественно исключает «заказ ради одной специи».
 
+Варианты считаются **по запросу** (`GET /api/v1/shopping-lists/{id}/cart-options`), а не по событию `ShoppingListBuilt` с сохранённой read-model: цены меняются ежедневно, пользователь включает и исключает позиции, сохранённый результат быстро устаревал бы, а пересчёт укладывается в миллисекунды. Оптимизатор (`CartOptimizer`) — чистый код без БД и Spring, как генератор меню. Подробности — [docs/domain/shopping.md](domain/shopping.md).
+
 ### ADR-7. Генерация меню — рандомизированный подбор с оценкой
 Строится K случайных дней из допустимых рецептов, каждый оценивается (КБЖУ, бюджет, разнообразие), выбираются 3 лучших непохожих. Генератор реализует стратегию `MenuGenerator` и может быть заменён (ILP, LLM) без изменения API.
 
@@ -145,7 +148,7 @@ sequenceDiagram
 - e-kalathi — магазин нового типа `REFERENCE`: цены рынка для оценки стоимости блюд и доступности рецептов, не место покупки.
 - Защиту от ботов не обходим. `robots.txt` не проверяем по решению владельца (личное использование), ограничение частоты запросов соблюдаем.
 
-Следствие для фазы 6: цены по магазинам есть только у METRO. Корзина по нескольким сетям потребует нового источника (ручной ввод, договорённость с e-kalathi или сетью).
+Следствие для фазы 6: цены по магазинам есть только у METRO. Корзина по нескольким сетям потребует нового источника (ручной ввод, договорённость с e-kalathi или сетью). Пока оптимизация на реальных данных вырождается в «всё в METRO»; выбор между магазинами проверяется тестами.
 
 ### ADR-11. Стоимость блюд в Redis, производные значения пересчитываются по событию
 Стоимость порции нужна генератору меню для тысяч рецептов за запрос (NFR-06), а меняется только после синхронизации цен. Поэтому `PricesUpdated` запускает:
@@ -178,6 +181,7 @@ org.smart.meal
 
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
+optimization: domain (CartOptimizer — перебор наборов магазинов, PackSelector — подбор упаковок, CartOption, StoreCart), web.
 pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, e-kalathi, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
 ```
 

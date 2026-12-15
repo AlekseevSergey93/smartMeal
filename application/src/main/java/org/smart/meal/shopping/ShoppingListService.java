@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.text.Collator;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Shopping lists of confirmed meal plans (docs/domain/shopping.md). */
 @Service
@@ -91,6 +93,19 @@ public class ShoppingListService {
                 .orElseThrow(() -> new ShoppingListNotFoundException("Shopping list item not found: " + itemId));
         item.setInclude(include);
         return view(list, locale);
+    }
+
+    /** Positions of the list to be bought (staples included by the user too), in the order of the list. */
+    @Transactional(readOnly = true)
+    public List<PurchaseItem> purchaseItems(UUID userId, UUID listId, AppLocale locale) {
+        ShoppingList list = load(userId, listId);
+        Map<UUID, UUID> ingredientByItem = new HashMap<>();
+        list.getItems().forEach(i -> ingredientByItem.put(i.getId(), i.getIngredientId()));
+        ShoppingListResponse view = view(list, locale);
+        return Stream.concat(view.items().stream(), view.staples().stream())
+                .filter(ShoppingItemResponse::include)
+                .map(i -> new PurchaseItem(i.id(), ingredientByItem.get(i.id()), i.name(), i.grams()))
+                .toList();
     }
 
     // ------------------------------------------------------------------------------------------------

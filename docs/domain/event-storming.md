@@ -15,9 +15,7 @@
 | Command | `ConfirmMealPlan` | planning | |
 | Event | `MealPlanSelected` | planning | блюда выбранных вариантов; хранится в event publication registry |
 | Policy | «Когда план выбран — построить список покупок» | shopping | |
-| Event | `ShoppingListBuilt` | shopping | будет добавлено в фазе 6 вместе с потребителем (optimization) |
-| Policy | «Когда список построен — рассчитать корзины» | optimization | |
-| Event | `CartOptionsCalculated` | optimization | |
+| Query | `GetCartOptions(list)` | optimization | считается по запросу из текущих цен и включённых позиций; событий и хранения нет — результат быстро устаревал бы |
 | Read model | Варианты корзины + ссылки | optimization | |
 
 ## Синхронизация цен
