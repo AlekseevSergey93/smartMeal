@@ -72,8 +72,8 @@ class WoltHttpClientTest {
         when(random.nextLong(501)).thenReturn(extra);
         when(transport.fetch(any(), eq(Duration.ofSeconds(60)))).thenReturn(OK);
 
-        assertThat(client().get(HOME)).isEqualTo("ok");
-        assertThat(client().get(API)).isEqualTo("ok");
+        assertThat(client().get(HOME, Instant.MAX)).isEqualTo("ok");
+        assertThat(client().get(API, Instant.MAX)).isEqualTo("ok");
         assertThat(now).isEqualTo(START.plusMillis(expected));
         verify(random, times(draw == 0 ? 2 : 0)).nextLong(501);
     }
@@ -97,9 +97,9 @@ class WoltHttpClientTest {
             Thread.sleep(10);
         }, random);
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            var a = pool.submit(() -> first.get(HOME));
+            var a = pool.submit(() -> first.get(HOME, Instant.MAX));
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-            var b = pool.submit(() -> other.get(API));
+            var b = pool.submit(() -> other.get(API, Instant.MAX));
             try {
                 assertThat(contended.await(5, TimeUnit.SECONDS)).isTrue();
                 verify(transport, times(1)).fetch(any(), any());
@@ -131,7 +131,7 @@ class WoltHttpClientTest {
         expectFailure(API, FailureKind.RATE_LIMIT);
         verify(transport, times(3)).fetch(any(), any());
         now = source.state().stoppedUntil();
-        assertThat(client().get(API)).isEqualTo("ok");
+        assertThat(client().get(API, Instant.MAX)).isEqualTo("ok");
         assertThat(source.state().consecutive429()).isZero();
     }
 
@@ -153,7 +153,7 @@ class WoltHttpClientTest {
         verify(transport, times(1)).fetch(any(), any());
         assertThat(jdbc.queryForList("SELECT http_status FROM wolt_access_alert", Integer.class)).containsExactly(status);
         jdbc.update("UPDATE wolt_source_state SET blocked_status = NULL WHERE id = 1");
-        assertThat(client().get(API)).isEqualTo("ok");
+        assertThat(client().get(API, Instant.MAX)).isEqualTo("ok");
     }
 
     @Test
@@ -166,11 +166,44 @@ class WoltHttpClientTest {
         assertThat(FailureKind.NETWORK.retryable()).isTrue();
         assertThat(FailureKind.SERVER.retryable()).isTrue();
         assertThat(FailureKind.NOT_FOUND.retryable()).isFalse();
-        assertThat(client().get(API)).isEqualTo("ok");
+        assertThat(client().get(API, Instant.MAX)).isEqualTo("ok");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MAIN", "RETRY"})
+    void stopsTheInterRequestDelayAtTheDeadlineButAllowsManualRuns(WoltWindow window) throws Exception {
+        var end = window.end(LocalDate.of(2026, 12, 17));
+        now = end.minusMillis(100);
+        when(random.nextLong(1000, 2001)).thenReturn(2000L);
+        when(transport.fetch(any(), any())).thenReturn(OK);
+        var http = client();
+        assertThat(http.get(HOME, end)).isEqualTo("ok");
+        assertThatThrownBy(() -> http.get(API, end)).isInstanceOfSatisfying(ScraperException.class,
+                failure -> assertThat(failure.kind()).isEqualTo(FailureKind.INTERRUPTED));
+        assertThat(now).isEqualTo(end);
+        verify(transport, times(1)).fetch(any(), any());
+        assertThat(http.get(HOME, Instant.MAX)).isEqualTo("ok");
+        assertThat(now).isEqualTo(end.plusMillis(1900));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MAIN", "RETRY"})
+    void capsAnActiveRequestAndDiscardsResponsesAtTheBoundary(WoltWindow window) throws Exception {
+        var end = window.end(LocalDate.of(2026, 12, 17));
+        now = end.minusSeconds(2);
+        when(transport.fetch(HOME, Duration.ofSeconds(2))).thenAnswer(call -> {
+            now = end;
+            return OK;
+        });
+        var http = client();
+        assertThatThrownBy(() -> http.get(HOME, end)).isInstanceOfSatisfying(ScraperException.class,
+                failure -> assertThat(failure.kind()).isEqualTo(FailureKind.INTERRUPTED));
+        assertThatThrownBy(() -> http.get(API, end)).isInstanceOf(ScraperException.class);
+        verify(transport, times(1)).fetch(any(), any());
     }
 
     private void expectFailure(URI uri, FailureKind kind) {
-        assertThatThrownBy(() -> client().get(uri)).isInstanceOfSatisfying(ScraperException.class,
+        assertThatThrownBy(() -> client().get(uri, Instant.MAX)).isInstanceOfSatisfying(ScraperException.class,
                 failure -> assertThat(failure.kind()).isEqualTo(kind)).hasMessageNotContaining("private");
     }
 }

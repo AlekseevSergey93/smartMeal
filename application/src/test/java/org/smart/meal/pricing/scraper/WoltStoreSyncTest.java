@@ -64,7 +64,7 @@ class WoltStoreSyncTest {
 
     @BeforeEach
     void useRecordedCards() throws IOException {
-        when(http.get(any(URI.class))).thenAnswer(call -> {
+        when(http.get(any(URI.class), any())).thenAnswer(call -> {
             URI uri = call.getArgument(0);
             boolean katholiki = uri.getPath().contains("sklavenitis-katholiki");
             if (uri.getHost().equals("wolt.com")) {
@@ -153,7 +153,7 @@ class WoltStoreSyncTest {
     void importsIndependentBranchCataloguesAndPricesCartWithOrderMinimum() {
         for (String code : List.of(KATHOLIKI, YPSONAS)) {
             assertThat(properties.stores()).containsKey(code.toLowerCase(Locale.ROOT));
-            assertThat(properties.cron(code)).isEqualTo("-");
+            assertThat(properties.ownCron(code)).isBlank();
             var first = sync.sync(code);
             assertThat(first.status()).as(first.error()).isEqualTo(RunStatus.SUCCESS);
             assertThat(first.added()).isEqualTo(4);
@@ -247,7 +247,7 @@ class WoltStoreSyncTest {
         assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
         org.mockito.Mockito.doReturn("<script class='query-state' type='application/json'>{</script>")
                 .doThrow(new ScraperException(FailureKind.INTERRUPTED, "Interrupted"))
-                .when(http).get(any(URI.class));
+                .when(http).get(any(URI.class), any());
         assertThat(sync.sync(KATHOLIKI).failureKind()).isEqualTo(FailureKind.PARSE);
         assertThat(sync.sync(KATHOLIKI).failureKind()).isEqualTo(FailureKind.INTERRUPTED);
         assertThat(jdbc.queryForObject("""

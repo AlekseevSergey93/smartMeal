@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -52,11 +53,26 @@ public class ScrapeRun {
     @Column(name = "failure_kind")
     private FailureKind failureKind;
 
+    @Column(name = "wolt_night", updatable = false)
+    private LocalDate woltNight;
+
+    @Column(name = "wolt_attempt", updatable = false)
+    private Integer woltAttempt;
+
+    @Column(name = "wolt_window", updatable = false)
+    private String woltWindow;
+
     public ScrapeRun(UUID storeId, OffsetDateTime startedAt) {
         this.id = UUID.randomUUID();
         this.storeId = storeId;
         this.startedAt = startedAt;
         this.status = RunStatus.RUNNING;
+    }
+
+    public void assignWoltAttempt(LocalDate night, int attempt, String window) {
+        this.woltNight = night;
+        this.woltAttempt = attempt;
+        this.woltWindow = window;
     }
 
     public void succeed(int itemsFound, int added, int removed, int priceChanged, OffsetDateTime at) {

@@ -28,8 +28,13 @@ public record PricingProperties(Sync sync, Map<String, StoreSettings> stores, Ht
 
     /** Own cron of the store or the common one. */
     public String cron(String storeCode) {
+        String own = ownCron(storeCode);
+        return own != null && !own.isBlank() ? own : sync.cron();
+    }
+
+    public String ownCron(String storeCode) {
         StoreSettings store = settings(storeCode);
-        return store != null && store.cron() != null && !store.cron().isBlank() ? store.cron() : sync.cron();
+        return store == null ? null : store.cron();
     }
 
     private StoreSettings settings(String storeCode) {

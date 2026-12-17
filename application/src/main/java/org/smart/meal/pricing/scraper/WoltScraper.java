@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -30,16 +31,21 @@ import java.util.Set;
 
 final class WoltScraper implements StoreScraper {
 
+    @FunctionalInterface
+    interface Client {
+        String get(URI uri, Instant deadline) throws IOException;
+    }
+
     private static final Logger log = LoggerFactory.getLogger(WoltScraper.class);
     private static final String API = "https://consumer-api.wolt.com/consumer-api/consumer-assortment/v1/venues/slug/";
     private final String code;
     private final String venue;
     private final URI home;
-    private final PricingHttpClient http;
+    private final Client http;
     private final ObjectMapper json;
     private final ProductImportFilter filter;
 
-    WoltScraper(String code, String venue, PricingHttpClient http, ObjectMapper json, ProductImportFilter filter) {
+    WoltScraper(String code, String venue, Client http, ObjectMapper json, ProductImportFilter filter) {
         this.code = code;
         this.venue = venue;
         this.home = URI.create("https://wolt.com/en/cyp/limassol/venue/" + venue);
@@ -60,8 +66,13 @@ final class WoltScraper implements StoreScraper {
 
     @Override
     public Catalogue catalogue() throws IOException {
+        return catalogue(Instant.MAX);
+    }
+
+    @Override
+    public Catalogue catalogue(Instant deadline) throws IOException {
         try {
-            return download();
+            return download(deadline);
         } catch (JsonProcessingException e) {
             throw new ScraperException(FailureKind.PARSE, "Malformed Wolt JSON for " + venue);
         } catch (DateTimeException | IllegalArgumentException e) {
@@ -69,8 +80,8 @@ final class WoltScraper implements StoreScraper {
         }
     }
 
-    private Catalogue download() throws IOException {
-        Element state = Jsoup.parse(http.get(home)).selectFirst("script.query-state[type=application/json]");
+    private Catalogue download(Instant deadline) throws IOException {
+        Element state = Jsoup.parse(http.get(home, deadline)).selectFirst("script.query-state[type=application/json]");
         if (state == null) {
             throw new ScraperException(FailureKind.PARSE, "Missing Wolt query state for " + venue);
         }
@@ -94,7 +105,7 @@ final class WoltScraper implements StoreScraper {
                 skippedCategories++;
                 continue;
             }
-            skippedCards += readCategory(category, categories, products);
+            skippedCards += readCategory(category, categories, products, deadline);
         }
         log.info("Store {}: skipped {} categories and {} excluded or unassigned cards",
                 code, skippedCategories, skippedCards);
@@ -144,8 +155,8 @@ final class WoltScraper implements StoreScraper {
         }
     }
 
-    private int readCategory(Category category, Map<String, Category> categories, Map<String, ScrapedProduct> products)
-            throws IOException {
+    private int readCategory(Category category, Map<String, Category> categories,
+                             Map<String, ScrapedProduct> products, Instant deadline) throws IOException {
         String slug = category.slug();
         Set<String> tokens = new HashSet<>();
         String token = null;
@@ -156,7 +167,7 @@ final class WoltScraper implements StoreScraper {
                     .pathSegment("assortment", "categories", "slug", "{slug}").queryParam("language", "en");
             URI uri = token == null ? url.encode().buildAndExpand(slug).toUri()
                     : url.queryParam("page_token", "{token}").encode().buildAndExpand(slug, token).toUri();
-            JsonNode page = json.readTree(http.get(uri));
+            JsonNode page = json.readTree(http.get(uri, deadline));
             JsonNode metadata = page.path("metadata");
             if (!slug.equals(page.path("category").path("slug").asText())
                     || !metadata.path("page").isIntegralNumber() || metadata.get("page").asLong() != pageNumber

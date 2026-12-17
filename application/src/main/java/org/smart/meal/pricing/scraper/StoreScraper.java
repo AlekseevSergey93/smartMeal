@@ -2,6 +2,7 @@ package org.smart.meal.pricing.scraper;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -21,6 +22,11 @@ public interface StoreScraper {
 
     default Catalogue catalogue() throws IOException {
         return new Catalogue(scrape(), null, false);
+    }
+
+    /** Automatic imports have a hard stop. Direct stores do not use Wolt windows. */
+    default Catalogue catalogue(Instant deadline) throws IOException {
+        return catalogue();
     }
 
     /** Minimum in EUR when supplied by the source, otherwise retain the store configuration. */

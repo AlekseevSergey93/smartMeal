@@ -164,6 +164,7 @@ smartmeal:
     min-availability: 0.8
     alternatives-limit: 10
   pricing:
+    wolt-scheduling-enabled: ${SMARTMEAL_WOLT_SCHEDULING_ENABLED:true}
     # Store synchronization (docs/domain/pricing.md, ADR-5). Cron "-" disables a schedule.
     sync:
       cron: ${SMARTMEAL_PRICING_CRON:0 0 4 * * *}
@@ -175,10 +176,11 @@ smartmeal:
     stores:
       metro:
         enabled: true
+      # Wolt: empty = shared nightly queue, "-" = manual only, cron = individual time inside a window.
       "[sklavenitis_wolt_katholiki]":
-        cron: '${SMARTMEAL_WOLT_KATHOLIKI_CRON:-}'
+        cron: '${SMARTMEAL_WOLT_KATHOLIKI_CRON:}'
       "[sklavenitis_wolt_ypsonas]":
-        cron: '${SMARTMEAL_WOLT_YPSONAS_CRON:-}'
+        cron: '${SMARTMEAL_WOLT_YPSONAS_CRON:}'
     http:
       request-interval: 2s
       timeout: 60s

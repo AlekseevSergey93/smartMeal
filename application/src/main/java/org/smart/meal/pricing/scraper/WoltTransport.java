@@ -29,6 +29,7 @@ class WoltTransport {
     }
 
     Response fetch(URI uri, Duration timeout) throws IOException, InterruptedException {
+        long stop = System.nanoTime() + timeout.toNanos();
         // The assortment API can omit item cards if the client version is absent.
         HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout)
                 .header("User-Agent", userAgent)
@@ -36,9 +37,12 @@ class WoltTransport {
                 .header("Platform", "Web").header("App-Language", "en")
                 .header("Client-Version", "1.16.167").header("ClientVersionNumber", "1.16.167")
                 .build();
+        if (stop - System.nanoTime() <= 0) {
+            throw new HttpTimeoutException("Wolt request time elapsed");
+        }
         var future = client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         try {
-            var response = future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            var response = future.get(stop - System.nanoTime(), TimeUnit.NANOSECONDS);
             return new Response(response.statusCode(), response.headers().firstValue("Retry-After").orElse(null),
                     response.body());
         } catch (TimeoutException e) {

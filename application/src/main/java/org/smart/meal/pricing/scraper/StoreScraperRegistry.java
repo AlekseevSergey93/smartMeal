@@ -30,6 +30,10 @@ public class StoreScraperRegistry {
         return Optional.ofNullable(byCode.get(code.toUpperCase(Locale.ROOT)));
     }
 
+    public boolean isWolt(String code) {
+        return find(code).filter(WoltScraper.class::isInstance).isPresent();
+    }
+
     public List<String> codes() {
         return List.copyOf(byCode.keySet());
     }

@@ -49,11 +49,13 @@ class WoltHttpClient {
         this.random = random;
     }
 
-    String get(URI uri) throws ScraperException {
+    String get(URI uri, Instant deadline) throws ScraperException {
         while (!Thread.currentThread().isInterrupted()) {
+            checkDeadline(deadline);
             // Commit the cooldown and release the lock before throwing an HTTP error or sleeping.
             Exchange result = transactions.execute(tx -> source.tryLock()
-                    .map(state -> request(uri, state)).orElseGet(() -> Exchange.waitFor(Duration.ofMillis(100))));
+                    .map(state -> request(uri, state, deadline)).orElseGet(() -> Exchange.waitFor(Duration.ofMillis(100))));
+            checkDeadline(deadline);
             if (result.failure != null) {
                 if (result.failure.kind() == FailureKind.INTERRUPTED) {
                     Thread.currentThread().interrupt();
@@ -64,7 +66,7 @@ class WoltHttpClient {
                 return result.body;
             }
             try {
-                sleeper.sleep(result.delay);
+                sleeper.sleep(bounded(result.delay, deadline));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -72,7 +74,18 @@ class WoltHttpClient {
         throw new ScraperException(FailureKind.INTERRUPTED, "Wolt request interrupted");
     }
 
-    private Exchange request(URI uri, State state) {
+    private void checkDeadline(Instant deadline) throws ScraperException {
+        if (!clock.instant().isBefore(deadline)) {
+            throw new ScraperException(FailureKind.INTERRUPTED, "Wolt window ended");
+        }
+    }
+
+    private Duration bounded(Duration duration, Instant deadline) {
+        Duration remaining = Duration.between(clock.instant(), deadline);
+        return remaining.compareTo(duration) < 0 ? remaining : duration;
+    }
+
+    private Exchange request(URI uri, State state, Instant deadline) {
         Instant now = clock.instant();
         if (state.blockedStatus() != null) {
             return Exchange.failed(FailureKind.ACCESS_DENIED, "Wolt blocked after HTTP " + state.blockedStatus());
@@ -85,7 +98,11 @@ class WoltHttpClient {
         }
         WoltTransport.Response response;
         try {
-            response = transport.fetch(uri, WoltTransport.TIMEOUT);
+            Duration timeout = bounded(WoltTransport.TIMEOUT, deadline);
+            if (!timeout.isPositive() || Thread.currentThread().isInterrupted()) {
+                return Exchange.failed(FailureKind.INTERRUPTED, "Wolt request cancelled");
+            }
+            response = transport.fetch(uri, timeout);
         } catch (InterruptedException e) {
             return Exchange.failed(FailureKind.INTERRUPTED, "Wolt request interrupted");
         } catch (IOException e) {

@@ -20,6 +20,8 @@ import java.util.Optional;
 @Component
 public class StoreSyncRunner {
 
+    // KeepAliveLockProvider renews this lease every 30 s, including through the longer autumn window.
+    static final Duration WOLT_LEASE = Duration.ofMinutes(1);
     static final Duration LOCK_AT_LEAST_FOR = Duration.ofMinutes(1);
 
     private final StoreScraperRegistry scrapers;
@@ -54,13 +56,17 @@ public class StoreSyncRunner {
                 && stores.findByCode(storeCode.toUpperCase(Locale.ROOT)).map(Store::isEnabled).orElse(false);
     }
 
+    boolean isWolt(String storeCode) {
+        return scrapers.isWolt(storeCode);
+    }
+
     public boolean hasScraper(String storeCode) {
         return scrapers.find(storeCode).isPresent();
     }
 
     /** Manual run: the lock is released as soon as the sync ends. Empty when a sync of the store is running. */
     public Optional<SyncOutcome> runNow(String storeCode) {
-        return runLocked(storeCode, Duration.ZERO);
+        return runLocked(storeCode, Duration.ZERO, null);
     }
 
     /**
@@ -68,15 +74,21 @@ public class StoreSyncRunner {
      * clocks do not repeat the same scheduled sync. Empty when a sync of the store is running.
      */
     public Optional<SyncOutcome> runScheduled(String storeCode) {
-        return canSync(storeCode) ? runLocked(storeCode, LOCK_AT_LEAST_FOR) : Optional.empty();
+        return !isWolt(storeCode) && canSync(storeCode)
+                ? runLocked(storeCode, LOCK_AT_LEAST_FOR, null) : Optional.empty();
     }
 
-    private Optional<SyncOutcome> runLocked(String storeCode, Duration lockAtLeastFor) {
+    Optional<SyncOutcome> runNight(String code, WoltAttempt attempt) {
+        return isWolt(code) && canSync(code) ? runLocked(code, Duration.ZERO, attempt) : Optional.empty();
+    }
+
+    private Optional<SyncOutcome> runLocked(String storeCode, Duration lockAtLeastFor, WoltAttempt attempt) {
         String code = storeCode.toUpperCase(Locale.ROOT);
         LockConfiguration lock = new LockConfiguration(Instant.now(), "pricing-sync-" + code.toLowerCase(Locale.ROOT),
-                properties.sync().lockAtMostFor(), lockAtLeastFor);
+                isWolt(code) ? WOLT_LEASE : properties.sync().lockAtMostFor(), lockAtLeastFor);
         try {
-            LockingTaskExecutor.TaskResult<SyncOutcome> result = locks.executeWithLock(() -> sync.sync(code), lock);
+            LockingTaskExecutor.TaskResult<SyncOutcome> result = locks.executeWithLock(
+                    () -> attempt == null ? sync.sync(code) : sync.sync(code, attempt), lock);
             return result.wasExecuted() ? Optional.ofNullable(result.getResult()) : Optional.empty();
         } catch (RuntimeException | Error e) {
             throw e;

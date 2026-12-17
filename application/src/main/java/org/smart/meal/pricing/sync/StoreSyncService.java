@@ -14,10 +14,13 @@ import org.smart.meal.pricing.scraper.ScraperException;
 import org.smart.meal.pricing.scraper.StoreScraper;
 import org.smart.meal.pricing.scraper.StoreScraperRegistry;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,10 +50,12 @@ public class StoreSyncService {
     private final ProductImportFilter filter;
     private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
+    private final Clock clock;
 
     public StoreSyncService(StoreScraperRegistry scrapers, StoreRepository stores, ScrapeRunRepository runs,
                             SyncSteps steps, PricingProperties properties, TransactionTemplate transactions,
-                            ApplicationEventPublisher events, ProductImportFilter filter) {
+                            ApplicationEventPublisher events, ProductImportFilter filter, Clock clock) {
+        this.clock = clock;
         this.scrapers = scrapers;
         this.stores = stores;
         this.runs = runs;
@@ -63,44 +68,56 @@ public class StoreSyncService {
 
     /** Synchronizes the store with its scraper; never throws for scraper or sanity problems (see the run). */
     public SyncOutcome sync(String storeCode) {
+        return sync(storeCode, null);
+    }
+
+    SyncOutcome sync(String storeCode, WoltAttempt attempt) {
         StoreScraper scraper = scrapers.find(storeCode)
                 .orElseThrow(() -> new IllegalArgumentException("No scraper for store " + storeCode));
-        return sync(scraper);
+        return sync(scraper, attempt);
     }
 
     /** Synchronizes the store with the given scraper (tests, manual re-runs). */
     public SyncOutcome sync(StoreScraper scraper) {
+        return sync(scraper, null);
+    }
+
+    private SyncOutcome sync(StoreScraper scraper, WoltAttempt attempt) {
         Store store = stores.findByCode(scraper.storeCode())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown store " + scraper.storeCode()));
         if (!store.isEnabled() || !properties.enabled(store.getCode())) {
             throw new IllegalStateException("Store " + store.getCode() + " is disabled");
         }
         // The JDBC snapshot references this JPA row, including when we join an existing transaction.
-        ScrapeRun started = transactions.execute(tx ->
-                runs.saveAndFlush(new ScrapeRun(store.getId(), OffsetDateTime.now())));
-        UUID runId = started.getId();
+        Instant deadline = attempt == null ? Instant.MAX : attempt.deadline();
+        ScrapeRun runToStart = new ScrapeRun(store.getId(), OffsetDateTime.now(clock));
+        if (attempt != null) {
+            runToStart.assignWoltAttempt(attempt.night(), attempt.number(), attempt.window().name());
+        }
+        transactions.executeWithoutResult(tx -> runs.saveAndFlush(runToStart));
+        UUID runId = runToStart.getId();
         log.info("Sync of store {} started, run {}", store.getCode(), runId);
 
         StoreScraper.Catalogue catalogue;
         List<ScrapedProduct> products;
         try {
-            catalogue = scraper.catalogue();
+            catalogue = scraper.catalogue(deadline);
             products = eligibleProducts(catalogue.products(), store.getCode());
-            if (Thread.currentThread().isInterrupted()) {
+            if (Thread.currentThread().isInterrupted() || !clock.instant().isBefore(deadline)) {
                 throw new ScraperException(FailureKind.INTERRUPTED, "Download interrupted");
             }
         } catch (Exception e) {
             log.error("Scraper of store {} failed, run {}", store.getCode(), runId, e);
             FailureKind kind = switch (e) {
                 case ScraperException failure -> failure.kind();
-                case org.springframework.dao.DataAccessException ignored -> FailureKind.DATABASE;
+                case DataAccessException ignored -> FailureKind.DATABASE;
                 case IOException ignored -> FailureKind.NETWORK;
                 default -> FailureKind.PARSE;
             };
             // Release the interrupt while recording the outcome, then propagate it to the caller.
             boolean interrupted = Thread.interrupted();
             try {
-                return finish(runId, run -> run.fail(kind, "Scraper failed: " + describe(e), OffsetDateTime.now()));
+                return finish(runId, run -> run.fail(kind, "Scraper failed: " + describe(e), OffsetDateTime.now(clock)));
             } finally {
                 if (interrupted) {
                     Thread.currentThread().interrupt();
@@ -114,7 +131,8 @@ public class StoreSyncService {
             outcome = transactions.execute(tx -> diff(store, runId, products.size(), catalogue));
         } catch (RuntimeException e) {
             log.error("Sync of store {} failed, run {}: no changes saved", store.getCode(), runId, e);
-            outcome = finish(runId, run -> run.fail(FailureKind.DATABASE, "Sync failed: " + describe(e), OffsetDateTime.now()));
+            outcome = finish(runId, run -> run.fail(FailureKind.DATABASE,
+                    "Sync failed: " + describe(e), OffsetDateTime.now(clock)));
         }
         deleteOldSnapshots();
         log.info("Sync of store {} finished: {}", store.getCode(), outcome);
@@ -130,11 +148,11 @@ public class StoreSyncService {
                 properties.sync().maxDisappearRatio());
         if (violation.isPresent()) {
             log.error("Sync of store {} aborted, nothing changed: {}", store.getCode(), violation.get());
-            run.abort(found, violation.get(), OffsetDateTime.now());
+            run.abort(found, violation.get(), OffsetDateTime.now(clock));
             return outcome(run);
         }
 
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(clock);
         int added = steps.insertNew(runId, now) + steps.restoreReturned(runId);
         int removed = catalogue.temporarilyClosed() ? 0 : steps.markMissing(store.getId(), runId);
         int priceChanged = steps.updatePrices(runId, now);
@@ -142,7 +160,7 @@ public class StoreSyncService {
         if (catalogue.minimumOrder() != null) {
             steps.updateMinimumOrder(store.getId(), catalogue.minimumOrder());
         }
-        run.succeed(found, added, removed, priceChanged, OffsetDateTime.now());
+        run.succeed(found, added, removed, priceChanged, OffsetDateTime.now(clock));
         events.publishEvent(new PricesUpdated(store.getId(), store.getCode(), runId, added, removed, priceChanged));
         return outcome(run);
     }
@@ -159,7 +177,7 @@ public class StoreSyncService {
     private void deleteOldSnapshots() {
         try {
             int deleted = transactions.execute(tx -> steps.deleteSnapshotsBefore(
-                    OffsetDateTime.now().minus(properties.sync().snapshotRetention())));
+                    OffsetDateTime.now(clock).minus(properties.sync().snapshotRetention())));
             if (deleted > 0) {
                 log.info("Deleted {} snapshot rows older than {}", deleted, properties.sync().snapshotRetention());
             }

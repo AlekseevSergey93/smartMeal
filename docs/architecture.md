@@ -84,7 +84,7 @@ sequenceDiagram
 | Хранилище | PostgreSQL 17 (+ `pg_trgm` для дедупликации), Flyway |
 | События | Spring Modulith events, registry в PostgreSQL (`spring-modulith-starter-jdbc`) |
 | Кэш | Redis (стоимость порций блюд); переводы — таблица `translation_cache` в PostgreSQL |
-| Расписание | `@Scheduled(cron = "${...}")` + ShedLock |
+| Расписание | Spring `SchedulingConfigurer`, ShedLock, ночная очередь Wolt в PostgreSQL |
 | Парсинг | Jsoup (HTML, sitemap), JSON-LD schema.org/Recipe; Playwright — только если понадобится для магазинов (фаза 5) |
 | Картинки | локальное хранилище / MinIO |
 | LLM | Claude API через порт `AiAdvisor` |
@@ -166,6 +166,8 @@ CSRF-защита не включена. Запросы к API аутентиф�
 
 Оптимизатор сравнивает только включённые магазины. По умолчанию это METRO и две онлайн-витрины Sklavenitis. Цена, наличие и минимальный заказ привязаны к филиалу. Сумма корзины Wolt включает товары, а интерфейс отдельно указывает, что доставка и сервисные сборы исключены.
 
+За прямой METRO отвечает `StoreSyncJob`, за [ночную очередь Wolt](domain/pricing.md#ночная-очередь-wolt) отвечает `WoltSyncJob`. Время определяется по `Asia/Nicosia`. Блокировки ShedLock защищают обработку очереди в каждом окне и запуск отдельного магазина. Блокировка строки `wolt_source_state` сериализует HTTP-запросы всех витрин, в том числе ручные, между процессами. Попытка ночной выгрузки хранится в `scrape_run` и завершается в транзакции обновления каталога.
+
 ### ADR-11. Стоимость блюд в Redis, производные значения пересчитываются по событию
 Стоимость порции нужна генератору меню для тысяч рецептов за запрос (NFR-06), а меняется только после синхронизации цен. Поэтому `PricesUpdated` запускает:
 - перевод и сопоставление новых товаров;
@@ -198,7 +200,7 @@ org.smart.meal
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
 optimization: domain (CartOptimizer — перебор наборов магазинов, PackSelector — подбор упаковок, CartOption, StoreCart), web.
-pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, Wolt, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
+pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, Wolt, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob, WoltSyncJob, WoltQueue, ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
 ```
 
 Правило Spring Modulith: другие модули обращаются только к базовому пакету модуля. Подпакеты — внутренние. Нарушение границ ловит тест `ModularityTests` при сборке.
