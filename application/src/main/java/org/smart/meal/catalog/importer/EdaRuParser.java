@@ -1,5 +1,6 @@
 package org.smart.meal.catalog.importer;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.smart.meal.catalog.RecipeSource;
 import org.smart.meal.i18n.AppLocale;
 import org.springframework.stereotype.Component;
@@ -14,10 +15,20 @@ import java.util.regex.Pattern;
  * recipe sitemaps: {@code map_RecipePagesGroup_*.xml.gz}.
  */
 @Component
-class EdaRuAdapter implements RecipeSourceAdapter {
+class EdaRuParser implements RecipeSourceParser {
 
     private static final Pattern RECIPE_URL =
             Pattern.compile("^https://eda\\.(?:rambler\\.)?ru/recepty/[^/]+/([a-z0-9-]+-\\d+)/?$");
+
+    @Override
+    public ParsedRecipe parse(JsonNode recipe, JsonLdRecipeParser parser) {
+        // The source publishes a shared placeholder as a photo on recipes without a cover.
+        return parser.parse(recipe, url -> !isPlaceholder(url));
+    }
+
+    static boolean isPlaceholder(String url) {
+        return url != null && url.split("[?#]", 2)[0].endsWith("/no_img.jpg");
+    }
 
     @Override
     public RecipeSource source() {

@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,6 +24,10 @@ public class JsonLdRecipeParser {
     private static final Pattern FIRST_NUMBER = Pattern.compile("(\\d+(?:[.,]\\d+)?)");
 
     public ParsedRecipe parse(JsonNode recipe) {
+        return parse(recipe, url -> true);
+    }
+
+    ParsedRecipe parse(JsonNode recipe, Predicate<String> acceptCover) {
         String name = text(recipe.get("name"));
         if (name == null || name.isBlank()) {
             throw new RecipeParseException("Recipe has no name");
@@ -43,7 +48,7 @@ public class JsonLdRecipeParser {
         return new ParsedRecipe(
                 name,
                 text(recipe.get("description")),
-                imageUrl(recipe.get("image")),
+                imageUrl(recipe.get("image"), acceptCover),
                 servings(recipe.get("recipeYield")),
                 totalTimeMin(recipe),
                 texts(recipe.get("recipeCategory")),
@@ -77,7 +82,7 @@ public class JsonLdRecipeParser {
         }
         String text = text(node.has("text") ? node.get("text") : node.get("name"));
         if (text != null && !text.isBlank()) {
-            steps.add(new ParsedRecipe.Step(text, imageUrl(node.get("image"))));
+            steps.add(new ParsedRecipe.Step(text, imageUrl(node.get("image"), url -> true)));
         }
     }
 
@@ -117,10 +122,10 @@ public class JsonLdRecipeParser {
         return null;
     }
 
-    private static String imageUrl(JsonNode node) {
+    private static String imageUrl(JsonNode node, Predicate<String> accept) {
         for (JsonNode value : asArray(node)) {
             String url = value.isTextual() ? value.asText() : text(value.has("url") ? value.get("url") : value.get("contentUrl"));
-            if (url != null && !url.isBlank()) {
+            if (url != null && !url.isBlank() && accept.test(url.trim())) {
                 return url.trim();
             }
         }

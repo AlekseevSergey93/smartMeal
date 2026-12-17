@@ -12,6 +12,12 @@ import org.springframework.scheduling.annotation.EnableAsync;
 public class SmartMealApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(SmartMealApplication.class, args);
+        var context = SpringApplication.run(SmartMealApplication.class, args);
+        if (context.getEnvironment().getProperty("smartmeal.catalog.import.exit-on-completion", Boolean.class, false)) {
+            int exitCode = SpringApplication.exit(context);
+            if (exitCode != 0) {
+                System.exit(exitCode);
+            }
+        }
     }
 }

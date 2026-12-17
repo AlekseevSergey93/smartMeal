@@ -4,12 +4,15 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
-/** Downloads resources from external sites (rate limited by the implementation). */
+/** One HTTP exchange. SourceHttpClient applies pacing and retries. */
 public interface HttpFetcher {
 
     Response fetch(URI uri) throws IOException;
 
-    record Response(int status, byte[] body, String contentType) {
+    record Response(int status, byte[] body, String contentType, String retryAfter, String location) {
+        public Response(int status, byte[] body, String contentType) {
+            this(status, body, contentType, null, null);
+        }
 
         public boolean ok() {
             return status >= 200 && status < 300;

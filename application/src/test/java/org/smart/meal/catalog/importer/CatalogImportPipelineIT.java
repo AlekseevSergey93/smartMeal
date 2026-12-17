@@ -30,6 +30,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -230,7 +232,15 @@ class CatalogImportPipelineIT {
         Recipe omelet = recipe(OMELET);
         assertThat(omelet.getImagePath()).isEqualTo("recipes/omlet_s_pomidorami_i_syrom_100001/main.jpg");
         assertThat(IMAGES_DIR.resolve(omelet.getImagePath())).exists();
-        assertThat(IMAGES_DIR.resolve("recipes/omlet_s_pomidorami_i_syrom_100001/step-3.jpg")).exists();
+        assertThat(IMAGES_DIR.resolve("recipes/omlet_s_pomidorami_i_syrom_100001/step-3.jpg")).doesNotExist();
+        assertThat(IMAGES_DIR.resolve(recipe(SOUP).getImagePath())).hasSameBinaryContentAs(
+                IMAGES_DIR.resolve(omelet.getImagePath()));
+        runner.run(ImportStage.IMAGES);
+        assertThat(http.requests("https://img.example/eda/omelet.jpg")).isOne();
+        assertThat(http.requests("https://img.example/eda/omelet2.jpg")).isOne();
+        for (int step = 1; step <= 3; step++) {
+            assertThat(http.requests("https://img.example/eda/step" + step + ".jpg")).isZero();
+        }
 
         mockMvc.perform(get("/media/" + omelet.getImagePath()))
                 .andExpect(status().isOk());
@@ -287,7 +297,7 @@ class CatalogImportPipelineIT {
                 .andExpect(jsonPath("$.ingredients[4].staple").value(true))
                 .andExpect(jsonPath("$.steps[0].number").value(1))
                 .andExpect(jsonPath("$.steps[0].text").value("[en] Взбить яйца с солью и перцем."))
-                .andExpect(jsonPath("$.steps[0].imageUrl").value("/media/recipes/omlet_s_pomidorami_i_syrom_100001/step-1.jpg"));
+                .andExpect(jsonPath("$.steps[0].imageUrl").doesNotExist());
 
         mockMvc.perform(get("/api/v1/recipes/{id}", recipe(OMELET).getId()).header("Accept-Language", "ru"))
                 .andExpect(jsonPath("$.title").value("Омлет с помидорами и сыром"))
@@ -432,11 +442,13 @@ class CatalogImportPipelineIT {
         }
 
         @Override
-        public Response fetch(URI uri) {
+        public Response fetch(URI uri) throws IOException {
             String url = uri.toString();
             requests.computeIfAbsent(url, u -> new AtomicInteger()).incrementAndGet();
             if (url.startsWith("https://img.example/")) {
-                return new Response(200, new byte[]{(byte) 0xFF, (byte) 0xD8, 1, 2, 3}, "image/jpeg");
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                ImageIO.write(new BufferedImage(3, 3, BufferedImage.TYPE_INT_RGB), "jpg", out);
+                return new Response(200, out.toByteArray(), "image/jpeg");
             }
             byte[] body = pages.get(url);
             return body == null ? new Response(404, new byte[0], null) : new Response(200, body, "text/html");

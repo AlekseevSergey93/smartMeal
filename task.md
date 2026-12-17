@@ -41,14 +41,14 @@ flowchart LR
 - [x] Миграции: `ingredient`, `ingredient_i18n`, `ingredient_alias`, `recipe`, `recipe_i18n`, `recipe_ingredient`, `recipe_step`, `recipe_step_i18n`, справочники (meal_category, cuisine, tag, equipment + `*_i18n`), `raw_recipe`, `recipe_duplicate_candidate`, `translation_cache`; расширение `pg_trgm`.
 - [x] Наполнить справочники (category, cuisine, tags, equipment) с переводами; словарь ~120 канонических ингредиентов RU/EN с алиасами.
 - [x] Проверить наличие JSON-LD schema.org/Recipe на eda.ru и allrecipes.com → подтверждено для eda.ru (теперь `eda.rambler.ru`, Recipe внутри `@graph`); Allrecipes требует письменного разрешения для скрапинга; владелец проекта подтвердил наличие разрешения, адаптер включён (ADR-4).
-- [x] `RecipeSourceAdapter` + `EdaRuAdapter`, `AllrecipesAdapter`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
+- [x] `RecipeSourceParser` + `EdaRuParser`, `AllrecipesParser`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
 - [x] Парсер JSON-LD → доменная модель рецепта.
 - [x] Разбор строк ингредиентов RU/EN и таблица конверсий единиц → покрыто unit-тестами.
 - [x] Сопоставление ингредиентов с каноническими (словарь; LLM — в фазе 7) → доля несопоставленных в отчёте импорта (на 30 реальных рецептах eda.ru — 14%).
 - [x] Импорт нутриентов USDA FoodData Central для ингредиентов; расчёт КБЖУ порции; сверка с `source_kcal` → `NEEDS_REVIEW` при расхождении больше 25%.
 - [x] Дедупликация (блокировка, trigram + Jaccard, пороги в конфиге, `duplicate_of`) → тест на известных дублях.
 - [x] Перевод RU↔EN (батч, кэш по хэшу) — порт `MachineTranslator`, временная реализация ничего не переводит до фазы 7.
-- [x] Скачивание фото рецептов и шагов в локальное хранилище (`/media/**`).
+- [x] Скачивание обложек рецептов и опциональных фото шагов в локальное хранилище (`/media/**`).
 - [x] Вычисляемые теги и аллергены.
 - [x] REST: список рецептов с фильтрами, карточка рецепта, ингредиенты на порцию; `Accept-Language` → ответы на RU и EN.
 

@@ -44,6 +44,9 @@ public class RawRecipe {
     @Column(nullable = false, updatable = false)
     private String url;
 
+    @Column(name = "pilot_id")
+    private String pilotId;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String payload;
@@ -75,6 +78,10 @@ public class RawRecipe {
         this.url = url;
         this.status = Status.FETCH_FAILED;
         this.fetchedAt = OffsetDateTime.now();
+    }
+
+    public void assignPilot(String pilotId) {
+        this.pilotId = pilotId;
     }
 
     public void fetched(int httpStatus, String jsonLdPayload) {

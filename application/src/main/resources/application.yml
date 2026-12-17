@@ -50,7 +50,17 @@ smartmeal:
         - EDA_RU
         - ALLRECIPES
       max-pages: 200
-      request-interval: 1s
+      pilot-id: pilot-1
+      request-delay:
+        min: 1000ms
+        max: 3000ms
+        jitter: 500ms
+      retry:
+        max-attempts: 3
+        initial-backoff: 15m
+      images:
+        main: true
+        steps: false
       timeout: 30s
       user-agent: "SmartMealBot/0.1 (personal meal planner)"
       max-images: 500

@@ -4,6 +4,8 @@ package org.smart.meal.catalog.importer;
 public enum ImportStage {
     /** Read sitemaps and download new recipe pages into raw_recipe. */
     CRAWL,
+    /** Resume download and parse until maxPages new recipes have been saved per source. */
+    PILOT,
     /** Turn downloaded raw recipes into recipes. */
     PARSE,
     /** Re-parse all raw recipes (e.g. after extending the ingredient dictionary). */
@@ -16,6 +18,6 @@ public enum ImportStage {
     DEDUP,
     /** Translate recipes into the other supported locales. */
     TRANSLATE,
-    /** Download recipe and step photos into the local storage. */
+    /** Download missing recipe covers (step photos are opt-in). */
     IMAGES
 }

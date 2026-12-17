@@ -4,6 +4,7 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.parser.Parser;
+import org.smart.meal.catalog.RecipeSource;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -22,21 +23,21 @@ import java.util.zip.GZIPInputStream;
 @Component
 public class SitemapReader {
 
-    private final HttpFetcher fetcher;
+    private final SourceHttpClient fetcher;
 
-    public SitemapReader(HttpFetcher fetcher) {
+    public SitemapReader(SourceHttpClient fetcher) {
         this.fetcher = fetcher;
     }
 
-    public List<String> readUrls(URI sitemap, Predicate<String> sitemapFilter, Predicate<String> urlFilter)
-            throws IOException {
+    public List<String> readUrls(RecipeSource source, URI sitemap, Predicate<String> sitemapFilter,
+                                 Predicate<String> urlFilter) throws IOException {
         Set<String> urls = new LinkedHashSet<>();
-        Document document = load(sitemap);
+        Document document = load(source, sitemap);
         if (!document.select("sitemapindex").isEmpty()) {
             for (Element loc : document.select("sitemapindex > sitemap > loc")) {
                 String nested = loc.text().trim();
                 if (sitemapFilter.test(nested)) {
-                    collect(load(URI.create(nested)), urlFilter, urls);
+                    collect(load(source, URI.create(nested)), urlFilter, urls);
                 }
             }
         } else {
@@ -54,8 +55,8 @@ public class SitemapReader {
         }
     }
 
-    private Document load(URI uri) throws IOException {
-        HttpFetcher.Response response = fetcher.fetch(uri);
+    private Document load(RecipeSource source, URI uri) throws IOException {
+        HttpFetcher.Response response = fetcher.fetch(source, uri);
         if (!response.ok()) {
             throw new IOException("Sitemap " + uri + " returned HTTP " + response.status());
         }

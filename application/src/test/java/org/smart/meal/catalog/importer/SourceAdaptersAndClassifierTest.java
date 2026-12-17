@@ -14,7 +14,7 @@ class SourceAdaptersAndClassifierTest {
 
     @Test
     void edaRuAdapterRecognisesRecipeUrlsAndDerivesCode() {
-        EdaRuAdapter adapter = new EdaRuAdapter();
+        EdaRuParser adapter = new EdaRuParser();
 
         assertThat(adapter.isRecipeUrl("https://eda.rambler.ru/recepty/sendvichi/kruassan-s-tuncom-i-ogurcom-191524")).isTrue();
         assertThat(adapter.isRecipeUrl("https://eda.ru/recepty/supy/borsch-12345")).isTrue();
@@ -28,7 +28,7 @@ class SourceAdaptersAndClassifierTest {
 
     @Test
     void allrecipesAdapterRecognisesRecipeUrlsAndDerivesCode() {
-        AllrecipesAdapter adapter = new AllrecipesAdapter();
+        AllrecipesParser adapter = new AllrecipesParser();
 
         assertThat(adapter.isRecipeUrl("https://www.allrecipes.com/recipe/228823/quick-beef-stir-fry/")).isTrue();
         assertThat(adapter.isRecipeUrl("https://www.allrecipes.com/gallery/best-soups/")).isFalse();

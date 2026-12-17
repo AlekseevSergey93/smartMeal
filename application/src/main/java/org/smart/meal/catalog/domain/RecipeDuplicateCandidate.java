@@ -40,7 +40,10 @@ public class RecipeDuplicateCandidate {
 
     public RecipeDuplicateCandidate(UUID first, UUID second, double titleSimilarity, double ingredientSimilarity) {
         this.id = UUID.randomUUID();
-        boolean ordered = first.compareTo(second) < 0;
+        // PostgreSQL compares UUID bytes unsigned. UUID.compareTo compares two signed longs.
+        int high = Long.compareUnsigned(first.getMostSignificantBits(), second.getMostSignificantBits());
+        boolean ordered = high < 0 || (high == 0
+                && Long.compareUnsigned(first.getLeastSignificantBits(), second.getLeastSignificantBits()) < 0);
         this.recipeId = ordered ? first : second;
         this.candidateId = ordered ? second : first;
         this.titleSimilarity = BigDecimal.valueOf(titleSimilarity).setScale(3, RoundingMode.HALF_UP);
