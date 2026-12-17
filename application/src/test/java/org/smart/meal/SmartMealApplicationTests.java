@@ -16,8 +16,19 @@ class SmartMealApplicationTests {
     @Test
     void seededStoresMatchRegisteredScrapers(@Autowired JdbcTemplate jdbc, @Autowired StoreSyncRunner runner) {
         var stores = jdbc.queryForList("SELECT code FROM store", String.class);
-        assertThat(stores).containsExactlyInAnyOrder("METRO", "SKLAVENITIS_WOLT_KATHOLIKI", "SKLAVENITIS_WOLT_YPSONAS");
+        assertThat(stores).hasSize(54);
+        assertThat(jdbc.queryForList("SELECT code FROM store WHERE wolt_slug IS NULL", String.class))
+                .containsExactly("METRO");
+        assertThat(jdbc.queryForList("SELECT wolt_slug FROM store WHERE wolt_slug IS NOT NULL", String.class))
+                .hasSize(53).doesNotHaveDuplicates();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM store
+                WHERE code = 'WOLT_' || upper(replace(wolt_slug, '-', '_'))
+                  AND base_url = 'https://wolt.com/en/cyp/limassol/venue/' || wolt_slug
+                  AND type = 'ONLINE' AND locale = 'en' AND fees_excluded AND NOT enabled""", Integer.class))
+                .isEqualTo(51);
         assertThat(runner.storeCodes()).containsExactlyInAnyOrderElementsOf(stores);
-        assertThat(stores).allMatch(runner::canSync);
+        assertThat(stores).filteredOn(runner::canSync)
+                .containsExactlyInAnyOrder("METRO", "SKLAVENITIS_WOLT_KATHOLIKI", "SKLAVENITIS_WOLT_YPSONAS");
     }
 }

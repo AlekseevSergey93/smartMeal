@@ -4,7 +4,7 @@ import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
-import org.smart.meal.pricing.scraper.StoreScraper;
+import org.smart.meal.pricing.scraper.StoreScraperRegistry;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -22,13 +22,13 @@ public class StoreSyncRunner {
 
     static final Duration LOCK_AT_LEAST_FOR = Duration.ofMinutes(1);
 
-    private final List<StoreScraper> scrapers;
+    private final StoreScraperRegistry scrapers;
     private final StoreRepository stores;
     private final StoreSyncService sync;
     private final LockingTaskExecutor locks;
     private final PricingProperties properties;
 
-    public StoreSyncRunner(List<StoreScraper> scrapers, StoreRepository stores, StoreSyncService sync,
+    public StoreSyncRunner(StoreScraperRegistry scrapers, StoreRepository stores, StoreSyncService sync,
                            LockingTaskExecutor locks, PricingProperties properties) {
         this.scrapers = scrapers;
         this.stores = stores;
@@ -39,18 +39,23 @@ public class StoreSyncRunner {
 
     /** Codes of the stores that have a scraper. */
     public List<String> storeCodes() {
-        return scrapers.stream().map(StoreScraper::storeCode).toList();
+        return scrapers.codes();
+    }
+
+    List<String> enabledStoreCodes() {
+        return stores.findAllByEnabledTrueOrderByCode().stream().map(Store::getCode)
+                .filter(this::hasScraper).filter(properties::enabled).toList();
     }
 
     /** The store has a scraper, is enabled in the configuration and in {@code store}. */
     public boolean canSync(String storeCode) {
-        return scraper(storeCode).isPresent()
+        return hasScraper(storeCode)
                 && properties.enabled(storeCode)
                 && stores.findByCode(storeCode.toUpperCase(Locale.ROOT)).map(Store::isEnabled).orElse(false);
     }
 
     public boolean hasScraper(String storeCode) {
-        return scraper(storeCode).isPresent();
+        return scrapers.find(storeCode).isPresent();
     }
 
     /** Manual run: the lock is released as soon as the sync ends. Empty when a sync of the store is running. */
@@ -63,7 +68,7 @@ public class StoreSyncRunner {
      * clocks do not repeat the same scheduled sync. Empty when a sync of the store is running.
      */
     public Optional<SyncOutcome> runScheduled(String storeCode) {
-        return runLocked(storeCode, LOCK_AT_LEAST_FOR);
+        return canSync(storeCode) ? runLocked(storeCode, LOCK_AT_LEAST_FOR) : Optional.empty();
     }
 
     private Optional<SyncOutcome> runLocked(String storeCode, Duration lockAtLeastFor) {
@@ -78,9 +83,5 @@ public class StoreSyncRunner {
         } catch (Throwable e) {
             throw new IllegalStateException("Sync of store " + code + " failed", e);
         }
-    }
-
-    private Optional<StoreScraper> scraper(String storeCode) {
-        return scrapers.stream().filter(s -> s.storeCode().equalsIgnoreCase(storeCode)).findFirst();
     }
 }

@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -37,9 +36,9 @@ final class WoltScraper implements StoreScraper {
     private final ObjectMapper json;
     private final ProductImportFilter filter;
 
-    WoltScraper(String branch, PricingHttpClient http, ObjectMapper json, ProductImportFilter filter) {
-        this.code = "SKLAVENITIS_WOLT_" + branch.toUpperCase(Locale.ROOT);
-        this.venue = "sklavenitis-" + branch;
+    WoltScraper(String code, String venue, PricingHttpClient http, ObjectMapper json, ProductImportFilter filter) {
+        this.code = code;
+        this.venue = venue;
         this.home = URI.create("https://wolt.com/en/cyp/limassol/venue/" + venue);
         this.http = http;
         this.json = json;

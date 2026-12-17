@@ -24,7 +24,7 @@ public class Store {
     @Id
     private UUID id;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false, updatable = false, length = 48)
     private String code;
 
     @Column(nullable = false)
@@ -40,6 +40,9 @@ public class Store {
 
     @Column(name = "base_url")
     private String baseUrl;
+
+    @Column(name = "wolt_slug", length = 128)
+    private String woltSlug;
 
     @Column(name = "delivery_fee")
     private BigDecimal deliveryFee;

@@ -5,12 +5,13 @@ import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.smart.meal.pricing.domain.RunStatus;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
-import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.smart.meal.pricing.scraper.StoreScraper;
+import org.smart.meal.pricing.scraper.StoreScraperRegistry;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -33,21 +34,37 @@ class StoreSyncRunnerTest {
     private final PricingProperties properties = new PricingProperties(
             new PricingProperties.Sync("0 0 4 * * *", 0.2, Duration.ofDays(14), Duration.ofHours(2)),
             Map.of("lidl", new PricingProperties.StoreSettings(false, null)), null, null);
-    private final StoreSyncRunner runner = new StoreSyncRunner(
-            List.of(scraper("METRO"), scraper("LIDL"), scraper("OFF")), stores, sync, locks, properties);
+    private final StoreScraperRegistry scrapers = mock(StoreScraperRegistry.class);
+    private final StoreSyncRunner runner = new StoreSyncRunner(scrapers, stores, sync, locks, properties);
+
+    @BeforeEach
+    void registerScrapers() {
+        for (String code : List.of("METRO", "metro", "LIDL", "OFF")) {
+            given(scrapers.find(code)).willReturn(Optional.of(mock(StoreScraper.class)));
+        }
+        Store metro = store("METRO", true);
+        Store lidl = store("LIDL", true);
+        Store off = store("OFF", false);
+        Store alphamega = store("ALPHAMEGA", true);
+        given(stores.findByCode("METRO")).willReturn(Optional.of(metro));
+        given(stores.findByCode("LIDL")).willReturn(Optional.of(lidl));
+        given(stores.findByCode("OFF")).willReturn(Optional.of(off));
+        given(stores.findAllByEnabledTrueOrderByCode()).willReturn(List.of(alphamega, lidl, metro));
+    }
 
     @Test
     void storeCanBeSyncedWhenItHasAScraperAndIsEnabledEverywhere() {
-        Store enabled = store(true);
-        Store disabled = store(false);
-        given(stores.findByCode("METRO")).willReturn(Optional.of(enabled));
-        given(stores.findByCode("LIDL")).willReturn(Optional.of(enabled));
-        given(stores.findByCode("OFF")).willReturn(Optional.of(disabled));
+        assertThat(runner.enabledStoreCodes()).containsExactly("METRO");
 
         assertThat(runner.canSync("metro")).isTrue();
         assertThat(runner.canSync("LIDL")).as("disabled in the configuration").isFalse();
         assertThat(runner.canSync("OFF")).as("disabled in the database").isFalse();
         assertThat(runner.canSync("ALPHAMEGA")).as("no scraper").isFalse();
+
+        assertThat(runner.runScheduled("OFF")).isEmpty();
+        assertThat(runner.runScheduled("LIDL")).isEmpty();
+        assertThat(lockProvider.requested).isEmpty();
+        verifyNoInteractions(sync);
     }
 
     @Test
@@ -91,23 +108,10 @@ class StoreSyncRunnerTest {
         }
     }
 
-    private static Store store(boolean enabled) {
+    private static Store store(String code, boolean enabled) {
         Store store = mock(Store.class);
+        given(store.getCode()).willReturn(code);
         given(store.isEnabled()).willReturn(enabled);
         return store;
-    }
-
-    private static StoreScraper scraper(String code) {
-        return new StoreScraper() {
-            @Override
-            public String storeCode() {
-                return code;
-            }
-
-            @Override
-            public List<ScrapedProduct> scrape() {
-                return List.of();
-            }
-        };
     }
 }

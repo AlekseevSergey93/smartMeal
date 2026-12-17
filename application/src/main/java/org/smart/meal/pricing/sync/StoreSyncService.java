@@ -10,6 +10,7 @@ import org.smart.meal.pricing.domain.StoreRepository;
 import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.smart.meal.pricing.scraper.StoreScraper;
+import org.smart.meal.pricing.scraper.StoreScraperRegistry;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -36,7 +37,7 @@ public class StoreSyncService {
 
     private static final Logger log = LoggerFactory.getLogger(StoreSyncService.class);
 
-    private final List<StoreScraper> scrapers;
+    private final StoreScraperRegistry scrapers;
     private final StoreRepository stores;
     private final ScrapeRunRepository runs;
     private final SyncSteps steps;
@@ -45,7 +46,7 @@ public class StoreSyncService {
     private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
 
-    public StoreSyncService(List<StoreScraper> scrapers, StoreRepository stores, ScrapeRunRepository runs,
+    public StoreSyncService(StoreScraperRegistry scrapers, StoreRepository stores, ScrapeRunRepository runs,
                             SyncSteps steps, PricingProperties properties, TransactionTemplate transactions,
                             ApplicationEventPublisher events, ProductImportFilter filter) {
         this.scrapers = scrapers;
@@ -60,9 +61,7 @@ public class StoreSyncService {
 
     /** Synchronizes the store with its scraper; never throws for scraper or sanity problems (see the run). */
     public SyncOutcome sync(String storeCode) {
-        StoreScraper scraper = scrapers.stream()
-                .filter(s -> s.storeCode().equalsIgnoreCase(storeCode))
-                .findFirst()
+        StoreScraper scraper = scrapers.find(storeCode)
                 .orElseThrow(() -> new IllegalArgumentException("No scraper for store " + storeCode));
         return sync(scraper);
     }
@@ -71,7 +70,7 @@ public class StoreSyncService {
     public SyncOutcome sync(StoreScraper scraper) {
         Store store = stores.findByCode(scraper.storeCode())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown store " + scraper.storeCode()));
-        if (!store.isEnabled()) {
+        if (!store.isEnabled() || !properties.enabled(store.getCode())) {
             throw new IllegalStateException("Store " + store.getCode() + " is disabled");
         }
         // The JDBC snapshot references this JPA row, including when we join an existing transaction.

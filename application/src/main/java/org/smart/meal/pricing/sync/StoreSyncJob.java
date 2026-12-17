@@ -2,7 +2,6 @@ package org.smart.meal.pricing.sync;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.smart.meal.pricing.scraper.StoreScraper;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.stereotype.Component;
@@ -20,12 +19,10 @@ class StoreSyncJob implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(StoreSyncJob.class);
 
-    private final List<StoreScraper> scrapers;
     private final StoreSyncRunner runner;
     private final PricingProperties properties;
 
-    StoreSyncJob(List<StoreScraper> scrapers, StoreSyncRunner runner, PricingProperties properties) {
-        this.scrapers = scrapers;
+    StoreSyncJob(StoreSyncRunner runner, PricingProperties properties) {
         this.runner = runner;
         this.properties = properties;
     }
@@ -41,10 +38,9 @@ class StoreSyncJob implements SchedulingConfigurer {
     /** Stores to schedule: enabled ones with a scraper and a cron that is not disabled. */
     List<ScheduledStore> schedule() {
         List<ScheduledStore> scheduled = new ArrayList<>();
-        for (StoreScraper scraper : scrapers) {
-            String code = scraper.storeCode();
+        for (String code : runner.enabledStoreCodes()) {
             String cron = properties.cron(code);
-            if (properties.enabled(code) && !PricingProperties.DISABLED.equals(cron)) {
+            if (!PricingProperties.DISABLED.equals(cron)) {
                 scheduled.add(new ScheduledStore(code, cron));
             }
         }
@@ -53,7 +49,7 @@ class StoreSyncJob implements SchedulingConfigurer {
 
     void run(String storeCode) {
         if (runner.runScheduled(storeCode).isEmpty()) {
-            log.info("Scheduled sync of store {} skipped: another sync of the store holds the lock", storeCode);
+            log.info("Scheduled sync of store {} skipped: store disabled or lock held", storeCode);
         }
     }
 

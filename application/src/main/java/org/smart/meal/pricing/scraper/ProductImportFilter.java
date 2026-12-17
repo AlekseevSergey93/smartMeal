@@ -48,9 +48,10 @@ public record ProductImportFilter(List<String> excluded, List<String> metro, Lis
 
     public boolean excluded(String storeCode, String category) {
         String path = normalize(category);
+        String code = storeCode.toUpperCase(Locale.ROOT);
         return matches(excluded, path)
-                || ("METRO".equalsIgnoreCase(storeCode) && matches(metro, path))
-                || (storeCode.toUpperCase(Locale.ROOT).startsWith("SKLAVENITIS_WOLT_") && matches(wolt, path));
+                || ("METRO".equals(code) && matches(metro, path))
+                || ((code.startsWith("WOLT_") || code.startsWith("SKLAVENITIS_WOLT_")) && matches(wolt, path));
     }
 
     /** Apply name exceptions only within METRO's three mixed alcohol sections. */

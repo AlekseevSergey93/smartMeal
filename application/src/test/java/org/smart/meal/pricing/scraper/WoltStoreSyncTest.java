@@ -9,6 +9,7 @@ import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.optimization.domain.CartOptimizer;
 import org.smart.meal.pricing.StoreOfferQuery;
+import org.smart.meal.pricing.TestStores;
 import org.smart.meal.pricing.cost.PriceRecalculationService;
 import org.smart.meal.pricing.domain.RunStatus;
 import org.smart.meal.pricing.matching.ProductEnrichmentService;
@@ -20,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -49,6 +51,7 @@ class WoltStoreSyncTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
 
+    private String expectedVenue;
     private boolean missingExcludedCard;
     private boolean incomplete;
     private boolean soldOut;
@@ -59,7 +62,10 @@ class WoltStoreSyncTest {
             URI uri = call.getArgument(0);
             boolean katholiki = uri.getPath().contains("sklavenitis-katholiki");
             if (uri.getHost().equals("wolt.com")) {
-                String venue = katholiki ? "sklavenitis-katholiki" : "sklavenitis-ypsonas";
+                String venue = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1);
+                if (expectedVenue != null) {
+                    assertThat(uri.getPath()).isEqualTo("/en/cyp/limassol/venue/" + expectedVenue);
+                }
                 return """
                         <script class="query-state" type="application/json">{"queries":[
                         {"queryKey":["venue","static","%s"],"state":{"data":{"venue":{"currency":"EUR"},"order_minimum":%d}}},
@@ -78,6 +84,9 @@ class WoltStoreSyncTest {
                           {"id":"zero","slug":"zero","name":"0%% Beers & Mocktails","subcategories":[]}]},
                         {"id":"ff40b3fe5f932d375a188380","slug":"fruits-10","name":"Fruits","subcategories":[]}]}}}]}</script>
                         """.formatted(venue, incomplete ? 9999 : (katholiki ? 400 : 800), venue);
+            }
+            if (expectedVenue != null) {
+                assertThat(uri.getPath()).contains("/venues/slug/" + expectedVenue + "/assortment/");
             }
             // Every other request (including the excluded departments and their children) fails the test.
             String slug = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1);
@@ -182,6 +191,32 @@ class WoltStoreSyncTest {
         soldOut = false;
         assertThat(sync.sync(KATHOLIKI).added()).isZero();
         assertThat(offers.find(List.of(ingredient), AppLocale.EN).offers()).hasSize(2);
+    }
+
+    @Test
+    @Transactional
+    void metroExpressBranchesHaveSeparateCataloguesFromEachOtherAndDirectMetro() {
+        var metro = new TestStores.Store(jdbc.queryForObject("SELECT id FROM store WHERE code = 'METRO'", UUID.class),
+                "METRO");
+        new TestStores(jdbc).product(metro, "Direct offer").externalId(BERRY).price("1.99").insert();
+
+        for (String venue : List.of("metro-express-agias-fylaxeos", "metro-express-mouttagiaka")) {
+            expectedVenue = venue;
+            String code = "WOLT_" + venue.toUpperCase(Locale.ROOT).replace('-', '_');
+            jdbc.update("UPDATE store SET enabled = true WHERE code = ?", code);
+            var outcome = sync.sync(code);
+            assertThat(outcome.status()).as(outcome.error()).isEqualTo(RunStatus.SUCCESS);
+            assertThat(outcome.added()).isEqualTo(4);
+            assertThat(jdbc.queryForObject("""
+                    SELECT p.url FROM store_product p JOIN store s ON p.store_id = s.id
+                    WHERE s.code = ? AND p.external_id = ?""", String.class, code, BERRY))
+                    .isEqualTo("https://wolt.com/en/cyp/limassol/venue/" + venue + "/item-itemid-" + BERRY);
+        }
+
+        assertThat(jdbc.queryForList("SELECT store_id FROM store_product WHERE external_id = ?", UUID.class, BERRY))
+                .hasSize(3).doesNotHaveDuplicates();
+        assertThat(jdbc.queryForObject("SELECT regular_price FROM store_product WHERE store_id = ? AND external_id = ?",
+                BigDecimal.class, metro.id(), BERRY)).isEqualByComparingTo("1.99");
     }
 
     @Test

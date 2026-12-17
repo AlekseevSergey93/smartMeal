@@ -155,6 +155,14 @@ class StoreSyncControllerTest {
     }
 
     @Test
+    void registeredWoltStoreIsDisabledUntilRollout() throws Exception {
+        sync("wolt_metro_express_mouttagiaka", users.adminToken()).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM scrape_run r JOIN store s ON s.id = r.store_id
+                WHERE s.wolt_slug = 'metro-express-mouttagiaka'""", Integer.class)).isZero();
+    }
+
+    @Test
     void runningSyncIsAConflict() throws Exception {
         SimpleLock held = locks.lock(new LockConfiguration(Instant.now(), "pricing-sync-test_manual",
                 Duration.ofMinutes(5), Duration.ZERO)).orElseThrow();
