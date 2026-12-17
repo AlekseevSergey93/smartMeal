@@ -1,11 +1,13 @@
 package org.smart.meal.pricing.scraper;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.smart.meal.pricing.domain.FailureKind;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
@@ -15,6 +17,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -57,20 +60,30 @@ final class WoltScraper implements StoreScraper {
 
     @Override
     public Catalogue catalogue() throws IOException {
+        try {
+            return download();
+        } catch (JsonProcessingException e) {
+            throw new ScraperException(FailureKind.PARSE, "Malformed Wolt JSON for " + venue);
+        } catch (DateTimeException | IllegalArgumentException e) {
+            throw new ScraperException(FailureKind.VALIDATION, "Invalid Wolt product data for " + venue);
+        }
+    }
+
+    private Catalogue download() throws IOException {
         Element state = Jsoup.parse(http.get(home)).selectFirst("script.query-state[type=application/json]");
         if (state == null) {
-            throw new IOException("Missing Wolt query state for " + venue);
+            throw new ScraperException(FailureKind.PARSE, "Missing Wolt query state for " + venue);
         }
         JsonNode queries = array(json.readTree(state.data()), "queries");
         JsonNode details = query(queries, "venue", "static");
         if (!"EUR".equals(details.path("venue").path("currency").asText())) {
-            throw new IOException("Unknown Wolt currency for " + venue);
+            throw new ScraperException(FailureKind.VALIDATION, "Unknown Wolt currency for " + venue);
         }
         BigDecimal minimum = cents(details, "order_minimum");
         Map<String, Category> categories = new LinkedHashMap<>();
         collectCategories(array(query(queries, "venue-assortment", "category-listing"), "categories"), "", categories);
         if (categories.isEmpty()) {
-            throw new IOException("Empty Wolt category tree for " + venue);
+            throw new ScraperException(FailureKind.VALIDATION, "Empty Wolt category tree for " + venue);
         }
         Map<String, ScrapedProduct> products = new LinkedHashMap<>();
         int skippedCategories = 0;
@@ -85,7 +98,26 @@ final class WoltScraper implements StoreScraper {
         }
         log.info("Store {}: skipped {} categories and {} excluded or unassigned cards",
                 code, skippedCategories, skippedCards);
-        return new Catalogue(List.copyOf(products.values()), minimum);
+        return new Catalogue(List.copyOf(products.values()), minimum, temporarilyClosed(queries));
+    }
+
+    // Some venues expose availability in the dynamic query, separately from the order minimum.
+    private boolean temporarilyClosed(JsonNode queries) {
+        for (JsonNode query : queries) {
+            JsonNode key = query.path("queryKey");
+            if ("venue".equals(key.path(0).asText()) && venue.equals(key.path(2).asText())) {
+                JsonNode data = query.path("state").path("data");
+                if (closed(data) || closed(data.path("venue"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean closed(JsonNode venue) {
+        return !venue.path("online").asBoolean(true) || !venue.path("is_open").asBoolean(true)
+                || venue.path("temporarily_closed").asBoolean() || venue.path("is_temporarily_closed").asBoolean();
     }
 
     private JsonNode query(JsonNode queries, String group, String type) throws IOException {
@@ -96,7 +128,7 @@ final class WoltScraper implements StoreScraper {
                 return query.path("state").path("data");
             }
         }
-        throw new IOException("Missing " + type + " for " + venue);
+        throw new ScraperException(FailureKind.PARSE, "Missing " + type + " for " + venue);
     }
 
     private record Category(String slug, String name, boolean leaf) {}
@@ -129,12 +161,13 @@ final class WoltScraper implements StoreScraper {
             if (!slug.equals(page.path("category").path("slug").asText())
                     || !metadata.path("page").isIntegralNumber() || metadata.get("page").asLong() != pageNumber
                     || !metadata.has("next_page_token")) {
-                throw new IOException("Unexpected Wolt category response for " + slug + " page " + pageNumber);
+                throw new ScraperException(FailureKind.VALIDATION,
+                        "Unexpected Wolt category response for " + slug + " page " + pageNumber);
             }
             skipped += readItems(page, category, categories, products);
             token = metadata.get("next_page_token").isNull() ? null : text(metadata, "next_page_token");
             if (token != null && !tokens.add(token)) {
-                throw new IOException("Repeated page token for " + slug);
+                throw new ScraperException(FailureKind.VALIDATION, "Repeated page token for " + slug);
             }
             pageNumber++;
         } while (token != null);
@@ -149,7 +182,7 @@ final class WoltScraper implements StoreScraper {
             Category department = categories.getOrDefault(text(group, "id"), category);
             for (JsonNode id : array(group, "item_ids")) {
                 if (!id.isTextual() || id.asText().isBlank()) {
-                    throw new IOException("Invalid Wolt item ID in " + category.slug());
+                    throw new ScraperException(FailureKind.VALIDATION, "Invalid Wolt item ID in " + category.slug());
                 }
                 expected.merge(id.asText(), department, (first, next) -> admissible(first) ? first : next);
             }
@@ -168,7 +201,8 @@ final class WoltScraper implements StoreScraper {
             }
         }
         if (!missing.isEmpty()) {
-            throw new IOException("Missing " + missing.size() + " Wolt cards in " + category.slug());
+            throw new ScraperException(FailureKind.VALIDATION,
+                    "Missing " + missing.size() + " Wolt cards in " + category.slug());
         }
         return skipped;
     }
@@ -196,7 +230,7 @@ final class WoltScraper implements StoreScraper {
         boolean promo = was != null && was.compareTo(now) > 0;
         if (!item.has("disabled_info") || !item.path("is_wolt_plus_only").isBoolean()
                 || (item.hasNonNull("purchasable_balance") && !item.get("purchasable_balance").isNumber())) {
-            throw new IOException("Missing Wolt availability fields for " + id);
+            throw new ScraperException(FailureKind.VALIDATION, "Missing Wolt availability fields for " + id);
         }
         boolean available = !item.hasNonNull("disabled_info") && !item.get("is_wolt_plus_only").booleanValue()
                 && (!item.hasNonNull("purchasable_balance") || item.get("purchasable_balance").asDouble() > 0);
@@ -223,28 +257,28 @@ final class WoltScraper implements StoreScraper {
 
     private static JsonNode array(JsonNode node, String field) throws IOException {
         if (node == null || !node.path(field).isArray()) {
-            throw new IOException("Missing Wolt array " + field);
+            throw new ScraperException(FailureKind.VALIDATION, "Missing Wolt array " + field);
         }
         return node.get(field);
     }
 
     private static String text(JsonNode node, String field) throws IOException {
         if (!node.path(field).isTextual() || node.get(field).asText().isBlank()) {
-            throw new IOException("Missing Wolt field " + field);
+            throw new ScraperException(FailureKind.VALIDATION, "Missing Wolt field " + field);
         }
         return node.get(field).asText();
     }
 
     private static BigDecimal cents(JsonNode node, String field) throws IOException {
         if (!node.path(field).isIntegralNumber() || node.get(field).decimalValue().signum() < 0) {
-            throw new IOException("Invalid Wolt amount " + field);
+            throw new ScraperException(FailureKind.VALIDATION, "Invalid Wolt amount " + field);
         }
         return node.get(field).decimalValue().movePointLeft(2);
     }
 
     private static BigDecimal positive(JsonNode node, String field) throws IOException {
         if (!node.path(field).isNumber() || node.get(field).decimalValue().signum() <= 0) {
-            throw new IOException("Invalid Wolt quantity " + field);
+            throw new ScraperException(FailureKind.VALIDATION, "Invalid Wolt quantity " + field);
         }
         return node.get(field).decimalValue();
     }

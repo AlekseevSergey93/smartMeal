@@ -48,6 +48,10 @@ public class ScrapeRun {
 
     private String error;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_kind")
+    private FailureKind failureKind;
+
     public ScrapeRun(UUID storeId, OffsetDateTime startedAt) {
         this.id = UUID.randomUUID();
         this.storeId = storeId;
@@ -65,10 +69,12 @@ public class ScrapeRun {
 
     public void abort(int itemsFound, String reason, OffsetDateTime at) {
         this.itemsFound = itemsFound;
+        this.failureKind = FailureKind.SANITY;
         finish(RunStatus.ABORTED, reason, at);
     }
 
-    public void fail(String error, OffsetDateTime at) {
+    public void fail(FailureKind kind, String error, OffsetDateTime at) {
+        this.failureKind = kind;
         finish(RunStatus.FAILED, error, at);
     }
 

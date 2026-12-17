@@ -3,19 +3,21 @@ package org.smart.meal.pricing.sync;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.smart.meal.pricing.PricesUpdated;
+import org.smart.meal.pricing.domain.FailureKind;
 import org.smart.meal.pricing.domain.ScrapeRun;
 import org.smart.meal.pricing.domain.ScrapeRunRepository;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
 import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.scraper.ScrapedProduct;
+import org.smart.meal.pricing.scraper.ScraperException;
 import org.smart.meal.pricing.scraper.StoreScraper;
 import org.smart.meal.pricing.scraper.StoreScraperRegistry;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
+import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -84,18 +86,35 @@ public class StoreSyncService {
         try {
             catalogue = scraper.catalogue();
             products = eligibleProducts(catalogue.products(), store.getCode());
+            if (Thread.currentThread().isInterrupted()) {
+                throw new ScraperException(FailureKind.INTERRUPTED, "Download interrupted");
+            }
         } catch (Exception e) {
             log.error("Scraper of store {} failed, run {}", store.getCode(), runId, e);
-            return finish(runId, run -> run.fail("Scraper failed: " + describe(e), OffsetDateTime.now()));
+            FailureKind kind = switch (e) {
+                case ScraperException failure -> failure.kind();
+                case org.springframework.dao.DataAccessException ignored -> FailureKind.DATABASE;
+                case IOException ignored -> FailureKind.NETWORK;
+                default -> FailureKind.PARSE;
+            };
+            // Release the interrupt while recording the outcome, then propagate it to the caller.
+            boolean interrupted = Thread.interrupted();
+            try {
+                return finish(runId, run -> run.fail(kind, "Scraper failed: " + describe(e), OffsetDateTime.now()));
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
 
         SyncOutcome outcome;
         try {
             transactions.executeWithoutResult(tx -> steps.insertSnapshot(runId, store.getId(), products));
-            outcome = transactions.execute(tx -> diff(store, runId, products.size(), catalogue.minimumOrder()));
+            outcome = transactions.execute(tx -> diff(store, runId, products.size(), catalogue));
         } catch (RuntimeException e) {
             log.error("Sync of store {} failed, run {}: no changes saved", store.getCode(), runId, e);
-            outcome = finish(runId, run -> run.fail("Sync failed: " + describe(e), OffsetDateTime.now()));
+            outcome = finish(runId, run -> run.fail(FailureKind.DATABASE, "Sync failed: " + describe(e), OffsetDateTime.now()));
         }
         deleteOldSnapshots();
         log.info("Sync of store {} finished: {}", store.getCode(), outcome);
@@ -103,7 +122,7 @@ public class StoreSyncService {
     }
 
     /** Sanity check and the diff steps, all in the caller's transaction. */
-    private SyncOutcome diff(Store store, UUID runId, int found, BigDecimal minimumOrder) {
+    private SyncOutcome diff(Store store, UUID runId, int found, StoreScraper.Catalogue catalogue) {
         ScrapeRun run = runs.findById(runId).orElseThrow();
         int active = steps.countActive(store.getId());
         int missing = steps.countMissing(store.getId(), runId);
@@ -117,11 +136,11 @@ public class StoreSyncService {
 
         OffsetDateTime now = OffsetDateTime.now();
         int added = steps.insertNew(runId, now) + steps.restoreReturned(runId);
-        int removed = steps.markMissing(store.getId(), runId);
+        int removed = catalogue.temporarilyClosed() ? 0 : steps.markMissing(store.getId(), runId);
         int priceChanged = steps.updatePrices(runId, now);
         steps.refreshSeen(runId, now);
-        if (minimumOrder != null) {
-            steps.updateMinimumOrder(store.getId(), minimumOrder);
+        if (catalogue.minimumOrder() != null) {
+            steps.updateMinimumOrder(store.getId(), catalogue.minimumOrder());
         }
         run.succeed(found, added, removed, priceChanged, OffsetDateTime.now());
         events.publishEvent(new PricesUpdated(store.getId(), store.getCode(), runId, added, removed, priceChanged));
@@ -177,7 +196,7 @@ public class StoreSyncService {
     private static SyncOutcome outcome(ScrapeRun run) {
         return new SyncOutcome(run.getId(), run.getStatus(), nullToZero(run.getItemsFound()),
                 nullToZero(run.getAdded()), nullToZero(run.getRemoved()), nullToZero(run.getPriceChanged()),
-                run.getError());
+                run.getError(), run.getFailureKind());
     }
 
     private static int nullToZero(Integer value) {

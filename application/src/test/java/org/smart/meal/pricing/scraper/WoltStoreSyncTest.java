@@ -13,6 +13,7 @@ import org.smart.meal.optimization.domain.CartOptimizer;
 import org.smart.meal.pricing.StoreOfferQuery;
 import org.smart.meal.pricing.TestStores;
 import org.smart.meal.pricing.cost.PriceRecalculationService;
+import org.smart.meal.pricing.domain.FailureKind;
 import org.smart.meal.pricing.domain.RunStatus;
 import org.smart.meal.pricing.matching.ProductEnrichmentService;
 import org.smart.meal.pricing.sync.PricingProperties;
@@ -44,7 +45,7 @@ class WoltStoreSyncTest {
     private static final String YPSONAS = "SKLAVENITIS_WOLT_YPSONAS";
     private static final String BERRY = "eb671ad2d3611eda2ded17e8";
 
-    @MockitoBean RateLimitedPricingHttpClient http;
+    @MockitoBean WoltHttpClient http;
     @MockitoBean ProductEnrichmentService enrichment;
     @MockitoBean PriceRecalculationService recalculation;
     @Autowired StoreSyncService sync;
@@ -59,10 +60,11 @@ class WoltStoreSyncTest {
 
     private Defect defect;
     private boolean soldOut;
+    private boolean closed;
 
     @BeforeEach
     void useRecordedCards() throws IOException {
-        when(http.get(any(URI.class), any())).thenAnswer(call -> {
+        when(http.get(any(URI.class))).thenAnswer(call -> {
             URI uri = call.getArgument(0);
             boolean katholiki = uri.getPath().contains("sklavenitis-katholiki");
             if (uri.getHost().equals("wolt.com")) {
@@ -72,7 +74,7 @@ class WoltStoreSyncTest {
                 }
                 return """
                         <script class="query-state" type="application/json">{"queries":[
-                        {"queryKey":["venue","static","%s"],"state":{"data":{"venue":{"currency":"EUR"},"order_minimum":%d}}},
+                        {"queryKey":["venue","static","%s"],"state":{"data":{"venue":{"currency":"EUR","online":%s},"order_minimum":%d}}},
                         {"queryKey":["venue-assortment","category-listing","%s"],"state":{"data":{"categories":[
                         {"id":"pets","slug":"pet-pantry","name":"Pet Pantry","subcategories":[
                           {"id":"cats","slug":"cats","name":"Cats","subcategories":[]}]},
@@ -87,7 +89,7 @@ class WoltStoreSyncTest {
                           {"id":"spirits","slug":"spirits","name":"Alcoholic Beverages","subcategories":[]},
                           {"id":"zero","slug":"zero","name":"0%% Beers & Mocktails","subcategories":[]}]},
                         {"id":"ff40b3fe5f932d375a188380","slug":"fruits-10","name":"Fruits","subcategories":[]}]}}}]}</script>
-                        """.formatted(venue, defect != null ? 9999 : (katholiki ? 400 : 800), venue);
+                        """.formatted(venue, !closed, defect != null ? 9999 : (katholiki ? 400 : 800), venue);
             }
             if (expectedVenue != null) {
                 assertThat(uri.getPath()).contains("/venues/slug/" + expectedVenue + "/assortment/");
@@ -225,10 +227,40 @@ class WoltStoreSyncTest {
     }
 
     @Test
+    void closureDoesNotDeleteProductsEvenBelowTheSanityThreshold() {
+        assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
+        var branch = new TestStores.Store(jdbc.queryForObject("SELECT id FROM store WHERE code = ?", UUID.class,
+                KATHOLIKI), KATHOLIKI);
+        UUID absent = new TestStores(jdbc).product(branch, "Absent during closure").insert();
+        closed = true;
+        var outcome = sync.sync(KATHOLIKI);
+        assertThat(outcome.status()).isEqualTo(RunStatus.SUCCESS);
+        assertThat(outcome.removed()).isZero();
+        assertThat(jdbc.queryForObject("SELECT is_deleted FROM store_product WHERE id = ?", Boolean.class, absent))
+                .isFalse();
+        closed = false;
+        assertThat(sync.sync(KATHOLIKI).removed()).isOne();
+    }
+
+    @Test
+    void distinguishesInvalidJsonFromInterruptedDownloadsWithoutApplyingEither() throws IOException {
+        assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
+        org.mockito.Mockito.doReturn("<script class='query-state' type='application/json'>{</script>")
+                .doThrow(new ScraperException(FailureKind.INTERRUPTED, "Interrupted"))
+                .when(http).get(any(URI.class));
+        assertThat(sync.sync(KATHOLIKI).failureKind()).isEqualTo(FailureKind.PARSE);
+        assertThat(sync.sync(KATHOLIKI).failureKind()).isEqualTo(FailureKind.INTERRUPTED);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM store_product p JOIN store s ON p.store_id = s.id
+                WHERE s.code = ? AND NOT p.is_deleted AND s.min_order = 4""", Integer.class, KATHOLIKI)).isEqualTo(4);
+    }
+
+    @Test
     void missingCardInExcludedGroupStillFailsThePage() {
         missingExcludedCard = true;
         var failed = sync.sync(KATHOLIKI);
         assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(failed.failureKind()).isEqualTo(FailureKind.VALIDATION);
         assertThat(failed.error()).contains("Missing 1 Wolt cards in new");
     }
 

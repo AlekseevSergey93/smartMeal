@@ -36,10 +36,6 @@ class RateLimitedPricingHttpClient implements PricingHttpClient {
 
     @Override
     public String get(URI uri) throws IOException {
-        return get(uri, Map.of());
-    }
-
-    String get(URI uri, Map<String, String> headers) throws IOException {
         String host = uri.getHost();
         synchronized (locks.computeIfAbsent(host, h -> new Object())) {
             waitForSlot(host);
@@ -48,7 +44,6 @@ class RateLimitedPricingHttpClient implements PricingHttpClient {
                     .header("User-Agent", properties.userAgent())
                     .header("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
                     .GET();
-            headers.forEach(request::header);
             try {
                 HttpResponse<String> response = client.send(request.build(),
                         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

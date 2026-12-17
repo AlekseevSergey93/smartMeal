@@ -9,10 +9,17 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import java.time.Clock;
+
 /** Scheduling of store syncs with ShedLock locks in the {@code shedlock} table (V8, NFR-04). */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 class PricingSchedulingConfig {
+
+    @Bean
+    Clock pricingClock() {
+        return Clock.systemUTC();
+    }
 
     @Bean
     LockProvider lockProvider(JdbcTemplate jdbc) {

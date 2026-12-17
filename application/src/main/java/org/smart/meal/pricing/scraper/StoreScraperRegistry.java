@@ -16,19 +16,12 @@ import java.util.stream.Stream;
 @Component
 public class StoreScraperRegistry {
 
-    // The assortment endpoint negotiates the item representation by client version.
-    // Without these headers it may return item_ids but omit the corresponding cards.
-    private static final Map<String, String> WOLT_HEADERS = Map.of(
-            "Platform", "Web", "App-Language", "en",
-            "Client-Version", "1.16.167", "ClientVersionNumber", "1.16.167");
-
     private final Map<String, StoreScraper> byCode;
 
-    StoreScraperRegistry(List<StoreScraper> direct, StoreRepository stores, RateLimitedPricingHttpClient http,
+    StoreScraperRegistry(List<StoreScraper> direct, StoreRepository stores, WoltHttpClient http,
                          ObjectMapper json, ProductImportFilter filter) {
-        PricingHttpClient woltHttp = uri -> http.get(uri, WOLT_HEADERS);
         var wolt = stores.findAllByWoltSlugIsNotNull().stream()
-                .map(store -> new WoltScraper(store.getCode(), store.getWoltSlug(), woltHttp, json, filter));
+                .map(store -> new WoltScraper(store.getCode(), store.getWoltSlug(), http::get, json, filter));
         byCode = Stream.concat(direct.stream(), wolt)
                 .collect(Collectors.toUnmodifiableMap(s -> s.storeCode().toUpperCase(Locale.ROOT), Function.identity()));
     }

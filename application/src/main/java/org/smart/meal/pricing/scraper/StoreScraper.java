@@ -20,11 +20,11 @@ public interface StoreScraper {
     List<ScrapedProduct> scrape() throws IOException;
 
     default Catalogue catalogue() throws IOException {
-        return new Catalogue(scrape(), null);
+        return new Catalogue(scrape(), null, false);
     }
 
     /** Minimum in EUR when supplied by the source, otherwise retain the store configuration. */
-    record Catalogue(List<ScrapedProduct> products, BigDecimal minimumOrder) {
+    record Catalogue(List<ScrapedProduct> products, BigDecimal minimumOrder, boolean temporarilyClosed) {
         public Catalogue {
             products = List.copyOf(products);
         }
