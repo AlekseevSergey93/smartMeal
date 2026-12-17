@@ -9,6 +9,12 @@ import java.util.Map;
 @Configuration(proxyBeanMethods = false)
 class WoltStores {
 
+    private final ProductImportFilter filter;
+
+    WoltStores(ProductImportFilter filter) {
+        this.filter = filter;
+    }
+
     // The assortment endpoint negotiates the item representation by client version.
     // Without these headers it may return item_ids but omit the corresponding cards.
     private static final Map<String, String> HEADERS = Map.of(
@@ -26,6 +32,6 @@ class WoltStores {
     }
 
     private StoreScraper scraper(String branch, RateLimitedPricingHttpClient http, ObjectMapper json) {
-        return new WoltScraper(branch, uri -> http.get(uri, HEADERS), json);
+        return new WoltScraper(branch, uri -> http.get(uri, HEADERS), json, filter);
     }
 }

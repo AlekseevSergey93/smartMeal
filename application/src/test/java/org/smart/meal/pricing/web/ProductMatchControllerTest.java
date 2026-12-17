@@ -91,6 +91,14 @@ class ProductMatchControllerTest {
     }
 
     @Test
+    void retiredStoresStayOutOfModeration() throws Exception {
+        var retired = stores.store("en", "OFFLINE", false);
+        var id = stores.product(retired, "Retired product").match(null, "PENDING", null).insert();
+        JsonNode page = json(perform(get(MATCHES).param("size", "200")).andExpect(status().isOk()));
+        assertThat(page.get("content").findValuesAsText("id")).contains(beetroot.toString()).doesNotContain(id.toString());
+    }
+
+    @Test
     void ingredientNamesFollowTheRequestLanguage() throws Exception {
         JsonNode page = json(perform(get(MATCHES).param("size", "200").header(HttpHeaders.ACCEPT_LANGUAGE, "ru"))
                 .andExpect(status().isOk()));

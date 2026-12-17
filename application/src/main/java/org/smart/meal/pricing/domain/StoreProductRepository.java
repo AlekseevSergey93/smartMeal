@@ -18,8 +18,8 @@ public interface StoreProductRepository extends JpaRepository<StoreProduct, UUID
     @EntityGraph(attributePaths = "store")
     @Query(value = """
             select p from StoreProduct p
-            where p.matchStatus = :status and p.deleted = false
+            where p.matchStatus = :status and p.deleted = false and p.store.enabled = true
             order by p.matchConfidence desc nulls last, p.nameOriginal, p.id""",
-            countQuery = "select count(p) from StoreProduct p where p.matchStatus = :status and p.deleted = false")
+            countQuery = "select count(p) from StoreProduct p where p.matchStatus = :status and p.deleted = false and p.store.enabled = true")
     Page<StoreProduct> findForModeration(MatchStatus status, Pageable pageable);
 }

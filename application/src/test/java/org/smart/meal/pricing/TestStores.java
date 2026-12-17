@@ -65,6 +65,11 @@ public final class TestStores {
             this.name = name;
         }
 
+        public ProductBuilder externalId(String externalId) {
+            this.externalId = externalId;
+            return this;
+        }
+
         public ProductBuilder nameEn(String nameEn) {
             this.nameEn = nameEn;
             return this;

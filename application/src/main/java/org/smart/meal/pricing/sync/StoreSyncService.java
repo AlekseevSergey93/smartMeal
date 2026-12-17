@@ -7,6 +7,7 @@ import org.smart.meal.pricing.domain.ScrapeRun;
 import org.smart.meal.pricing.domain.ScrapeRunRepository;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
+import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.smart.meal.pricing.scraper.StoreScraper;
 import org.springframework.context.ApplicationEventPublisher;
@@ -40,17 +41,19 @@ public class StoreSyncService {
     private final ScrapeRunRepository runs;
     private final SyncSteps steps;
     private final PricingProperties properties;
+    private final ProductImportFilter filter;
     private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
 
     public StoreSyncService(List<StoreScraper> scrapers, StoreRepository stores, ScrapeRunRepository runs,
                             SyncSteps steps, PricingProperties properties, TransactionTemplate transactions,
-                            ApplicationEventPublisher events) {
+                            ApplicationEventPublisher events, ProductImportFilter filter) {
         this.scrapers = scrapers;
         this.stores = stores;
         this.runs = runs;
         this.steps = steps;
         this.properties = properties;
+        this.filter = filter;
         this.transactions = transactions;
         this.events = events;
     }
@@ -71,7 +74,9 @@ public class StoreSyncService {
         if (!store.isEnabled()) {
             throw new IllegalStateException("Store " + store.getCode() + " is disabled");
         }
-        ScrapeRun started = transactions.execute(tx -> runs.save(new ScrapeRun(store.getId(), OffsetDateTime.now())));
+        // The JDBC snapshot references this JPA row, including when we join an existing transaction.
+        ScrapeRun started = transactions.execute(tx ->
+                runs.saveAndFlush(new ScrapeRun(store.getId(), OffsetDateTime.now())));
         UUID runId = started.getId();
         log.info("Sync of store {} started, run {}", store.getCode(), runId);
 
@@ -79,7 +84,7 @@ public class StoreSyncService {
         List<ScrapedProduct> products;
         try {
             catalogue = scraper.catalogue();
-            products = unique(catalogue.products(), store.getCode());
+            products = eligibleProducts(catalogue.products(), store.getCode());
         } catch (Exception e) {
             log.error("Scraper of store {} failed, run {}", store.getCode(), runId, e);
             return finish(runId, run -> run.fail("Scraper failed: " + describe(e), OffsetDateTime.now()));
@@ -145,15 +150,24 @@ public class StoreSyncService {
         }
     }
 
-    /** A product listed twice (several categories of the source) is kept once, the first occurrence wins. */
-    private static List<ScrapedProduct> unique(List<ScrapedProduct> scraped, String storeCode) {
+    /** A product listed twice (several categories of the source) is kept once, the first eligible occurrence wins. */
+    private List<ScrapedProduct> eligibleProducts(List<ScrapedProduct> scraped, String storeCode) {
         Map<String, ScrapedProduct> byId = new LinkedHashMap<>();
+        Map<String, Integer> unknown = new LinkedHashMap<>();
+        int excluded = 0;
         for (ScrapedProduct product : scraped) {
+            String category = product.category();
+            if (filter.excluded(storeCode, category, product.name())) {
+                excluded++;
+                continue;
+            }
+            if (!filter.known(category)) {
+                unknown.merge(category == null ? "(missing)" : category, 1, Integer::sum);
+            }
             byId.putIfAbsent(product.externalId(), product);
         }
-        if (byId.size() < scraped.size()) {
-            log.info("Store {}: {} duplicate products in the scrape ignored", storeCode, scraped.size() - byId.size());
-        }
+        log.info("Store {}: excluded {} before snapshot, ignored {} duplicates, unrecognized categories: {}",
+                storeCode, excluded, scraped.size() - excluded - byId.size(), unknown);
         return new ArrayList<>(byId.values());
     }
 

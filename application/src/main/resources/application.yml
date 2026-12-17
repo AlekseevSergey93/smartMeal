@@ -176,14 +176,64 @@ smartmeal:
     matching:
       # confidence >= auto-threshold → AUTO, otherwise PENDING (manual moderation)
       auto-threshold: 0.8
-      # departments of the sources that are not food (METRO: "Personal Care / HAIRCARE")
-      non-food-categories:
+    product-filter:
+      # Paths start at the root. A rule covers the department and all its descendants.
+      excluded:
         - Personal Care
         - Home & Cleaning
         - Pets
-        - Baby care
+        - Baby Food
+        - Baby Milk
+        - Alcohol
+        - Alcoholic Beverages
+      metro:
+        - Baby & Special Diet / Baby Care
+        - Baby & Special Diet / Baby Food
+        - Drinks / Beer & Cider
+        - Drinks / Spirits & Mixers
+        - Drinks / Wine
+      wolt:
         - Pet Pantry
         - Home Essentials
         - Sun Care
-        - Cosmetics & Personal Hygiene
-        - Laundry,Cleaning
+        - Cosmetics & Personal Hygiene Products
+        - Laundry,Cleaning & Paper
+        - Stationary
+        - Stationery
+        - Baby
+        - Drinks / Beers
+        - Drinks / Apple Ciders
+        - Drinks / Alcoholic Beverages
+        - Drinks / Wines & Champagnes
+      # In these Wolt collections only a specific underlying department can admit a card.
+      collections:
+        - New
+        - Most ordered
+        - Discover
+        - Seasonal
+        - Fasting Favourites
+        - Our Exclusive Products
+        - Drinks
+      # For diagnostics only. New departments are imported and reported in the sync log.
+      known-departments:
+        - Vegetables
+        - Meat & Fish
+        - Bakery & Breakfast
+        - Dairy, Cheese & Deli
+        - Baby & Special Diet
+        - Drinks
+        - Frozen
+        - Pantry
+        - Snacks & Sweets
+        - Fresh Fruits & Vegetables
+        - Bakery, Cakes & Treats
+        - Ready to Eat
+        - Fresh Meat -Fish & Seafood
+        - Chilled Food & Drinks
+        - Gluten Free
+        - Lactose Free
+        - Vegan
+        - Bio Products
+        - Protein Hub
+        - Food Cupboard
+        - Snacks, Sweets & Treats

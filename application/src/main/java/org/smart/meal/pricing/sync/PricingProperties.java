@@ -3,7 +3,6 @@ package org.smart.meal.pricing.sync;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -51,24 +50,6 @@ public record PricingProperties(Sync sync, Map<String, StoreSettings> stores, Ht
     public record Http(Duration requestInterval, Duration timeout, String userAgent) {
     }
 
-    /**
-     * @param autoThreshold      confidence from which a match is accepted without moderation
-     * @param nonFoodCategories  source categories that are never matched with ingredients (case-insensitive
-     *                           parts of {@code store_product.category}, e.g. "Personal Care")
-     */
-    public record Matching(double autoThreshold, List<String> nonFoodCategories) {
-
-        public Matching {
-            nonFoodCategories = nonFoodCategories == null ? List.of()
-                    : nonFoodCategories.stream().map(c -> c.toLowerCase(Locale.ROOT)).toList();
-        }
-
-        public boolean nonFood(String category) {
-            if (category == null) {
-                return false;
-            }
-            String lower = category.toLowerCase(Locale.ROOT);
-            return nonFoodCategories.stream().anyMatch(lower::contains);
-        }
+    public record Matching(double autoThreshold) {
     }
 }

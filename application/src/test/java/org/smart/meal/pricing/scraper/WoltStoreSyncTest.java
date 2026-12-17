@@ -49,6 +49,7 @@ class WoltStoreSyncTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
 
+    private boolean missingExcludedCard;
     private boolean incomplete;
     private boolean soldOut;
 
@@ -63,8 +64,40 @@ class WoltStoreSyncTest {
                         <script class="query-state" type="application/json">{"queries":[
                         {"queryKey":["venue","static","%s"],"state":{"data":{"venue":{"currency":"EUR"},"order_minimum":%d}}},
                         {"queryKey":["venue-assortment","category-listing","%s"],"state":{"data":{"categories":[
+                        {"id":"pets","slug":"pet-pantry","name":"Pet Pantry","subcategories":[
+                          {"id":"cats","slug":"cats","name":"Cats","subcategories":[]}]},
+                        {"id":"new","slug":"new","name":"New","subcategories":[]},
+                        {"id":"baby","slug":"baby","name":"Baby","subcategories":[
+                          {"id":"wipes","slug":"wipes","name":"Wet Wipes","subcategories":[]},
+                          {"id":"milk","slug":"milk","name":"Children's Milk","subcategories":[]}]},
+                        {"id":"drinks","slug":"drinks","name":"Drinks","subcategories":[
+                          {"id":"beer","slug":"beer","name":"Beers","subcategories":[]},
+                          {"id":"cider","slug":"cider","name":"Apple Ciders","subcategories":[]},
+                          {"id":"wine","slug":"wine","name":"Wines & Champagnes","subcategories":[]},
+                          {"id":"spirits","slug":"spirits","name":"Alcoholic Beverages","subcategories":[]},
+                          {"id":"zero","slug":"zero","name":"0%% Beers & Mocktails","subcategories":[]}]},
                         {"id":"ff40b3fe5f932d375a188380","slug":"fruits-10","name":"Fruits","subcategories":[]}]}}}]}</script>
                         """.formatted(venue, incomplete ? 9999 : (katholiki ? 400 : 800), venue);
+            }
+            // Every other request (including the excluded departments and their children) fails the test.
+            String slug = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1);
+            if (slug.equals("new")) {
+                return """
+                        {"category":{"slug":"new"},"metadata":{"page":1,"next_page_token":null},
+                         "categories":[{"id":"cats","item_ids":["pet","%s"]},
+                                       {"id":"new","item_ids":["unassigned"]},
+                                       {"id":"wipes","item_ids":[%s]}],
+                         "items":[{"id":"pet"},{"id":"%s"},{"id":"unassigned"},{"id":"wipe"}]}
+                        """.formatted(BERRY, missingExcludedCard ? "\"wipe\",\"absent\"" : "\"wipe\"", BERRY);
+            }
+            if (slug.equals("drinks") || slug.equals("zero")) {
+                return """
+                        {"category":{"slug":"%s"},"metadata":{"page":1,"next_page_token":null},
+                         "categories":[{"id":"milk","item_ids":["formula"]},{"id":"beer","item_ids":["lager"]},
+                                       {"id":"zero","item_ids":["mocktail"]}],
+                         "items":[{"id":"formula"},{"id":"lager"},{"id":"mocktail","name":"Mocktail","price":150,
+                                   "disabled_info":null,"is_wolt_plus_only":false}]}
+                        """.formatted(slug);
             }
             assertThat(uri.getPath()).endsWith("/assortment/categories/slug/fruits-10");
             boolean first = uri.getRawQuery().equals("language=en");
@@ -107,7 +140,10 @@ class WoltStoreSyncTest {
             assertThat(properties.cron(code)).isEqualTo("-");
             var first = sync.sync(code);
             assertThat(first.status()).as(first.error()).isEqualTo(RunStatus.SUCCESS);
-            assertThat(first.added()).isEqualTo(3);
+            assertThat(first.added()).isEqualTo(4);
+            assertThat(jdbc.queryForList("SELECT category FROM store_product_snapshot WHERE run_id = ?",
+                    String.class, first.runId())).containsExactlyInAnyOrder(
+                    "Drinks / 0% Beers & Mocktails", "Fruits", "Fruits", "Fruits");
             var repeat = sync.sync(code);
             assertThat(repeat.status()).isEqualTo(RunStatus.SUCCESS);
             assertThat(repeat.priceChanged()).isZero();
@@ -115,7 +151,7 @@ class WoltStoreSyncTest {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM price_history h JOIN store_product p ON p.id = h.store_product_id
                 JOIN store s ON p.store_id = s.id WHERE s.code IN (?, ?)""", Integer.class, KATHOLIKI, YPSONAS))
-                .isEqualTo(6);
+                .isEqualTo(8);
         assertThat(jdbc.queryForList("""
                 SELECT p.regular_price FROM store_product p JOIN store s ON s.id = p.store_id
                 WHERE s.code IN (?, ?) AND p.pack_qty = 1500""", BigDecimal.class, KATHOLIKI, YPSONAS))
@@ -146,6 +182,14 @@ class WoltStoreSyncTest {
         soldOut = false;
         assertThat(sync.sync(KATHOLIKI).added()).isZero();
         assertThat(offers.find(List.of(ingredient), AppLocale.EN).offers()).hasSize(2);
+    }
+
+    @Test
+    void missingCardInExcludedGroupStillFailsThePage() {
+        missingExcludedCard = true;
+        var failed = sync.sync(KATHOLIKI);
+        assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(failed.error()).contains("Missing 1 Wolt cards in new");
     }
 
     @Test

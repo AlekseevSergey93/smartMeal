@@ -1,0 +1,82 @@
+package org.smart.meal.pricing.scraper;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Shared by the source adapters, the snapshot boundary and matching of previously stored products. */
+@ConfigurationProperties("smartmeal.pricing.product-filter")
+public record ProductImportFilter(List<String> excluded, List<String> metro, List<String> wolt,
+                                  List<String> collections, List<String> knownDepartments) {
+
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern SEPARATORS = Pattern.compile(" *([/,]) *");
+
+    // METRO lists non-alcoholic alternatives and mixers alongside alcoholic drinks.
+    private static final Pattern ALCOHOL_FREE = Pattern.compile(
+            "(^|[^a-z0-9.,])(non[ -]?alcoholic|alcohol[ -]?free|zero alcohol|0([.,]0+)? *%)([^a-z0-9]|$)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern MIXER = Pattern.compile(
+            "^(schweppes pink grapefruit|tonic water|soda water|ginger ale)\\b", Pattern.CASE_INSENSITIVE);
+
+    public ProductImportFilter {
+        excluded = rules(excluded);
+        metro = rules(metro);
+        wolt = rules(wolt);
+        collections = rules(collections);
+        knownDepartments = rules(knownDepartments);
+    }
+
+    private static List<String> rules(List<String> paths) {
+        return paths == null ? List.of() : paths.stream().map(ProductImportFilter::normalize)
+                .filter(p -> !p.isEmpty()).distinct().toList();
+    }
+
+    private static String normalize(String path) {
+        if (path == null) {
+            return "";
+        }
+        String compact = SPACES.matcher(path.strip().toLowerCase(Locale.ROOT)).replaceAll(" ");
+        return SEPARATORS.matcher(compact).replaceAll("$1");
+    }
+
+    private static boolean matches(List<String> rules, String path) {
+        return rules.stream().anyMatch(rule -> path.equals(rule) || path.startsWith(rule + "/"));
+    }
+
+    public boolean excluded(String storeCode, String category) {
+        String path = normalize(category);
+        return matches(excluded, path)
+                || ("METRO".equalsIgnoreCase(storeCode) && matches(metro, path))
+                || (storeCode.toUpperCase(Locale.ROOT).startsWith("SKLAVENITIS_WOLT_") && matches(wolt, path));
+    }
+
+    /** Apply name exceptions only within METRO's three mixed alcohol sections. */
+    public boolean excluded(String storeCode, String category, String name) {
+        if (!excluded(storeCode, category)) {
+            return false;
+        }
+        if ("METRO".equalsIgnoreCase(storeCode) && name != null) {
+            String path = normalize(category);
+            if (path.equals("drinks/spirits & mixers") && MIXER.matcher(name.strip()).find()) {
+                return false;
+            }
+            if (path.equals("drinks/beer & cider") || path.equals("drinks/wine") || path.equals("drinks/spirits & mixers")) {
+                return !ALCOHOL_FREE.matcher(name).find();
+            }
+        }
+        return true;
+    }
+
+    // Only the collection itself is ambiguous. A specific child such as Drinks / Juices is usable.
+    boolean collection(String category) {
+        return collections.contains(normalize(category));
+    }
+
+    public boolean known(String category) {
+        String path = normalize(category);
+        return matches(knownDepartments, path) || matches(collections, path);
+    }
+}

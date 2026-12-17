@@ -2,6 +2,8 @@ package org.smart.meal.pricing.scraper;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
@@ -29,6 +31,7 @@ import java.util.regex.Pattern;
 @Component
 public class MetroOffersScraper implements StoreScraper {
 
+    private static final Logger log = LoggerFactory.getLogger(MetroOffersScraper.class);
     static final String CODE = "METRO";
     static final URI OFFERS = URI.create("https://www.metro.com.cy/en/current_offers");
     private static final Pattern OFFERS_JSON =
@@ -39,10 +42,12 @@ public class MetroOffersScraper implements StoreScraper {
 
     private final PricingHttpClient http;
     private final ObjectMapper json;
+    private final ProductImportFilter filter;
 
-    public MetroOffersScraper(PricingHttpClient http, ObjectMapper json) {
+    public MetroOffersScraper(PricingHttpClient http, ObjectMapper json, ProductImportFilter filter) {
         this.http = http;
         this.json = json;
+        this.filter = filter;
     }
 
     @Override
@@ -63,13 +68,20 @@ public class MetroOffersScraper implements StoreScraper {
         }
         JsonNode items = json.readTree(offers.group(1));
         List<ScrapedProduct> products = new ArrayList<>(items.size());
+        int skipped = 0;
         for (JsonNode item : items) {
-            product(item).ifPresent(products::add);
+            String category = category(item);
+            if (filter.excluded(CODE, category, text(item, "t"))) {
+                skipped++;
+                continue;
+            }
+            product(item, category).ifPresent(products::add);
         }
+        log.info("Store {}: skipped {} excluded offers", CODE, skipped);
         return products;
     }
 
-    private static Optional<ScrapedProduct> product(JsonNode item) {
+    private static Optional<ScrapedProduct> product(JsonNode item, String category) {
         String name = text(item, "t");
         BigDecimal now = price(text(item, "n"));
         if (name == null || now == null) {
@@ -81,7 +93,7 @@ public class MetroOffersScraper implements StoreScraper {
         String label = promotion ? text(item, "s") : null;
         LocalDate until = promotion ? date(text(item, "ed")) : null;
         Pack pack = PackParser.parse(name).orElseGet(() -> soldByWeight(text(item, "u"), now));
-        return Optional.of(new ScrapedProduct(externalId(item, name), name, text(item, "b"), category(item),
+        return Optional.of(new ScrapedProduct(externalId(item, name), name, text(item, "b"), category,
                 OFFERS.toString(), pack,
                 regular, promotion ? now : null, label, until));
     }

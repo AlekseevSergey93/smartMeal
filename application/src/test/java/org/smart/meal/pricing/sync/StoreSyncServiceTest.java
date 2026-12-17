@@ -11,18 +11,22 @@ import org.smart.meal.pricing.matching.ProductEnrichmentService;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackUnit;
 import org.smart.meal.pricing.domain.RunStatus;
+import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.smart.meal.pricing.scraper.StoreScraper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -72,6 +76,108 @@ class StoreSyncServiceTest {
     @AfterEach
     void tearDown() {
         stores.deleteTestStores();
+    }
+
+    @Test
+    @Transactional
+    void cleanupMatchesTheConfiguredRulesOfBothWoltStores(@Autowired ProductImportFilter filter) throws IOException {
+        for (String code : List.of("SKLAVENITIS_WOLT_KATHOLIKI", "SKLAVENITIS_WOLT_YPSONAS")) {
+            UUID id = jdbc.queryForObject("SELECT id FROM store WHERE code = ?", UUID.class, code);
+            var branch = new TestStores.Store(id, code);
+            for (String rule : filter.wolt()) {
+                stores.product(branch, "Excluded").category(rule + " / Child").insert();
+            }
+            stores.product(branch, "Mocktail").category("Drinks / 0% Beers & Mocktails").insert();
+        }
+        jdbc.execute("SET LOCAL smartmeal.apply_non_food = 'on'");
+        var result = jdbc.queryForList(new ClassPathResource("db/maintenance/non_food.sql")
+                .getContentAsString(StandardCharsets.UTF_8));
+        assertThat(result).hasSize(2 * (filter.wolt().size() + 1));
+        assertThat(jdbc.queryForList("""
+                SELECT p.name_original FROM store_product p JOIN store s ON p.store_id = s.id
+                WHERE s.code IN ('SKLAVENITIS_WOLT_KATHOLIKI', 'SKLAVENITIS_WOLT_YPSONAS')""", String.class))
+                .containsExactly("Mocktail", "Mocktail");
+    }
+
+    @Test
+    @Transactional
+    void previewAndCleanupAllowTheFirstFilteredRunWithoutWeakeningTheSafetyLimit() throws IOException {
+        store = new TestStores.Store(jdbc.queryForObject("SELECT id FROM store WHERE code = 'METRO'", UUID.class),
+                "METRO");
+        UUID wipes = stores.product(store, "Wipes").category("Baby & Special Diet / BABY CARE")
+                .match(null, "REJECTED", null).insert();
+        stores.product(store, "Soap").category("Personal Care / Bath").insert();
+        stores.product(store, "Baby milk").category("Baby & Special Diet / Baby Food").insert();
+        stores.product(store, "Wine 10.0%").category("Drinks / Wine").insert();
+        stores.product(store, "Warsteiner Beer Non Alcoholic").category("Drinks / Beer & Cider").externalId("A").insert();
+        stores.product(store, "Schweppes Pink Grapefruit 6x330ml").category("Drinks / Spirits & Mixers")
+                .externalId("B").insert();
+        jdbc.update("INSERT INTO store_product_i18n VALUES (?, 'ru', 'Салфетки')", wipes);
+        jdbc.update("""
+                INSERT INTO price_history (store_product_id, regular_price, captured_at)
+                SELECT id, regular_price, now() FROM store_product WHERE store_id = ?""", store.id());
+        UUID oldRunId = UUID.randomUUID();
+        jdbc.update("INSERT INTO scrape_run (id, store_id, started_at, status, items_found) VALUES (?, ?, now(), 'SUCCESS', 6)",
+                oldRunId, store.id());
+        jdbc.update("""
+                INSERT INTO store_product_snapshot (run_id, store_id, external_id, name, category, regular_price)
+                SELECT ?, store_id, external_id, name_original, category, regular_price FROM store_product
+                WHERE store_id = ?""", oldRunId, store.id());
+
+        var beer = new ScrapedProduct("A", "Warsteiner Beer Non Alcoholic", null, "Drinks / Beer & Cider",
+                null, null, BigDecimal.ONE, null, null, null);
+        var soda = new ScrapedProduct("B", "Schweppes Pink Grapefruit 6x330ml", null, "Drinks / Spirits & Mixers",
+                null, null, BigDecimal.ONE, null, null, null);
+        var food = scraper(beer, soda);
+        assertThat(sync.sync(food).status()).isEqualTo(RunStatus.ABORTED);
+        String sql = new ClassPathResource("db/maintenance/non_food.sql").getContentAsString(StandardCharsets.UTF_8);
+        var preview = jdbc.queryForList(sql);
+        assertThat(preview).hasSize(5);
+        var totals = preview.getLast();
+        for (String column : List.of("products", "prices", "snapshots", "active")) {
+            assertThat(((Number) totals.get(column)).intValue()).isEqualTo(4);
+        }
+        assertThat(((Number) totals.get("translations")).intValue()).isOne();
+        assertThat(((Number) totals.get("manual")).intValue()).isOne();
+        assertThat(activeProducts()).isEqualTo(6);
+        assertThat(snapshotSize(oldRunId)).isEqualTo(6);
+
+        jdbc.execute("SET LOCAL smartmeal.apply_non_food = 'on'");
+        assertThat(jdbc.queryForList(sql)).isEqualTo(preview);
+        assertThat(jdbc.queryForList(sql)).isEmpty();
+        assertThat(activeProducts()).isEqualTo(2);
+        assertThat(snapshotSize(oldRunId)).isEqualTo(2);
+        assertThat(run(oldRunId)).containsEntry("items_found", 6);
+        for (String table : List.of("price_history", "store_product_i18n")) {
+            assertThat(jdbc.queryForList("SELECT * FROM " + table + " WHERE store_product_id = ?", wipes)).isEmpty();
+        }
+        assertThat(sync.sync(food).status()).isEqualTo(RunStatus.SUCCESS);
+        assertThat(sync.sync(food).added()).isZero();
+        assertThat(history("A")).hasSize(1);
+        assertThat(sync.sync(scraper(soda)).status()).isEqualTo(RunStatus.ABORTED);
+    }
+
+    @Test
+    void filtersBeforeDeduplicationAndSnapshotEvenForANewScraper() {
+        var duplicate = new ScrapedProduct("A", "Dishwasher salt", null, "Home & Cleaning / Salt", null,
+                null, BigDecimal.TEN, null, null, null);
+        var pet = new ScrapedProduct("B", "Pet food", null, "Pets", null, null, BigDecimal.ONE, null, null, null);
+        var food = product("A", "Table salt", "1.00", null);
+
+        var first = sync.sync(scraper(duplicate, pet, food));
+        assertThat(first.status()).isEqualTo(RunStatus.SUCCESS);
+        assertThat(first.itemsFound()).isOne();
+        assertThat(snapshotSize(first.runId())).isOne();
+        assertThat(activeProducts()).isOne();
+        assertThat(productRow("A")).containsEntry("name_original", "Table salt");
+        assertThat(history("B")).isEmpty();
+        assertThat(sync.sync(scraper(duplicate, pet, food)).added()).isZero();
+        assertThat(history("A")).hasSize(1);
+
+        var empty = sync.sync(scraper(pet));
+        assertThat(empty.status()).isEqualTo(RunStatus.ABORTED);
+        assertThat(snapshotSize(empty.runId())).isZero();
+        assertThat(activeProducts()).isOne();
     }
 
     @Test

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
@@ -26,19 +28,22 @@ import java.util.Set;
 
 final class WoltScraper implements StoreScraper {
 
+    private static final Logger log = LoggerFactory.getLogger(WoltScraper.class);
     private static final String API = "https://consumer-api.wolt.com/consumer-api/consumer-assortment/v1/venues/slug/";
     private final String code;
     private final String venue;
     private final URI home;
     private final PricingHttpClient http;
     private final ObjectMapper json;
+    private final ProductImportFilter filter;
 
-    WoltScraper(String branch, PricingHttpClient http, ObjectMapper json) {
+    WoltScraper(String branch, PricingHttpClient http, ObjectMapper json, ProductImportFilter filter) {
         this.code = "SKLAVENITIS_WOLT_" + branch.toUpperCase(Locale.ROOT);
         this.venue = "sklavenitis-" + branch;
         this.home = URI.create("https://wolt.com/en/cyp/limassol/venue/" + venue);
         this.http = http;
         this.json = json;
+        this.filter = filter;
     }
 
     @Override
@@ -69,9 +74,18 @@ final class WoltScraper implements StoreScraper {
             throw new IOException("Empty Wolt category tree for " + venue);
         }
         Map<String, ScrapedProduct> products = new LinkedHashMap<>();
+        int skippedCategories = 0;
+        int skippedCards = 0;
+        // Keep even excluded nodes in the index: collections can reference their IDs.
         for (Category category : categories.values()) {
-            readCategory(category, categories, products);
+            if (filter.excluded(code, category.name())) {
+                skippedCategories++;
+                continue;
+            }
+            skippedCards += readCategory(category, categories, products);
         }
+        log.info("Store {}: skipped {} categories and {} excluded or unassigned cards",
+                code, skippedCategories, skippedCards);
         return new Catalogue(List.copyOf(products.values()), minimum);
     }
 
@@ -98,12 +112,13 @@ final class WoltScraper implements StoreScraper {
         }
     }
 
-    private void readCategory(Category category, Map<String, Category> categories, Map<String, ScrapedProduct> products)
+    private int readCategory(Category category, Map<String, Category> categories, Map<String, ScrapedProduct> products)
             throws IOException {
         String slug = category.slug();
         Set<String> tokens = new HashSet<>();
         String token = null;
         int pageNumber = 1;
+        int skipped = 0;
         do {
             UriComponentsBuilder url = UriComponentsBuilder.fromUriString(API + venue)
                     .pathSegment("assortment", "categories", "slug", "{slug}").queryParam("language", "en");
@@ -115,35 +130,47 @@ final class WoltScraper implements StoreScraper {
                     || metadata.path("page").asInt() != pageNumber || !metadata.has("next_page_token")) {
                 throw new IOException("Unexpected Wolt category response for " + slug + " page " + pageNumber);
             }
-            readItems(page, category, categories, products);
+            skipped += readItems(page, category, categories, products);
             token = metadata.get("next_page_token").isNull() ? null : text(metadata, "next_page_token");
             if (token != null && !tokens.add(token)) {
                 throw new IOException("Repeated page token for " + slug);
             }
             pageNumber++;
         } while (token != null);
+        return skipped;
     }
 
-    private void readItems(JsonNode page, Category category, Map<String, Category> categories,
+    private int readItems(JsonNode page, Category category, Map<String, Category> categories,
                            Map<String, ScrapedProduct> products) throws IOException {
         // Collections such as Fasting Favourites group cards by the underlying grocery department.
         Map<String, Category> expected = new HashMap<>();
         for (JsonNode group : array(page, "categories")) {
             Category department = categories.getOrDefault(text(group, "id"), category);
             for (JsonNode id : array(group, "item_ids")) {
-                expected.putIfAbsent(id.asText(), department);
+                expected.merge(id.asText(), department, (first, next) -> admissible(first) ? first : next);
             }
         }
+        int skipped = 0;
+        Set<String> missing = new HashSet<>(expected.keySet());
         for (JsonNode item : array(page, "items")) {
             String id = text(item, "id");
-            Category department = expected.remove(id);
-            if (!products.containsKey(id)) {
-                products.put(id, product(item, id, department == null ? category.name() : department.name()));
+            missing.remove(id);
+            Category department = expected.getOrDefault(id, category);
+            // An unassigned collection card may still be admitted by its own department later.
+            if (!admissible(department)) {
+                skipped++;
+            } else if (!products.containsKey(id)) {
+                products.put(id, product(item, id, department.name()));
             }
         }
-        if (!expected.isEmpty()) {
-            throw new IOException("Missing " + expected.size() + " Wolt cards in " + category.slug());
+        if (!missing.isEmpty()) {
+            throw new IOException("Missing " + missing.size() + " Wolt cards in " + category.slug());
         }
+        return skipped;
+    }
+
+    private boolean admissible(Category department) {
+        return !filter.excluded(code, department.name()) && !filter.collection(department.name());
     }
 
     private ScrapedProduct product(JsonNode item, String id, String category) throws IOException {

@@ -11,6 +11,7 @@ import org.smart.meal.pricing.ProductClassifier;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
 import org.smart.meal.pricing.matching.ProductMatcher.Candidate;
+import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.sync.PricingProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -47,16 +48,18 @@ public class ProductEnrichmentService {
     private final IngredientQueryService ingredients;
     private final ProductClassifier classifier;
     private final PricingProperties properties;
+    private final ProductImportFilter filter;
 
     public ProductEnrichmentService(JdbcTemplate jdbc, StoreRepository stores, TranslationService translations,
                                     IngredientQueryService ingredients, ProductClassifier classifier,
-                                    PricingProperties properties) {
+                                    PricingProperties properties, ProductImportFilter filter) {
         this.jdbc = jdbc;
         this.stores = stores;
         this.translations = translations;
         this.ingredients = ingredients;
         this.classifier = classifier;
         this.properties = properties;
+        this.filter = filter;
     }
 
     /**
@@ -115,7 +118,7 @@ public class ProductEnrichmentService {
                         rs.getString("name_en"), rs.getString("brand"), rs.getString("category")),
                 store.getId()).stream()
                 // non-food is not matched at all: it stays out of the moderation queue
-                .filter(p -> !properties.matching().nonFood(p.category()))
+                .filter(p -> !filter.excluded(store.getCode(), p.category(), p.nameOriginal()))
                 .toList();
         if (products.isEmpty()) {
             return new int[]{0, 0};

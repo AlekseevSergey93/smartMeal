@@ -85,6 +85,7 @@ flowchart LR
 - [x] `StoreScraper` для METRO (встроенный JSON) и Sklavenitis через Wolt (витрина и API каталога), парсинг фасовки и скидок → `PackParserTest`, `MetroOffersScraperTest`, `WoltStoreSyncTest`.
 - [x] `StoreSyncJob`: cron из конфига (общий и по магазину), ShedLock → `StoreSyncJobTest`, `PricingPropertiesTest`.
 - [x] Sync: snapshot → sanity check → новые и вернувшиеся → пропавшие (`is_deleted`) → цены + `price_history`, одна транзакция → интеграционные тесты на Testcontainers для всех веток, в том числе abort (`StoreSyncServiceTest`).
+- [x] Общий `ProductImportFilter` до дедупликации и снимка, ранняя фильтрация METRO и пропуск исключённых веток Wolt (непродуктовые товары, алкоголь и детское питание). Безалкогольные напитки сохраняются, неизвестные отделы попадают в журнал → `ProductImportFilterTest`, `MetroOffersScraperTest`, `WoltStoreSyncTest`, `StoreSyncServiceTest`. [Проверка и очистка старых каталогов](docs/domain/pricing.md#переход-на-продуктовый-каталог) сохраняет порог защиты 20%.
 - [x] Эффективная цена с учётом срока акции → `EffectivePriceTest`.
 - [x] Перевод названий EL→EN с кэшем (`AppLocale.EL` — только язык данных; до фазы 7 переводчик-заглушка).
 - [x] Сопоставление товар ↔ ингредиент (правила + LLM + confidence) и админ-страница модерации `PENDING` → REST `/api/v1/admin/pricing/matches` (UI — фаза 8, `web/` `/admin/matches`), LLM-классификатор — порт с заглушкой до фазы 7; `ProductMatcherTest`, `ProductEnrichmentServiceTest`, `ProductMatchControllerTest`.
