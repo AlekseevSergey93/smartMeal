@@ -58,7 +58,7 @@ public class CartOptionService {
 
     private static StoreCartResponse store(StoreCart cart) {
         return new StoreCartResponse(cart.store().code(), cart.store().name(), cart.store().online(), cart.goods(),
-                cart.storeCost(), cart.lines().stream().map(CartOptionService::line).toList());
+                cart.storeCost(), cart.store().feesExcluded(), cart.lines().stream().map(CartOptionService::line).toList());
     }
 
     private static CartLineResponse line(CartLine line) {

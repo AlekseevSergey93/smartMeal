@@ -26,7 +26,9 @@
 - Данные для входа в интернет-магазины в MVP **не хранятся**: заказ делается по ссылкам.
 
 ## Аутентификация
-JWT (HS256), см. ADR-8 в [architecture.md](../architecture.md). `POST /api/v1/auth/login` → `accessToken`, далее заголовок `Authorization: Bearer <token>`. `sub` токена — id пользователя.
+JWT (HS256), см. ADR-8 в [architecture.md](../architecture.md). `POST /api/v1/auth/login` → `accessToken` (15 мин) в теле и refresh token в HttpOnly cookie `smartmeal_refresh`; далее заголовок `Authorization: Bearer <token>`. `POST /api/v1/auth/refresh` (по cookie) выдаёт новый access token и ротирует refresh token, `POST /api/v1/auth/logout` завершает сессию. `sub` токена — id пользователя.
+
+**`refresh_token`**: id, user_id, family_id (один вход), token_hash (SHA-256), created_at, expires_at, revoked_at, replaced_by (преемник при ротации).
 
 ## Публичный API для других модулей
 `UserPlanningQuery.get(userId)` → `UserPlanningProfile`: язык, суточная норма (может отсутствовать) и признак ручной нормы, аллергены, id исключённых ингредиентов, исключённые категории ингредиентов, кухни, приёмов пищи в день, `max_stores`, `visit_penalty_eur`. Если предпочтения не сохранены, возвращаются значения по умолчанию. Используется planning (фаза 3), а позже shopping и optimization.

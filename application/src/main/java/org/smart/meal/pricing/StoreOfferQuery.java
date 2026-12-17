@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 public class StoreOfferQuery {
 
     private static final String PURCHASE_STORES = """
-            SELECT id, code, name, type, delivery_fee, free_delivery_from, min_order
+            SELECT id, code, name, type, delivery_fee, free_delivery_from, min_order, fees_excluded
             FROM store
             WHERE enabled AND type <> 'REFERENCE'
             ORDER BY code
@@ -45,7 +45,7 @@ public class StoreOfferQuery {
             JOIN store s ON s.id = p.store_id
             LEFT JOIN store_product_i18n i ON i.store_product_id = p.id AND i.locale = :locale
             WHERE s.enabled AND s.type <> 'REFERENCE'
-              AND NOT p.is_deleted
+              AND NOT p.is_deleted AND p.available
               AND p.ingredient_id IN (:ingredients)
               AND p.match_status IN ('AUTO', 'CONFIRMED')
             ORDER BY p.id
@@ -67,7 +67,7 @@ public class StoreOfferQuery {
                 "ONLINE".equals(rs.getString("type")),
                 rs.getBigDecimal("delivery_fee"),
                 rs.getBigDecimal("free_delivery_from"),
-                rs.getBigDecimal("min_order")));
+                rs.getBigDecimal("min_order"), rs.getBoolean("fees_excluded")));
         if (ingredientIds.isEmpty() || stores.isEmpty()) {
             return new StoreOffers(stores, List.of());
         }

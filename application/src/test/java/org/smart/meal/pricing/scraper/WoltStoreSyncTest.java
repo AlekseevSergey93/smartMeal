@@ -1,0 +1,164 @@
+package org.smart.meal.pricing.scraper;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.smart.meal.TestcontainersConfiguration;
+import org.smart.meal.i18n.AppLocale;
+import org.smart.meal.optimization.domain.CartOptimizer;
+import org.smart.meal.pricing.StoreOfferQuery;
+import org.smart.meal.pricing.cost.PriceRecalculationService;
+import org.smart.meal.pricing.domain.RunStatus;
+import org.smart.meal.pricing.matching.ProductEnrichmentService;
+import org.smart.meal.pricing.sync.PricingProperties;
+import org.smart.meal.pricing.sync.StoreSyncService;
+import org.smart.meal.shopping.PurchaseItem;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+class WoltStoreSyncTest {
+
+    private static final String KATHOLIKI = "SKLAVENITIS_WOLT_KATHOLIKI";
+    private static final String YPSONAS = "SKLAVENITIS_WOLT_YPSONAS";
+    private static final String BERRY = "eb671ad2d3611eda2ded17e8";
+
+    @MockitoBean RateLimitedPricingHttpClient http;
+    @MockitoBean ProductEnrichmentService enrichment;
+    @MockitoBean PriceRecalculationService recalculation;
+    @Autowired StoreSyncService sync;
+    @Autowired StoreOfferQuery offers;
+    @Autowired PricingProperties properties;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+
+    private boolean incomplete;
+    private boolean soldOut;
+
+    @BeforeEach
+    void useRecordedCards() throws IOException {
+        when(http.get(any(URI.class), any())).thenAnswer(call -> {
+            URI uri = call.getArgument(0);
+            boolean katholiki = uri.getPath().contains("sklavenitis-katholiki");
+            if (uri.getHost().equals("wolt.com")) {
+                String venue = katholiki ? "sklavenitis-katholiki" : "sklavenitis-ypsonas";
+                return """
+                        <script class="query-state" type="application/json">{"queries":[
+                        {"queryKey":["venue","static","%s"],"state":{"data":{"venue":{"currency":"EUR"},"order_minimum":%d}}},
+                        {"queryKey":["venue-assortment","category-listing","%s"],"state":{"data":{"categories":[
+                        {"id":"ff40b3fe5f932d375a188380","slug":"fruits-10","name":"Fruits","subcategories":[]}]}}}]}</script>
+                        """.formatted(venue, incomplete ? 9999 : (katholiki ? 400 : 800), venue);
+            }
+            assertThat(uri.getPath()).endsWith("/assortment/categories/slug/fruits-10");
+            boolean first = uri.getRawQuery().equals("language=en");
+            if (!first) {
+                assertThat(uri.getRawQuery()).isEqualTo("language=en&page_token=next%2B%2F%3D");
+            }
+            String file = "/pricing/wolt/fruits-" + (first ? 1 : 2) + ".json";
+            ObjectNode page;
+            try (var stream = getClass().getResourceAsStream(file)) {
+                page = (ObjectNode) json.readTree(stream);
+            }
+            if (first) {
+                ObjectNode berry = (ObjectNode) page.path("items").get(0);
+                berry.put("price", katholiki ? 265 : 350);
+                berry.put("original_price", 400);
+                berry.putObject("item_price_discount_validity_period").put("end_date", "2099-12-31");
+                if (soldOut) {
+                    berry.put("purchasable_balance", 0);
+                }
+            } else if (incomplete) {
+                page.withArray("items").removeAll();
+            }
+            return page.toString();
+        });
+    }
+
+    @AfterEach
+    void cleanSeedStores() {
+        String stores = "SELECT id FROM store WHERE code IN (?, ?)";
+        for (String table : List.of("store_product_snapshot", "scrape_run", "store_product")) {
+            jdbc.update("DELETE FROM " + table + " WHERE store_id IN (" + stores + ")", KATHOLIKI, YPSONAS);
+        }
+        jdbc.update("UPDATE store SET min_order = NULL WHERE code IN (?, ?)", KATHOLIKI, YPSONAS);
+    }
+
+    @Test
+    void importsIndependentBranchCataloguesAndPricesCartWithOrderMinimum() {
+        for (String code : List.of(KATHOLIKI, YPSONAS)) {
+            assertThat(properties.stores()).containsKey(code.toLowerCase(Locale.ROOT));
+            assertThat(properties.cron(code)).isEqualTo("-");
+            var first = sync.sync(code);
+            assertThat(first.status()).as(first.error()).isEqualTo(RunStatus.SUCCESS);
+            assertThat(first.added()).isEqualTo(3);
+            var repeat = sync.sync(code);
+            assertThat(repeat.status()).isEqualTo(RunStatus.SUCCESS);
+            assertThat(repeat.priceChanged()).isZero();
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM price_history h JOIN store_product p ON p.id = h.store_product_id
+                JOIN store s ON p.store_id = s.id WHERE s.code IN (?, ?)""", Integer.class, KATHOLIKI, YPSONAS))
+                .isEqualTo(6);
+        assertThat(jdbc.queryForList("""
+                SELECT p.regular_price FROM store_product p JOIN store s ON s.id = p.store_id
+                WHERE s.code IN (?, ?) AND p.pack_qty = 1500""", BigDecimal.class, KATHOLIKI, YPSONAS))
+                .containsExactly(new BigDecimal("2.78"), new BigDecimal("2.78"));
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM store_product p JOIN store s ON s.id = p.store_id
+                WHERE s.code IN (?, ?) AND NOT p.available AND NOT p.is_deleted""", Integer.class, KATHOLIKI, YPSONAS))
+                .isEqualTo(2);
+
+        UUID ingredient = jdbc.queryForObject("SELECT id FROM ingredient WHERE code = 'egg'", UUID.class);
+        jdbc.update("UPDATE store_product SET ingredient_id = ?, match_status = 'CONFIRMED' WHERE external_id = ?",
+                ingredient, BERRY);
+        var item = new PurchaseItem(UUID.randomUUID(), ingredient, "Test ingredient", new BigDecimal("250"));
+        var available = offers.find(List.of(ingredient), AppLocale.EN);
+        assertThat(available.offers()).extracting(o -> o.price()).contains(new BigDecimal("2.65"), new BigDecimal("3.50"));
+        var plan = CartOptimizer.optimize(List.of(item), available, 1, BigDecimal.ZERO);
+        assertThat(plan.options()).singleElement().satisfies(option -> {
+            assertThat(option.total()).isEqualByComparingTo("5.30");
+            var branch = option.stores().getFirst();
+            assertThat(branch.store().code()).isEqualTo(KATHOLIKI);
+            assertThat(branch.store().feesExcluded()).isTrue();
+            assertThat(branch.lines().getFirst().offer().url()).endsWith("sklavenitis-katholiki/item-itemid-" + BERRY);
+        });
+
+        soldOut = true;
+        assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
+        assertThat(offers.find(List.of(ingredient), AppLocale.EN).offers()).hasSize(1);
+        soldOut = false;
+        assertThat(sync.sync(KATHOLIKI).added()).isZero();
+        assertThat(offers.find(List.of(ingredient), AppLocale.EN).offers()).hasSize(2);
+    }
+
+    @Test
+    void incompleteLastPagePreservesPricesStockAndMinimum() {
+        assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
+        incomplete = true;
+        soldOut = true;
+        var failed = sync.sync(KATHOLIKI);
+        assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(failed.error()).contains("Missing", "cards");
+        assertThat(jdbc.queryForObject("""
+                SELECT s.min_order FROM store s JOIN store_product p ON p.store_id = s.id
+                WHERE s.code = ? AND p.external_id = ? AND p.available AND p.promo_price = 2.65""",
+                BigDecimal.class, KATHOLIKI, BERRY)).isEqualByComparingTo("4.00");
+    }
+}

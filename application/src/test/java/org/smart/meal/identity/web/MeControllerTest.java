@@ -66,7 +66,7 @@ class MeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresInSeconds").value(86400));
+                .andExpect(jsonPath("$.expiresInSeconds").value(900)); // 15 min: renewed by the refresh token (ADR-8)
     }
 
     @Test

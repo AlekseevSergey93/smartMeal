@@ -1,0 +1,63 @@
+{
+  "category": {
+    "slug": "fruits-10"
+  },
+  "metadata": {
+    "page": 1,
+    "next_page_token": "next+/="
+  },
+  "categories": [
+    {
+      "id": "ff40b3fe5f932d375a188380",
+      "item_ids": [
+        "eb671ad2d3611eda2ded17e8",
+        "0e456ba8e6d52470554f9a8f"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "eb671ad2d3611eda2ded17e8",
+      "name": "Blueberries Imported 125g",
+      "price": 265,
+      "original_price": null,
+      "unit_info": "125 g",
+      "unit_price": {
+        "base": 1,
+        "original_price": null,
+        "original_net_price": null,
+        "price": 2120,
+        "net_price": null,
+        "unit": "kilogram"
+      },
+      "sell_by_weight_config": null,
+      "disabled_info": null,
+      "purchasable_balance": null,
+      "is_wolt_plus_only": false
+    },
+    {
+      "id": "0e456ba8e6d52470554f9a8f",
+      "name": "Pineapple 4470",
+      "price": 185,
+      "original_price": null,
+      "unit_info": null,
+      "unit_price": {
+        "base": 1,
+        "original_price": null,
+        "original_net_price": null,
+        "price": 185,
+        "net_price": null,
+        "unit": "kilogram"
+      },
+      "sell_by_weight_config": {
+        "grams_per_step": 1500,
+        "input_type": "grams",
+        "price_per_kg": 185,
+        "net_price_per_kg": null
+      },
+      "disabled_info": null,
+      "purchasable_balance": null,
+      "is_wolt_plus_only": false
+    }
+  ]
+}

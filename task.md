@@ -80,14 +80,14 @@ flowchart LR
 - [x] ~~Событие `ShoppingListBuilt` для optimization~~ — не нужно: варианты корзины считаются по запросу (фаза 6), потребителя у события нет.
 
 ## Фаза 5 — pricing
-- [x] Исследование магазинов Лимасола: какие есть онлайн-каталоги, структура, ToS, `robots.txt`; проверить e-kalathi → список магазинов и источников (docs/domain/pricing.md, ADR-10).
+- [x] Исследование магазинов Лимасола: какие есть онлайн-каталоги, структура, ToS, игнорировать `robots.txt`; проверить e-kalathi → список магазинов и источников (docs/domain/pricing.md, ADR-10).
 - [x] Миграции: `store`, `store_product`, `store_product_i18n`, `price_history`, `scrape_run`, `store_product_snapshot`, ShedLock-таблица (V8).
 - [x] `StoreScraper` + реализации для 1–2 магазинов (Jsoup или Playwright), парсинг фасовки и скидок → METRO (встроенный JSON), e-kalathi (JSON API); `PackParserTest`, тесты скраперов на фикстурах.
 - [x] `StoreSyncJob`: cron из конфига (общий и по магазину), ShedLock → `StoreSyncJobTest`, `PricingPropertiesTest`.
 - [x] Sync: snapshot → sanity check → новые и вернувшиеся → пропавшие (`is_deleted`) → цены + `price_history`, одна транзакция → интеграционные тесты на Testcontainers для всех веток, в том числе abort (`StoreSyncServiceTest`).
 - [x] Эффективная цена с учётом срока акции → `EffectivePriceTest`.
 - [x] Перевод названий EL→EN с кэшем (`AppLocale.EL` — только язык данных; до фазы 7 переводчик-заглушка).
-- [x] Сопоставление товар ↔ ингредиент (правила + LLM + confidence) и админ-страница модерации `PENDING` → REST `/api/v1/admin/pricing/matches` (UI — фаза 8), LLM-классификатор — порт с заглушкой до фазы 7; `ProductMatcherTest`, `ProductEnrichmentServiceTest`, `ProductMatchControllerTest`.
+- [x] Сопоставление товар ↔ ингредиент (правила + LLM + confidence) и админ-страница модерации `PENDING` → REST `/api/v1/admin/pricing/matches` (UI — фаза 8, `web/` `/admin/matches`), LLM-классификатор — порт с заглушкой до фазы 7; `ProductMatcherTest`, `ProductEnrichmentServiceTest`, `ProductMatchControllerTest`.
 - [x] Пересчёт `availability_score` рецептов и кэша стоимости блюд (Redis) по `PricesUpdated` → `PriceRecalculationServiceTest`; планировщик учитывает бюджет (`PricingMealCostEstimator`).
 - [x] Роль администратора (`smartmeal.security.admin-emails` → claim `roles`), `/api/v1/admin/**` только для `ADMIN`; ручная синхронизация `POST /api/v1/admin/pricing/stores/{code}/sync` под той же ShedLock-блокировкой → `StoreSyncControllerTest`, `StoreSyncRunnerTest`.
 - [x] Redis недоступен или кэш пуст → стоимость блюд из БД с записью в лог → `RecipeCostQueryTest`, `PriceRecalculationServiceTest`.
@@ -106,12 +106,15 @@ flowchart LR
 - [ ] Вынести перевод и классификацию из фаз 1 и 5 на этот порт: реализовать `MachineTranslator` (i18n) адаптером к Claude API, добавить LLM-сопоставление строк ингредиентов для несопоставленных словарём.
 
 ## Фаза 8 — web-клиент
-- [ ] Модуль `web/`: Vite + React + TypeScript, i18next (RU/EN), переключатель языка.
-- [ ] Регистрация и вход, профиль и цель.
-- [ ] Каталог и карточка рецепта (шаги с фото, ингредиенты на порцию).
-- [ ] Генерация меню: 3 варианта на день, замена блюда карточками, ручной режим.
-- [ ] Список покупок, варианты корзины со ссылками.
-- [ ] AI-подсказки (если включены).
+- [x] Модуль `web/`: Vite + React + TypeScript, i18next (RU/EN), переключатель языка → язык аккаунта применяется при входе и сохраняется через `PUT /me/locale`, данные запрашиваются с `Accept-Language`; ключи RU/EN типизированы (`i18n.test.ts`). Dev-сервер проксирует `/api` и `/media` на Spring Boot (CORS не нужен).
+- [x] Регистрация и вход, профиль и цель, суточная норма (ручное переопределение и сброс), аллергии и исключения, предпочтения → `App.test.tsx`, `client.test.ts`.
+- [x] Каталог (фильтры в URL, пагинация) и карточка рецепта (шаги с фото, ингредиенты на N порций, единицы локализуются на клиенте).
+- [x] Генерация меню: 3 варианта на день, выбор варианта, замена блюда карточками альтернатив, ручной режим (пустые позиции, остаток КБЖУ и бюджета), подтверждение → `PlanPage.test.tsx`.
+- [x] Список покупок (включение и исключение позиций, блок «проверьте дома»), варианты корзины со ссылками и экономией → `ShoppingListPage.test.tsx`.
+- [x] Refresh token в HttpOnly cookie (ADR-8): access token 15 мин в памяти, ротация с обнаружением повторного использования (отзыв цепочки), `POST /auth/refresh`, `POST /auth/logout`, миграция V9; SPA восстанавливает сессию после перезагрузки, на 401 — single-flight refresh и повтор запроса → `AuthControllerTest`, `client.test.ts`, `App.test.tsx`.
+- [x] Автоматический опрос списка покупок после подтверждения плана (строится асинхронно, ADR-9): каждые 2 с до 30 попыток, затем ручной повтор → `usePolling.test.ts`, `PlanPage.test.tsx`.
+- [x] Админ-страница модерации сопоставлений товаров (`/admin/matches`, только `ADMIN`) — UI к REST фазы 5.
+- [ ] AI-подсказки (если включены) — после фазы 7: на бэкенде ещё нет модуля `ai` и эндпоинта.
 
 ## Документация (сквозная)
 - [x] Актуализировать README и `docs/` под согласованную архитектуру.

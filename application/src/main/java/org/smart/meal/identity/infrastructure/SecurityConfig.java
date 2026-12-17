@@ -24,7 +24,9 @@ public class SecurityConfig {
      * Stateless REST security: a JWT from {@code POST /api/v1/auth/login} is sent as
      * {@code Authorization: Bearer <token>}. Registration, login and catalog reads are public,
  * {@code /api/v1/admin/**} needs the {@code ADMIN} role (see AdminProperties).
-     * CSRF protection is not needed: no cookies are used for authentication.
+     * CSRF protection is not needed: requests are authenticated by the header, not by cookies. The only cookie,
+     * the refresh token (ADR-8), is {@code SameSite=Strict} and limited to {@code /api/v1/auth}: another site cannot
+     * make the browser send it, and without CORS it could not read the refreshed access token anyway.
      */
     /** {@code roles} claim of the token → {@code ROLE_*} authorities. */
     private static JwtAuthenticationConverter rolesConverter() {
@@ -42,7 +44,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/login", "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout").permitAll()
                         // recipe catalog is public read-only data
                         .requestMatchers(HttpMethod.GET, "/api/v1/recipes/**", "/api/v1/ingredients/**", "/api/v1/catalog/**",
                                 "/media/**").permitAll()

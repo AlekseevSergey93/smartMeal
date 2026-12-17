@@ -13,6 +13,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -74,9 +75,11 @@ public class StoreSyncService {
         UUID runId = started.getId();
         log.info("Sync of store {} started, run {}", store.getCode(), runId);
 
+        StoreScraper.Catalogue catalogue;
         List<ScrapedProduct> products;
         try {
-            products = unique(scraper.scrape(), store.getCode());
+            catalogue = scraper.catalogue();
+            products = unique(catalogue.products(), store.getCode());
         } catch (Exception e) {
             log.error("Scraper of store {} failed, run {}", store.getCode(), runId, e);
             return finish(runId, run -> run.fail("Scraper failed: " + describe(e), OffsetDateTime.now()));
@@ -85,7 +88,7 @@ public class StoreSyncService {
         SyncOutcome outcome;
         try {
             transactions.executeWithoutResult(tx -> steps.insertSnapshot(runId, store.getId(), products));
-            outcome = transactions.execute(tx -> diff(store, runId, products.size()));
+            outcome = transactions.execute(tx -> diff(store, runId, products.size(), catalogue.minimumOrder()));
         } catch (RuntimeException e) {
             log.error("Sync of store {} failed, run {}: no changes saved", store.getCode(), runId, e);
             outcome = finish(runId, run -> run.fail("Sync failed: " + describe(e), OffsetDateTime.now()));
@@ -96,7 +99,7 @@ public class StoreSyncService {
     }
 
     /** Sanity check and the diff steps, all in the caller's transaction. */
-    private SyncOutcome diff(Store store, UUID runId, int found) {
+    private SyncOutcome diff(Store store, UUID runId, int found, BigDecimal minimumOrder) {
         ScrapeRun run = runs.findById(runId).orElseThrow();
         int active = steps.countActive(store.getId());
         int missing = steps.countMissing(store.getId(), runId);
@@ -113,6 +116,9 @@ public class StoreSyncService {
         int removed = steps.markMissing(store.getId(), runId);
         int priceChanged = steps.updatePrices(runId, now);
         steps.refreshSeen(runId, now);
+        if (minimumOrder != null) {
+            steps.updateMinimumOrder(store.getId(), minimumOrder);
+        }
         run.succeed(found, added, removed, priceChanged, OffsetDateTime.now());
         events.publishEvent(new PricesUpdated(store.getId(), store.getCode(), runId, added, removed, priceChanged));
         return outcome(run);

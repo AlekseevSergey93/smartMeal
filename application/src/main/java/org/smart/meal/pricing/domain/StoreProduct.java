@@ -82,6 +82,9 @@ public class StoreProduct {
     @Column(name = "match_status")
     private MatchStatus matchStatus;
 
+    @Column(nullable = false)
+    private boolean available = true;
+
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 

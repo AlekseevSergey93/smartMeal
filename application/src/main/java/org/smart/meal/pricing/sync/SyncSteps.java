@@ -4,6 +4,7 @@ import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -18,8 +19,8 @@ class SyncSteps {
 
     private static final String INSERT_SNAPSHOT = """
             INSERT INTO store_product_snapshot (run_id, store_id, external_id, name, brand, category, url, pack_qty,
-                                                pack_unit, regular_price, promo_price, promo_label, promo_until)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                pack_unit, regular_price, promo_price, promo_label, promo_until, available)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String MISSING = """
@@ -33,11 +34,11 @@ class SyncSteps {
     private static final String INSERT_NEW = """
             WITH inserted AS (
                 INSERT INTO store_product (id, store_id, external_id, name_original, brand, category, url, pack_qty,
-                                           pack_unit, regular_price, promo_price, promo_label, promo_until, is_deleted,
+                                           pack_unit, regular_price, promo_price, promo_label, promo_until, available, is_deleted,
                                            first_seen_at, last_seen_at)
                 SELECT gen_random_uuid(), s.store_id, s.external_id, s.name, s.brand, s.category, s.url, s.pack_qty,
                        s.pack_unit,
-                       s.regular_price, s.promo_price, s.promo_label, s.promo_until, FALSE, ?, ?
+                       s.regular_price, s.promo_price, s.promo_label, s.promo_until, s.available, FALSE, ?, ?
                 FROM store_product_snapshot s
                 WHERE s.run_id = ?
                   AND NOT EXISTS (SELECT 1 FROM store_product p
@@ -80,7 +81,7 @@ class SyncSteps {
      */
     private static final String REFRESH_SEEN = """
             UPDATE store_product p SET
-                last_seen_at = ?,
+                last_seen_at = ?, available = s.available,
                 url = s.url, pack_qty = s.pack_qty, pack_unit = s.pack_unit, brand = s.brand, category = s.category,
                 promo_label = s.promo_label, promo_until = s.promo_until,
                 name_en = CASE WHEN p.name_original = s.name THEN p.name_en END,
@@ -106,7 +107,11 @@ class SyncSteps {
                 runId, storeId, cut(p.externalId(), 128), cut(p.name(), 512), cut(p.brand(), 128),
                 cut(p.category(), 128), cut(p.url(), 1024),
                 p.pack() == null ? null : p.pack().qty(), p.pack() == null ? null : p.pack().unit().name(),
-                p.regularPrice(), p.promoPrice(), cut(p.promoLabel(), 64), p.promoUntil()}).toList());
+                p.regularPrice(), p.promoPrice(), cut(p.promoLabel(), 64), p.promoUntil(), p.available()}).toList());
+    }
+
+    void updateMinimumOrder(UUID storeId, BigDecimal minimumOrder) {
+        jdbc.update("UPDATE store SET min_order = ? WHERE id = ?", minimumOrder, storeId);
     }
 
     int countActive(UUID storeId) {

@@ -26,8 +26,14 @@ public record ScrapedProduct(
         BigDecimal regularPrice,
         BigDecimal promoPrice,
         String promoLabel,
-        LocalDate promoUntil
+        LocalDate promoUntil,
+        boolean available
 ) {
+
+    public ScrapedProduct(String externalId, String name, String brand, String category, String url, Pack pack,
+                          BigDecimal regularPrice, BigDecimal promoPrice, String promoLabel, LocalDate promoUntil) {
+        this(externalId, name, brand, category, url, pack, regularPrice, promoPrice, promoLabel, promoUntil, true);
+    }
 
     public ScrapedProduct {
         Objects.requireNonNull(externalId, "externalId");
