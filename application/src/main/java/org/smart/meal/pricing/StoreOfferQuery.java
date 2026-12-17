@@ -22,9 +22,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Where the ingredients of a purchase can be bought (input of cart optimization): stores that sell products
- * (enabled, not {@code REFERENCE}) and their usable products of the given ingredients with today's price and
- * the pack in grams.
+ * Supplies the cart optimizer with enabled stores and their offers for the requested ingredients,
+ * including today's price and pack size in grams.
  */
 @Service
 @Transactional(readOnly = true)
@@ -33,7 +32,7 @@ public class StoreOfferQuery {
     private static final String PURCHASE_STORES = """
             SELECT id, code, name, type, delivery_fee, free_delivery_from, min_order, fees_excluded
             FROM store
-            WHERE enabled AND type <> 'REFERENCE'
+            WHERE enabled
             ORDER BY code
             """;
 
@@ -44,7 +43,7 @@ public class StoreOfferQuery {
             FROM store_product p
             JOIN store s ON s.id = p.store_id
             LEFT JOIN store_product_i18n i ON i.store_product_id = p.id AND i.locale = :locale
-            WHERE s.enabled AND s.type <> 'REFERENCE'
+            WHERE s.enabled
               AND NOT p.is_deleted AND p.available
               AND p.ingredient_id IN (:ingredients)
               AND p.match_status IN ('AUTO', 'CONFIRMED')

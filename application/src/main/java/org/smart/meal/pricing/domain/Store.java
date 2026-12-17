@@ -14,7 +14,7 @@ import org.smart.meal.i18n.AppLocale;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** A store of Limassol or a reference price source; reference data, rows are created by migrations. */
+/** A store in Limassol, created by a database migration. */
 @Getter
 @Entity
 @Table(name = "store")

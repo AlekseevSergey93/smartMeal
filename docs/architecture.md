@@ -151,16 +151,15 @@ CSRF-защита не включена. Запросы к API аутентиф�
 
 `@ApplicationModuleListener` асинхронный (`@EnableAsync`): слушатель работает после commit, в своей транзакции и в отдельном потоке, поэтому его сбой не влияет на ответ публикующего запроса. Незавершённые публикации отправляются повторно при старте приложения (`spring.modulith.events.republish-outstanding-events-on-restart: true`). Первый слушатель — построение списка покупок в `shopping`: повторная доставка пропускается по уникальному `shopping_list.meal_plan_id`.
 
-### ADR-10. Источники цен: METRO, Sklavenitis через Wolt, Alphamega и справочный e-kalathi
+### ADR-10. Источники цен в Лимасоле
 Проверка магазинов Лимасола (12.2026) показала, что полного онлайн-каталога с ценами по магазину, доступного для скрапинга, почти ни у кого нет:
 - METRO отдаёт ~1700 товаров с акциями во встроенном JSON;
-- государственный e-kalathi публично отдаёт только минимальную цену по всем сетям;
 - Alphamega владелец разрешил парсить их сайт, не смотря на ограничения robots.txt так как информация для личного пользования;
 - у Sklavenitis есть отдельные каталоги Katholiki и Ypsonas на Wolt. Для Papantoniou и Lidl источник цен пока не подключён.
 
 Решение:
-- METRO — обычный магазин.
-- e-kalathi — магазин нового типа `REFERENCE`: цены рынка для оценки стоимости блюд и доступности рецептов, не место покупки.
+- METRO — один магазин типа `OFFLINE` с общим каталогом акций.
+- Филиалы Sklavenitis на Wolt — два отдельных магазина типа `ONLINE`.
 - Защиту от ботов обходим. `robots.txt` по решению владельца (личное использование), ограничение частоты запросов соблюдаем.
 
 Оптимизатор сравнивает METRO и две онлайн-витрины Sklavenitis. Цена, наличие и минимальный заказ привязаны к филиалу. Сумма корзины Wolt включает товары, а интерфейс отдельно указывает, что доставка и сервисные сборы исключены.
@@ -197,7 +196,7 @@ org.smart.meal
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
 optimization: domain (CartOptimizer — перебор наборов магазинов, PackSelector — подбор упаковок, CartOption, StoreCart), web.
-pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, e-kalathi, Wolt, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
+pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, Wolt, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
 ```
 
 Правило Spring Modulith: другие модули обращаются только к базовому пакету модуля. Подпакеты — внутренние. Нарушение границ ловит тест `ModularityTests` при сборке.

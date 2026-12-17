@@ -80,9 +80,9 @@ flowchart LR
 - [x] ~~Событие `ShoppingListBuilt` для optimization~~ — не нужно: варианты корзины считаются по запросу (фаза 6), потребителя у события нет.
 
 ## Фаза 5 — pricing
-- [x] Исследование магазинов Лимасола: какие есть онлайн-каталоги, структура, ToS, игнорировать `robots.txt`; проверить e-kalathi → список магазинов и источников (docs/domain/pricing.md, ADR-10).
+- [x] Исследование магазинов Лимасола, структуры онлайн-каталогов и условий использования → список магазинов и источников (docs/domain/pricing.md, ADR-10).
 - [x] Миграции: `store`, `store_product`, `store_product_i18n`, `price_history`, `scrape_run`, `store_product_snapshot`, ShedLock-таблица (V8).
-- [x] `StoreScraper` + реализации для 1–2 магазинов (Jsoup или Playwright), парсинг фасовки и скидок → METRO (встроенный JSON), e-kalathi (JSON API); `PackParserTest`, тесты скраперов на фикстурах.
+- [x] `StoreScraper` для METRO (встроенный JSON) и Sklavenitis через Wolt (витрина и API каталога), парсинг фасовки и скидок → `PackParserTest`, `MetroOffersScraperTest`, `WoltStoreSyncTest`.
 - [x] `StoreSyncJob`: cron из конфига (общий и по магазину), ShedLock → `StoreSyncJobTest`, `PricingPropertiesTest`.
 - [x] Sync: snapshot → sanity check → новые и вернувшиеся → пропавшие (`is_deleted`) → цены + `price_history`, одна транзакция → интеграционные тесты на Testcontainers для всех веток, в том числе abort (`StoreSyncServiceTest`).
 - [x] Эффективная цена с учётом срока акции → `EffectivePriceTest`.
@@ -91,7 +91,7 @@ flowchart LR
 - [x] Пересчёт `availability_score` рецептов и кэша стоимости блюд (Redis) по `PricesUpdated` → `PriceRecalculationServiceTest`; планировщик учитывает бюджет (`PricingMealCostEstimator`).
 - [x] Роль администратора (`smartmeal.security.admin-emails` → claim `roles`), `/api/v1/admin/**` только для `ADMIN`; ручная синхронизация `POST /api/v1/admin/pricing/stores/{code}/sync` под той же ShedLock-блокировкой → `StoreSyncControllerTest`, `StoreSyncRunnerTest`.
 - [x] Redis недоступен или кэш пуст → стоимость блюд из БД с записью в лог → `RecipeCostQueryTest`, `PriceRecalculationServiceTest`.
-- [ ] Источник цен и позиций по магазинам (текущих METRO + минимум e-kalathi недостаточно для сравнения магазинов) — решение владельца проекта.
+- [x] Сравнение цен и наличия по магазинам → METRO и два филиала Sklavenitis на Wolt (Katholiki и Ypsonas), отдельные цены и минимальная сумма заказа для каждого филиала.
 - [ ] Перевод названий товаров на RU (`store_product_i18n`) — вместе с LLM-переводчиком фазы 7.
 
 ## Фаза 6 — optimization

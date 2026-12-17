@@ -1,13 +1,11 @@
 -- Phase 5: pricing — stores, store products, prices, synchronization runs (see docs/domain/pricing.md, ADR-5).
 
--- A store (or a reference price source). type REFERENCE is a market-wide price source (e-kalathi: lowest
--- price over the chains of Cyprus): it is used for meal costs and availability, but is not a place to buy
--- (excluded from cart optimization). locale — language of product names on the source.
+-- locale is the language of product names in the store's catalogue.
 CREATE TABLE store (
     id                 UUID PRIMARY KEY,
     code               VARCHAR(32)  NOT NULL UNIQUE,
     name               VARCHAR(128) NOT NULL,
-    type               VARCHAR(16)  NOT NULL CHECK (type IN ('ONLINE', 'OFFLINE', 'REFERENCE')),
+    type               VARCHAR(16)  NOT NULL CHECK (type IN ('ONLINE', 'OFFLINE')),
     locale             VARCHAR(5)   NOT NULL,
     base_url           VARCHAR(512),
     delivery_fee       NUMERIC(10, 2),
@@ -18,9 +16,7 @@ CREATE TABLE store (
 
 INSERT INTO store (id, code, name, type, locale, base_url, enabled) VALUES
     ('5c0d6f3e-8f3a-4c41-9a51-6d1b8e0a0001', 'METRO', 'METRO Supermarkets', 'OFFLINE', 'en',
-     'https://www.metro.com.cy', TRUE),
-    ('5c0d6f3e-8f3a-4c41-9a51-6d1b8e0a0002', 'EKALATHI', 'e-kalathi (lowest price in Cyprus)', 'REFERENCE', 'en',
-     'https://www.e-kalathi.gov.cy', TRUE);
+     'https://www.metro.com.cy', TRUE);
 
 -- A product of a store, identified by (store_id, external_id), never by name.
 -- category — department on the source ("Drinks / WINE"): context for matching, non-food is not matched.

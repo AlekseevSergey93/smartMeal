@@ -93,13 +93,13 @@ class CartOptionControllerTest {
         jdbc.update("INSERT INTO store_product_i18n (store_product_id, locale, name) VALUES (?, 'ru', ?)",
                 chicken, "Куриная грудка 500 г");
         stores.product(online, "Eggs 10 pcs").pack("10", "PCS").price("4.00").match("egg", "AUTO", "0.95").insert();
-        // not usable: deleted, pending moderation, reference source
+        // not usable: deleted, pending moderation, disabled store
         stores.product(online, "Chicken (gone)").pack("500", "G").price("0.10")
                 .match("chicken_breast", "AUTO", "0.9").deleted().insert();
         stores.product(online, "Chicken (pending)").pack("500", "G").price("0.10")
                 .match("chicken_breast", "PENDING", "0.5").insert();
-        TestStores.Store reference = stores.store("en", "REFERENCE", true);
-        stores.product(reference, "Chicken (market)").pack("500", "G").price("0.10")
+        TestStores.Store disabled = stores.store("en", "OFFLINE", false);
+        stores.product(disabled, "Chicken (disabled store)").pack("500", "G").price("0.10")
                 .match("chicken_breast", "AUTO", "0.9").insert();
     }
 

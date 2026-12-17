@@ -22,13 +22,13 @@ class StoreSyncJobTest {
         PricingProperties properties = properties(Map.of(
                 "metro", new PricingProperties.StoreSettings(null, "0 30 5 * * *"),
                 "lidl", new PricingProperties.StoreSettings(false, null),
-                "ekalathi", new PricingProperties.StoreSettings(true, "-")));
-        StoreSyncJob job = new StoreSyncJob(List.of(scraper("METRO"), scraper("LIDL"), scraper("EKALATHI"),
-                scraper("SKLAVENITIS")), runner, properties);
+                "sklavenitis_wolt_ypsonas", new PricingProperties.StoreSettings(true, "-")));
+        StoreSyncJob job = new StoreSyncJob(List.of(scraper("METRO"), scraper("LIDL"),
+                scraper("SKLAVENITIS_WOLT_YPSONAS"), scraper("SKLAVENITIS_WOLT_KATHOLIKI")), runner, properties);
 
         assertThat(job.schedule()).containsExactlyInAnyOrder(
                 new ScheduledStore("METRO", "0 30 5 * * *"),
-                new ScheduledStore("SKLAVENITIS", "0 0 4 * * *"));
+                new ScheduledStore("SKLAVENITIS_WOLT_KATHOLIKI", "0 0 4 * * *"));
     }
 
     @Test

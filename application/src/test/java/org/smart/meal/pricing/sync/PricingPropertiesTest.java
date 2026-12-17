@@ -13,7 +13,7 @@ class PricingPropertiesTest {
     private final PricingProperties properties = new PricingProperties(
             new PricingProperties.Sync("0 0 4 * * *", 0.2, Duration.ofDays(14), Duration.ofHours(2)),
             Map.of("metro", new PricingProperties.StoreSettings(true, "0 30 5 * * *"),
-                    "ekalathi", new PricingProperties.StoreSettings(null, null),
+                    "sklavenitis_wolt_katholiki", new PricingProperties.StoreSettings(null, null),
                     "lidl", new PricingProperties.StoreSettings(false, null)),
             null, new PricingProperties.Matching(0.8, List.of("Personal Care", "home & cleaning")));
 
@@ -24,7 +24,7 @@ class PricingPropertiesTest {
 
     @Test
     void commonCronWhenTheStoreHasNone() {
-        assertThat(properties.cron("EKALATHI")).isEqualTo("0 0 4 * * *");
+        assertThat(properties.cron("SKLAVENITIS_WOLT_KATHOLIKI")).isEqualTo("0 0 4 * * *");
         assertThat(properties.cron("UNKNOWN")).isEqualTo("0 0 4 * * *");
     }
 
@@ -39,7 +39,7 @@ class PricingPropertiesTest {
     @Test
     void storeIsEnabledUnlessDisabledExplicitly() {
         assertThat(properties.enabled("METRO")).isTrue();
-        assertThat(properties.enabled("EKALATHI")).isTrue();
+        assertThat(properties.enabled("SKLAVENITIS_WOLT_KATHOLIKI")).isTrue();
         assertThat(properties.enabled("UNKNOWN")).isTrue();
         assertThat(properties.enabled("LIDL")).isFalse();
     }

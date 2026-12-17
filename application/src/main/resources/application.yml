@@ -169,8 +169,6 @@ smartmeal:
         cron: '${SMARTMEAL_WOLT_KATHOLIKI_CRON:-}'
       "[sklavenitis_wolt_ypsonas]":
         cron: '${SMARTMEAL_WOLT_YPSONAS_CRON:-}'
-      ekalathi:
-        enabled: true
     http:
       request-interval: 2s
       timeout: 60s

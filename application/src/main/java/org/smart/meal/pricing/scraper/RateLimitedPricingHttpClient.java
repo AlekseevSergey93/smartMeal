@@ -26,8 +26,7 @@ class RateLimitedPricingHttpClient implements PricingHttpClient {
 
     RateLimitedPricingHttpClient(PricingProperties properties) {
         this.properties = properties.http();
-        // HTTP/1.1: with HTTP/2 the JDK client reuses connections the server already closed during the pause
-        // between rate-limited requests ("EOF reached while reading" on e-kalathi, checked 2026-12)
+        // Use HTTP/1.1 to avoid reusing HTTP/2 connections closed by the server between requests.
         this.client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .followRedirects(HttpClient.Redirect.NORMAL)

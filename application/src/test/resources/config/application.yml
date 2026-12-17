@@ -8,9 +8,6 @@ smartmeal:
       metro:
         enabled: true
         cron: "-"
-      ekalathi:
-        enabled: true
-        cron: "-"
   security:
     # administrator of tests (see TestUsers)
     admin-emails: admin@smartmeal.test
