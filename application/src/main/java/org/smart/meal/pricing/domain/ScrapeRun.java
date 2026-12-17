@@ -49,6 +49,12 @@ public class ScrapeRun {
 
     private String error;
 
+    public enum Trigger { UNKNOWN, MANUAL, SCHEDULED, WOLT_NIGHT }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trigger_type", updatable = false)
+    private Trigger triggerType;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "failure_kind")
     private FailureKind failureKind;
@@ -62,7 +68,8 @@ public class ScrapeRun {
     @Column(name = "wolt_window", updatable = false)
     private String woltWindow;
 
-    public ScrapeRun(UUID storeId, OffsetDateTime startedAt) {
+    public ScrapeRun(UUID storeId, OffsetDateTime startedAt, Trigger triggerType) {
+        this.triggerType = triggerType;
         this.id = UUID.randomUUID();
         this.storeId = storeId;
         this.startedAt = startedAt;

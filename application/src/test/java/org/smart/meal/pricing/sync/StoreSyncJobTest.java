@@ -30,7 +30,7 @@ class StoreSyncJobTest {
                 "METRO", "SKLAVENITIS_WOLT_YPSONAS", "SKLAVENITIS_WOLT_KATHOLIKI"));
         given(runner.isWolt("SKLAVENITIS_WOLT_YPSONAS")).willReturn(true);
         given(runner.isWolt("SKLAVENITIS_WOLT_KATHOLIKI")).willReturn(true);
-        StoreSyncJob job = new StoreSyncJob(runner, properties);
+        StoreSyncJob job = new StoreSyncJob(runner, properties, mock(RunStatistics.class));
 
         assertThat(job.schedule()).containsExactlyInAnyOrder(
                 new ScheduledStore("METRO", "0 30 5 * * *"));
@@ -40,7 +40,7 @@ class StoreSyncJobTest {
     void directMetroRunsAtFourInCyprusRegardlessOfTheServerZone() {
         given(runner.enabledStoreCodes()).willReturn(List.of("METRO"));
         var registrar = new ScheduledTaskRegistrar();
-        new StoreSyncJob(runner, properties(Map.of())).configureTasks(registrar);
+        new StoreSyncJob(runner, properties(Map.of()), mock(RunStatistics.class)).configureTasks(registrar);
         var trigger = registrar.getCronTaskList().getFirst().getTrigger();
         var context = new SimpleTriggerContext(Clock.fixed(Instant.parse("2026-07-01T00:00:00Z"), ZoneOffset.UTC));
         assertThat(trigger.nextExecution(context)).isEqualTo("2026-07-01T01:00:00Z");
@@ -48,7 +48,7 @@ class StoreSyncJobTest {
 
     @Test
     void scheduledRunUsesTheLockingRunner() {
-        StoreSyncJob job = new StoreSyncJob(runner, properties(Map.of()));
+        StoreSyncJob job = new StoreSyncJob(runner, properties(Map.of()), mock(RunStatistics.class));
 
         job.run("METRO");
 

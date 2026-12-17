@@ -1,0 +1,16 @@
+# Additional overlay for a Linux host. Bind only on Docker's internal bridge address.
+services:
+  node-exporter:
+    network_mode: host
+    pid: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - /:/host:ro,rslave
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=${SMARTMEAL_BRIDGE_IP:?Set the docker0 IPv4 address}:9100
+  prometheus:
+    extra_hosts:
+      - node-exporter:${SMARTMEAL_BRIDGE_IP:?Set the docker0 IPv4 address}

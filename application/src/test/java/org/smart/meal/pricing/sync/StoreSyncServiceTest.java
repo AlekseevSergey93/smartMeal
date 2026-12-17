@@ -59,6 +59,9 @@ class StoreSyncServiceTest {
     private StoreSyncService sync;
 
     @Autowired
+    private StatisticsCleanup cleanup;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -252,6 +255,8 @@ class StoreSyncServiceTest {
                 .containsExactly(1, 0, 1);
         assertThat(productRow("F").get("is_deleted")).isEqualTo(false);
         assertThat(history("F")).hasSize(2);
+        assertThat(run(outcome.runId())).containsEntry("returned", 1).containsEntry("new_products", 0)
+                .containsEntry("comparable", 5).containsEntry("increased", 0);
     }
 
     @Test
@@ -352,12 +357,14 @@ class StoreSyncServiceTest {
 
             @Override
             public List<ScrapedProduct> scrape() throws IOException {
-                throw new IOException("HTTP 503 from https://example.com");
+                throw new IOException("HTTP 503 from https://example.com?token=secret\nAuthorization: Bearer private");
             }
         });
 
         assertThat(outcome.status()).isEqualTo(RunStatus.FAILED);
-        assertThat(outcome.error()).contains("HTTP 503");
+        assertThat(outcome.error()).isEqualTo("HTTP 503");
+        assertThat(jdbc.queryForObject("SELECT reason FROM monitoring.errors WHERE run_id = ?", String.class,
+                outcome.runId())).isEqualTo("HTTP 503");
         assertThat(run(outcome.runId())).containsEntry("status", "FAILED");
         assertThat(run(outcome.runId()).get("finished_at")).isNotNull();
         assertThat(activeProducts()).isZero();
@@ -375,6 +382,41 @@ class StoreSyncServiceTest {
     }
 
     @Test
+    void pricesCountOnceAndIgnoreNewProductsAndChangedPacksEvenAfterSnapshotsExpire() {
+        sync.sync(scraper(six()));
+        List<ScrapedProduct> updated = new ArrayList<>(six());
+        updated.set(0, product("A", "A", "0.80", Pack.of("400", PackUnit.G)));
+        updated.set(1, promo(product("B", "B", "1.20", null), "0.50", "Sale", LocalDate.of(2028, 1, 1)));
+        updated.set(2, product("C", "C", "2.00", null));
+        updated.add(product("G", "G", "3.00", null));
+        var result = sync.sync(scraper(updated));
+        jdbc.update("DELETE FROM store_product_snapshot WHERE store_id = ?", store.id());
+        var row = jdbc.queryForMap("SELECT * FROM monitoring.runs WHERE run_id = ?", result.runId());
+        assertThat(row).containsEntry("catalog_size", 7).containsEntry("new_products", 1)
+                .containsEntry("pack_changed", 1).containsEntry("comparable", 5).containsEntry("promo_started", 1)
+                .containsEntry("increased", 1).containsEntry("decreased", 1).containsEntry("price_changed", 3);
+        assertThat((BigDecimal) row.get("mean_change_pct")).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void failedDiffRollsBackComparisonButRetainsDownloadAndSafeDiagnostic() {
+        sync.sync(scraper(six()));
+        List<ScrapedProduct> broken = new ArrayList<>(six());
+        broken.set(0, product("A", "internal-token", "-1.00", null)); // valid snapshot, violates store_product check
+        broken.add(product("G", "G", "1.00", null));
+        var result = sync.sync(scraper(broken));
+        assertThat(result.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(activeProducts()).isEqualTo(6);
+        assertThat(history("A")).hasSize(1);
+        assertThat(snapshotSize(result.runId())).isEqualTo(7);
+        assertThat(run(result.runId())).containsEntry("unique_seen", 7).containsEntry("catalog_size", null)
+                .containsEntry("comparable", null).containsEntry("new_products", null);
+        assertThat(jdbc.queryForMap("SELECT * FROM monitoring.errors WHERE run_id = ?", result.runId()))
+                .containsEntry("stage", "APPLY").containsEntry("kind", "DATABASE");
+        assertThat(result.error()).doesNotContain("internal-token", "UPDATE", "store_product");
+    }
+
+    @Test
     void snapshotsOlderThanTheRetentionAreDeleted() {
         UUID oldRun = UUID.randomUUID();
         jdbc.update("""
@@ -386,6 +428,8 @@ class StoreSyncServiceTest {
 
         SyncOutcome outcome = sync.sync(scraper(six()));
 
+        assertThat(snapshotSize(oldRun)).isOne();
+        cleanup.clean();
         assertThat(snapshotSize(oldRun)).isZero();
         assertThat(snapshotSize(outcome.runId())).isEqualTo(6);
         assertThat(run(oldRun)).containsEntry("status", "SUCCESS");

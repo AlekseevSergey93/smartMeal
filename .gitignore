@@ -43,3 +43,7 @@ build/
 ### Local data (downloaded recipe images) ###
 /data/
 /application/data/
+
+### Local monitoring secrets ###
+/.env
+/.secrets/

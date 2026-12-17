@@ -40,7 +40,7 @@ class WoltSchedulingTest {
         @Primary
         WoltHttpClient offlineClient() throws ScraperException {
             var http = mock(WoltHttpClient.class);
-            when(http.get(any(), any())).thenThrow(new ScraperException(FailureKind.NOT_FOUND, "Test venue"));
+            when(http.get(any(), any(), any())).thenThrow(new ScraperException(FailureKind.NOT_FOUND, "Test venue"));
             return http;
         }
     }

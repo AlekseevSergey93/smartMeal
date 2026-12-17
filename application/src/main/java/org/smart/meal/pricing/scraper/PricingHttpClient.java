@@ -7,4 +7,8 @@ import java.net.URI;
 public interface PricingHttpClient {
 
     String get(URI uri) throws IOException;
+
+    default String get(URI uri, AttemptStats stats) throws IOException {
+        return get(uri);
+    }
 }

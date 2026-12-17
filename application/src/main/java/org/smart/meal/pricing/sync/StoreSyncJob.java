@@ -23,8 +23,10 @@ class StoreSyncJob implements SchedulingConfigurer {
 
     private final StoreSyncRunner runner;
     private final PricingProperties properties;
+    private final RunStatistics statistics;
 
-    StoreSyncJob(StoreSyncRunner runner, PricingProperties properties) {
+    StoreSyncJob(StoreSyncRunner runner, PricingProperties properties, RunStatistics statistics) {
+        this.statistics = statistics;
         this.runner = runner;
         this.properties = properties;
     }
@@ -54,8 +56,12 @@ class StoreSyncJob implements SchedulingConfigurer {
     }
 
     void run(String storeCode) {
-        if (runner.runScheduled(storeCode).isEmpty()) {
-            log.info("Scheduled sync of store {} skipped: store disabled or lock held", storeCode);
+        try {
+            if (runner.runScheduled(storeCode).isEmpty()) {
+                log.info("Scheduled sync of store {} skipped: store disabled or lock held", storeCode);
+            }
+        } catch (RuntimeException e) {
+            statistics.schedulerFailure("DIRECT", storeCode, e);
         }
     }
 

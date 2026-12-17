@@ -64,6 +64,10 @@ docker compose up -d
 ./gradlew :application:bootRun
 ```
 
+## Мониторинг
+
+[Запуск мониторинга и настройка Telegram](docs/monitoring.md) описывают Compose с приложением, PostgreSQL, Redis, Prometheus, Node Exporter и Grafana. Для локального запуска через Gradle порт Actuator по умолчанию равен `127.0.0.1:9091`. Критические уведомления включаются после задания `SMARTMEAL_TELEGRAM_CHAT_ID`. Секреты хранятся локально.
+
 ## Web-клиент
 
 SPA в `web/` (Vite + React + TypeScript, i18next RU/EN). Нужен Node.js 20+. Dev-сервер проксирует `/api` и `/media` на бэкенд (`SMARTMEAL_PORT` или `SMARTMEAL_API_URL`), поэтому CORS не нужен:

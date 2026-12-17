@@ -1,0 +1,541 @@
+{
+  "uid": "sm-prices",
+  "title": "Динамика цен",
+  "tags": [
+    "smartmeal"
+  ],
+  "schemaVersion": 40,
+  "timezone": "Asia/Nicosia",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "source",
+        "label": "Источник",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT source FROM monitoring.runs ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT source FROM monitoring.runs ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "store",
+        "label": "Магазин",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT store FROM monitoring.runs ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT store FROM monitoring.runs ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "trigger_type",
+        "label": "Запуск",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT trigger_type FROM monitoring.runs ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT trigger_type FROM monitoring.runs ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "smartmeal"
+      ],
+      "asDropdown": true,
+      "title": "SmartMeal",
+      "keepTime": true,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Подорожали",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(increased) AS total FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Подешевели",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(decreased) AS total FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Начало акции",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(promo_started) AS total FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Окончание акции",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(promo_ended) AS total FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Среднее изменение цены · с учётом акций",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT started_at AS \"time\", store AS metric, mean_change_pct::float8 AS value FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Активный ассортимент",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT started_at AS \"time\", store AS metric, catalog_size AS value FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "В наличии",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT started_at AS \"time\", store AS metric, 100.0*(catalog_size-unavailable)/nullif(catalog_size,0) AS value FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Сопоставлено на момент записи каталога",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT started_at AS \"time\", store AS metric, 100.0*matched/nullif(catalog_size,0) AS value FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Сравнение с предыдущим каталогом",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT started_at AS \"Начало\", store AS \"Магазин\", comparable AS \"Сопоставимы\", increased AS \"Рост\", decreased AS \"Снижение\", round(mean_change_pct,2) AS \"В среднем, %\", promo_started AS \"Начало акции\", promo_ended AS \"Конец акции\", new_products AS \"Новые\", returned AS \"Вернулись\", pack_changed AS \"Фасовка\" FROM monitoring.runs WHERE $__timeFilter(started_at) AND status='SUCCESS' AND catalog_size IS NOT NULL AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) ORDER BY 1 DESC",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 105
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# Isolated smoke test, no schedules, real chats or shared database.
+services:
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres
+    ports: !reset []
+  redis:
+    container_name: ${COMPOSE_PROJECT_NAME}-redis
+    ports: !reset []
+  application:
+    environment:
+      SMARTMEAL_WOLT_SCHEDULING_ENABLED: "false"
+      SMARTMEAL_PRICING_CRON: "-"
+      SMARTMEAL_JWT_SECRET: ""
+      SMARTMEAL_ADMIN_EMAILS: ""
+    ports: !override ["127.0.0.1::8080"]
+  grafana:
+    environment:
+      SMARTMEAL_TELEGRAM_CHAT_ID: ""
+    ports: !override ["127.0.0.1::3000"]
+  prometheus:
+    ports: ["127.0.0.1::9090"]
+secrets:
+  telegram_bot_token:
+    file: ./monitoring/compose.test.yml

@@ -66,7 +66,7 @@ public class StoreSyncRunner {
 
     /** Manual run: the lock is released as soon as the sync ends. Empty when a sync of the store is running. */
     public Optional<SyncOutcome> runNow(String storeCode) {
-        return runLocked(storeCode, Duration.ZERO, null);
+        return runLocked(storeCode, false, null);
     }
 
     /**
@@ -75,20 +75,21 @@ public class StoreSyncRunner {
      */
     public Optional<SyncOutcome> runScheduled(String storeCode) {
         return !isWolt(storeCode) && canSync(storeCode)
-                ? runLocked(storeCode, LOCK_AT_LEAST_FOR, null) : Optional.empty();
+                ? runLocked(storeCode, true, null) : Optional.empty();
     }
 
     Optional<SyncOutcome> runNight(String code, WoltAttempt attempt) {
-        return isWolt(code) && canSync(code) ? runLocked(code, Duration.ZERO, attempt) : Optional.empty();
+        return isWolt(code) && canSync(code) ? runLocked(code, true, attempt) : Optional.empty();
     }
 
-    private Optional<SyncOutcome> runLocked(String storeCode, Duration lockAtLeastFor, WoltAttempt attempt) {
+    private Optional<SyncOutcome> runLocked(String storeCode, boolean scheduled, WoltAttempt attempt) {
+        Duration lockAtLeastFor = scheduled && attempt == null ? LOCK_AT_LEAST_FOR : Duration.ZERO;
         String code = storeCode.toUpperCase(Locale.ROOT);
         LockConfiguration lock = new LockConfiguration(Instant.now(), "pricing-sync-" + code.toLowerCase(Locale.ROOT),
                 isWolt(code) ? WOLT_LEASE : properties.sync().lockAtMostFor(), lockAtLeastFor);
         try {
             LockingTaskExecutor.TaskResult<SyncOutcome> result = locks.executeWithLock(
-                    () -> attempt == null ? sync.sync(code) : sync.sync(code, attempt), lock);
+                    () -> scheduled ? sync.scheduled(code, attempt) : sync.sync(code), lock);
             return result.wasExecuted() ? Optional.ofNullable(result.getResult()) : Optional.empty();
         } catch (RuntimeException | Error e) {
             throw e;

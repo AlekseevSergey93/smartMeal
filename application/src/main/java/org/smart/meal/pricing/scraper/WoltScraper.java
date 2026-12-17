@@ -33,7 +33,7 @@ final class WoltScraper implements StoreScraper {
 
     @FunctionalInterface
     interface Client {
-        String get(URI uri, Instant deadline) throws IOException;
+        String get(URI uri, Instant deadline, AttemptStats stats) throws IOException;
     }
 
     private static final Logger log = LoggerFactory.getLogger(WoltScraper.class);
@@ -71,8 +71,13 @@ final class WoltScraper implements StoreScraper {
 
     @Override
     public Catalogue catalogue(Instant deadline) throws IOException {
+        return catalogue(deadline, new AttemptStats());
+    }
+
+    @Override
+    public Catalogue catalogue(Instant deadline, AttemptStats stats) throws IOException {
         try {
-            return download(deadline);
+            return download(deadline, stats);
         } catch (JsonProcessingException e) {
             throw new ScraperException(FailureKind.PARSE, "Malformed Wolt JSON for " + venue);
         } catch (DateTimeException | IllegalArgumentException e) {
@@ -80,8 +85,10 @@ final class WoltScraper implements StoreScraper {
         }
     }
 
-    private Catalogue download(Instant deadline) throws IOException {
-        Element state = Jsoup.parse(http.get(home, deadline)).selectFirst("script.query-state[type=application/json]");
+    private Catalogue download(Instant deadline, AttemptStats stats) throws IOException {
+        String html = http.get(home, deadline, stats);
+        stats.stage(AttemptStats.Stage.PARSE);
+        Element state = Jsoup.parse(html).selectFirst("script.query-state[type=application/json]");
         if (state == null) {
             throw new ScraperException(FailureKind.PARSE, "Missing Wolt query state for " + venue);
         }
@@ -97,6 +104,8 @@ final class WoltScraper implements StoreScraper {
             throw new ScraperException(FailureKind.VALIDATION, "Empty Wolt category tree for " + venue);
         }
         Map<String, ScrapedProduct> products = new LinkedHashMap<>();
+        stats.categories((int) categories.values().stream()
+                .filter(c -> c.leaf() && !filter.excluded(code, c.name())).count());
         int skippedCategories = 0;
         int skippedCards = 0;
         // Keep even excluded nodes in the index: collections can reference their IDs.
@@ -105,7 +114,8 @@ final class WoltScraper implements StoreScraper {
                 skippedCategories++;
                 continue;
             }
-            skippedCards += readCategory(category, categories, products, deadline);
+            skippedCards += readCategory(category, categories, products, deadline, stats);
+            stats.completedCategory();
         }
         log.info("Store {}: skipped {} categories and {} excluded or unassigned cards",
                 code, skippedCategories, skippedCards);
@@ -156,7 +166,8 @@ final class WoltScraper implements StoreScraper {
     }
 
     private int readCategory(Category category, Map<String, Category> categories,
-                             Map<String, ScrapedProduct> products, Instant deadline) throws IOException {
+                             Map<String, ScrapedProduct> products, Instant deadline,
+                             AttemptStats stats) throws IOException {
         String slug = category.slug();
         Set<String> tokens = new HashSet<>();
         String token = null;
@@ -167,7 +178,10 @@ final class WoltScraper implements StoreScraper {
                     .pathSegment("assortment", "categories", "slug", "{slug}").queryParam("language", "en");
             URI uri = token == null ? url.encode().buildAndExpand(slug).toUri()
                     : url.queryParam("page_token", "{token}").encode().buildAndExpand(slug, token).toUri();
-            JsonNode page = json.readTree(http.get(uri, deadline));
+            String body = http.get(uri, deadline, stats);
+            stats.stage(AttemptStats.Stage.PARSE);
+            JsonNode page = json.readTree(body);
+            stats.stage(AttemptStats.Stage.PAGINATION);
             JsonNode metadata = page.path("metadata");
             if (!slug.equals(page.path("category").path("slug").asText())
                     || !metadata.path("page").isIntegralNumber() || metadata.get("page").asLong() != pageNumber
@@ -175,7 +189,8 @@ final class WoltScraper implements StoreScraper {
                 throw new ScraperException(FailureKind.VALIDATION,
                         "Unexpected Wolt category response for " + slug + " page " + pageNumber);
             }
-            skipped += readItems(page, category, categories, products);
+            skipped += readItems(page, category, categories, products, stats);
+            stats.stage(AttemptStats.Stage.PAGINATION);
             token = metadata.get("next_page_token").isNull() ? null : text(metadata, "next_page_token");
             if (token != null && !tokens.add(token)) {
                 throw new ScraperException(FailureKind.VALIDATION, "Repeated page token for " + slug);
@@ -186,7 +201,8 @@ final class WoltScraper implements StoreScraper {
     }
 
     private int readItems(JsonNode page, Category category, Map<String, Category> categories,
-                           Map<String, ScrapedProduct> products) throws IOException {
+                           Map<String, ScrapedProduct> products, AttemptStats stats) throws IOException {
+        stats.stage(AttemptStats.Stage.VALIDATION);
         // Collections such as Fasting Favourites group cards by the underlying grocery department.
         Map<String, Category> expected = new HashMap<>();
         for (JsonNode group : array(page, "categories")) {
@@ -200,18 +216,26 @@ final class WoltScraper implements StoreScraper {
         }
         int skipped = 0;
         Set<String> missing = new HashSet<>(expected.keySet());
-        for (JsonNode item : array(page, "items")) {
+        JsonNode items = array(page, "items");
+        stats.page(expected.size(), items.size());
+        for (JsonNode item : items) {
             String id = text(item, "id");
             missing.remove(id);
             Category department = expected.getOrDefault(id, category);
             // An unassigned collection card may still be admitted by its own department later.
             if (!admissible(department)) {
                 skipped++;
+                stats.products(products.size(), 1, 0);
             } else if (!products.containsKey(id)) {
                 products.put(id, product(item, id, department.name()));
+                stats.products(products.size(), 0, 0);
+            } else {
+                stats.products(products.size(), 0, 1);
             }
         }
         if (!missing.isEmpty()) {
+            stats.stage(AttemptStats.Stage.COMPLETENESS);
+            stats.missing(missing.size());
             throw new ScraperException(FailureKind.VALIDATION,
                     "Missing " + missing.size() + " Wolt cards in " + category.slug());
         }

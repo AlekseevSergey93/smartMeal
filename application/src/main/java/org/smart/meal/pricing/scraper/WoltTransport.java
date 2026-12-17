@@ -40,11 +40,11 @@ class WoltTransport {
         if (stop - System.nanoTime() <= 0) {
             throw new HttpTimeoutException("Wolt request time elapsed");
         }
-        var future = client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        var future = client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
             var response = future.get(stop - System.nanoTime(), TimeUnit.NANOSECONDS);
             return new Response(response.statusCode(), response.headers().firstValue("Retry-After").orElse(null),
-                    response.body());
+                    new String(response.body(), StandardCharsets.UTF_8), response.body().length);
         } catch (TimeoutException e) {
             future.cancel(true);
             throw new HttpTimeoutException("Wolt request timed out");
@@ -56,5 +56,9 @@ class WoltTransport {
         }
     }
 
-    record Response(int status, String retryAfter, String body) {}
+    record Response(int status, String retryAfter, String body, int bytes) {
+        Response(int status, String retryAfter, String body) {
+            this(status, retryAfter, body, body.getBytes(StandardCharsets.UTF_8).length);
+        }
+    }
 }

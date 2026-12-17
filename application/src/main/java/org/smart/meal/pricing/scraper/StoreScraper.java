@@ -29,6 +29,10 @@ public interface StoreScraper {
         return catalogue();
     }
 
+    default Catalogue catalogue(Instant deadline, AttemptStats stats) throws IOException {
+        return catalogue(deadline);
+    }
+
     /** Minimum in EUR when supplied by the source, otherwise retain the store configuration. */
     record Catalogue(List<ScrapedProduct> products, BigDecimal minimumOrder, boolean temporarilyClosed) {
         public Catalogue {

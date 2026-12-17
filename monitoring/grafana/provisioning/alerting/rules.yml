@@ -1,0 +1,455 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: SmartMeal
+    folder: SmartMeal
+    interval: 30s
+    rules:
+      - uid: sm-blocked
+        title: "Wolt заблокировал доступ (401 или 403)"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Wolt заблокировал доступ (401 или 403)"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT blocked::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-stopped
+        title: "Wolt остановил окно после трёх HTTP 429"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Wolt остановил окно после трёх HTTP 429"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT stopped::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-missed
+        title: "Ночная очередь Wolt не запущена к 00:05"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Ночная очередь Wolt не запущена к 00:05"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT missed::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-overdue
+        title: "Итоги Wolt не зафиксированы к 06:35"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Итоги Wolt не зафиксированы к 06:35"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT overdue::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-incomplete
+        title: "За ночь не загружено более 10% магазинов Wolt"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "За ночь не загружено более 10% магазинов Wolt"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT incomplete::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-sanity
+        title: "SanityCheck отменил обновление каталога"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "SanityCheck отменил обновление каталога"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT sanity::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-disk
+        title: "На диске свободно менее 15%"
+        condition: B
+        for: 1m
+        noDataState: NoData
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "На диске свободно менее 15%"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-prom
+            model:
+              refId: A
+              datasource: {type: prometheus, uid: smartmeal-prom}
+              expr: 'min(100 * node_filesystem_avail_bytes{fstype!~"tmpfs|devtmpfs|squashfs|ramfs|iso9660"} / node_filesystem_size_bytes)'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: lt, params: [15]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-app
+        title: "Прекратился сбор метрик приложения"
+        condition: B
+        for: 1m
+        noDataState: NoData
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Прекратился сбор метрик приложения"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-prom
+            model:
+              refId: A
+              datasource: {type: prometheus, uid: smartmeal-prom}
+              expr: 'min(up{job="smartmeal"}) or vector(0)'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: lt, params: [1]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-repeated_429
+        title: "Повторный HTTP 429 от Wolt"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Повторный HTTP 429 от Wolt"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT repeated_429::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-failed
+        title: "Магазин Wolt завершил ночь с ошибкой"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Магазин Wolt завершил ночь с ошибкой"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT failed::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-direct_failed
+        title: "Не удалось загрузить прямой магазин по расписанию"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Не удалось загрузить прямой магазин по расписанию"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT direct_failed::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-unfinished
+        title: "В 06:30 в очереди остались магазины"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "В 06:30 в очереди остались магазины"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT unfinished::double precision AS value FROM monitoring.alerts"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-cpu
+        title: "Загрузка CPU выше 90% более пяти минут"
+        condition: B
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Загрузка CPU выше 90% более пяти минут"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-prom
+            model:
+              refId: A
+              datasource: {type: prometheus, uid: smartmeal-prom}
+              expr: '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m])))'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [90]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-memory
+        title: "Доступно менее 10% памяти"
+        condition: B
+        for: 1m
+        noDataState: NoData
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "Доступно менее 10% памяти"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-prom
+            model:
+              refId: A
+              datasource: {type: prometheus, uid: smartmeal-prom}
+              expr: '100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: lt, params: [10]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}

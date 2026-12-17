@@ -1,5 +1,7 @@
 package org.smart.meal.pricing.scraper;
 
+import io.micrometer.prometheusmetrics.PrometheusConfig;
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,6 +78,34 @@ class WoltHttpClientTest {
         assertThat(client().get(API, Instant.MAX)).isEqualTo("ok");
         assertThat(now).isEqualTo(START.plusMillis(expected));
         verify(random, times(draw == 0 ? 2 : 0)).nextLong(501);
+    }
+
+    @Test
+    void exportsOnlyBoundedHttpSeriesAndCountsErrorBodiesInBytes() throws Exception {
+        var registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        try {
+            var stats = new AttemptStats(registry, true);
+            when(random.nextLong(1000, 2001)).thenReturn(1000L);
+            when(transport.fetch(any(), any())).thenReturn(OK, new Response(429, "10", "€"));
+            client().get(HOME, Instant.MAX, stats);
+            assertThatThrownBy(() -> client().get(API, Instant.MAX, stats)).isInstanceOf(ScraperException.class);
+            assertThat(stats.getRequests()).isEqualTo(2);
+            assertThat(stats.getResponseBytes()).isEqualTo(5);
+            assertThat(stats.getHttpError()).isEqualTo(429);
+            assertThat(stats.getPauseMs()).isEqualTo(10000);
+            assertThat(stats.getDelayMs()).isEqualTo(1000);
+            registry.getMeters().forEach(m -> {
+                assertThat(m.getId().getTag("source")).isEqualTo("WOLT");
+                assertThat(m.getId().getTags()).allMatch(t -> t.getKey().equals("source")
+                        || t.getKey().equals("status_code") && t.getValue().matches("200|429"));
+            });
+            assertThat(registry.scrape()).contains("pricing_http_duration_seconds_bucket",
+                    "pricing_http_response_bytes_total", "pricing_http_requests_total",
+                    "pricing_http_active_seconds_count", "pricing_delay_seconds_sum", "pricing_pause_seconds_sum")
+                    .doesNotContain("wolt.com", "€");
+        } finally {
+            registry.close();
+        }
     }
 
     @Test

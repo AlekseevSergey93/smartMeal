@@ -2,8 +2,6 @@ package org.smart.meal.pricing.sync;
 
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.smart.meal.pricing.scraper.WoltSource;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -25,7 +23,6 @@ import java.util.function.Supplier;
 @ConditionalOnProperty(name = "smartmeal.pricing.wolt-scheduling-enabled", matchIfMissing = true)
 class WoltSyncJob implements SchedulingConfigurer {
 
-    private static final Logger log = LoggerFactory.getLogger(WoltSyncJob.class);
     private static final Duration RECHECK = Duration.ofSeconds(10);
 
     private final StoreSyncRunner runner;
@@ -34,10 +31,12 @@ class WoltSyncJob implements SchedulingConfigurer {
     private final WoltQueue queue;
     private final LockProvider locks;
     private final Clock clock;
+    private final RunStatistics statistics;
     private volatile Instant nextWakeUp;
 
     WoltSyncJob(StoreSyncRunner runner, PricingProperties properties, WoltSource source, WoltQueue queue,
-                LockProvider locks, Clock clock) {
+                LockProvider locks, Clock clock, RunStatistics statistics) {
+        this.statistics = statistics;
         this.runner = runner;
         this.properties = properties;
         this.source = source;
@@ -52,7 +51,7 @@ class WoltSyncJob implements SchedulingConfigurer {
             try {
                 nextWakeUp = dispatch();
             } catch (RuntimeException e) {
-                log.error("Wolt queue failed, will resume from PostgreSQL", e);
+                statistics.schedulerFailure("WOLT", null, e);
                 nextWakeUp = clock.instant().plus(RECHECK);
             }
         }, context -> nextWakeUp == null ? clock.instant() : nextWakeUp);
@@ -104,7 +103,7 @@ class WoltSyncJob implements SchedulingConfigurer {
                 try {
                     WoltPlan.forNight(code, night, properties.ownCron(code)).ifPresent(plan::add);
                 } catch (IllegalArgumentException e) {
-                    log.error("Invalid Wolt cron for {}, skipping this venue", code, e);
+                    statistics.schedulerFailure("WOLT", code, e);
                 }
             }
         }
@@ -148,7 +147,7 @@ class WoltSyncJob implements SchedulingConfigurer {
                     busy.add(ready.code());
                 }
             } catch (RuntimeException e) {
-                log.error("Wolt queue could not process {} on attempt {}", ready.code(), attempt.number(), e);
+                statistics.schedulerFailure("WOLT", ready.code(), e);
                 busy.add(ready.code());
             }
         }

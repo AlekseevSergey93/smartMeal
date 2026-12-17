@@ -71,6 +71,7 @@ class StoreSyncRunnerTest {
     void runHoldsTheStoreLock() {
         SyncOutcome outcome = new SyncOutcome(UUID.randomUUID(), RunStatus.SUCCESS, 1, 1, 0, 0, null, null);
         given(sync.sync("METRO")).willReturn(outcome);
+        given(sync.scheduled("METRO", null)).willReturn(outcome);
 
         assertThat(runner.runNow("METRO")).contains(outcome);
         assertThat(runner.runScheduled("METRO")).contains(outcome);

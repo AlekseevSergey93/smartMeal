@@ -1,0 +1,550 @@
+{
+  "uid": "sm-night",
+  "title": "Итоги ночи",
+  "tags": [
+    "smartmeal"
+  ],
+  "schemaVersion": 40,
+  "timezone": "Asia/Nicosia",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "store",
+        "label": "Магазин",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT store FROM monitoring.night_store ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT store FROM monitoring.night_store ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "status",
+        "label": "Статус",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT status FROM monitoring.night_store ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT status FROM monitoring.night_store ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "smartmeal"
+      ],
+      "asDropdown": true,
+      "title": "SmartMeal",
+      "keepTime": true,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "В плане",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Успешно",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) FILTER (WHERE status='SUCCESS') AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Ошибка",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) FILTER (WHERE status='FAILED') AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Не завершено",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) FILTER (WHERE status='UNFINISHED') AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Попытки",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(attempts) AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Запросы",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(requests) AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Тела ответов",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(response_bytes) AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Товары успешных выгрузок",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(products) AS total FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "По ночам · Asia/Nicosia",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT night AS \"Ночь\", count(*) AS \"План\", count(*) FILTER (WHERE status='SUCCESS') AS \"Успешно\", count(*) FILTER (WHERE status='FAILED') AS \"Ошибки\", count(*) FILTER (WHERE status='UNFINISHED') AS \"Остаток\", count(*) FILTER (WHERE status='PENDING') AS \"До итога\", round(extract(epoch FROM max(last_finished_at)-min(first_request_at))/60,1) AS \"Цикл, мин\", round(sum(work_s)/60,1) AS \"Работа, мин\", sum(attempts) AS \"Попытки\", sum(requests) AS \"Запросы\", round(sum(response_bytes)/1048576,2) AS \"МиБ\", sum(products) AS \"Товары\", sum(unmeasured_attempts) AS \"Без замеров\" FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) GROUP BY night ORDER BY night DESC",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 105
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "По магазинам · нагрузка всех попыток",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT night AS \"Ночь\", store AS \"Магазин\", status AS \"Итог\", attempts AS \"Попытки\", round(work_s,1) AS \"Работа, с\", requests AS \"Запросы\", response_bytes AS \"Байты\", http_ms AS \"HTTP, мс\", delay_ms AS \"Задержки, мс\", pause_ms AS \"Паузы назначено, мс\", products AS \"Товары\" FROM monitoring.night_store WHERE $__timeFilter(night::timestamp AT TIME ZONE 'Asia/Nicosia') AND  ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) ORDER BY night DESC, store",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 105
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

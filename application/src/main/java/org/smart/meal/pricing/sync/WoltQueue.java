@@ -44,9 +44,14 @@ class WoltQueue {
     /** Only the owner of the window lock can do this. No manual or METRO runs carry a wolt_night. */
     void recover(LocalDate night, Instant now) {
         jdbc.update("""
-                UPDATE scrape_run SET status = 'FAILED', failure_kind = 'INTERRUPTED',
-                    error = 'Interrupted Wolt attempt', finished_at = ?
-                WHERE wolt_night = ? AND status = 'RUNNING'""", now.atOffset(ZoneOffset.UTC), night);
+                WITH interrupted AS (
+                    UPDATE scrape_run SET status = 'FAILED', failure_kind = 'INTERRUPTED',
+                        error = 'Interrupted Wolt attempt', finished_at = ?
+                    WHERE wolt_night = ? AND status = 'RUNNING'
+                    RETURNING id, finished_at, error
+                )
+                INSERT INTO scrape_error(run_id, occurred_at, stage, kind, reason)
+                SELECT id, finished_at, 'RECOVERY', 'INTERRUPTED', error FROM interrupted""", now.atOffset(ZoneOffset.UTC), night);
     }
 
     List<WoltQueueItem> items(LocalDate night) {

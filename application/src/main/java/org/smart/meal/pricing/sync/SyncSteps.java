@@ -151,12 +151,6 @@ class SyncSteps {
         jdbc.update(REFRESH_SEEN, now, runId);
     }
 
-    int deleteSnapshotsBefore(OffsetDateTime threshold) {
-        return jdbc.update("""
-                DELETE FROM store_product_snapshot
-                WHERE run_id IN (SELECT id FROM scrape_run WHERE started_at < ?)""", threshold);
-    }
-
     /** A too long value of a source must not fail the whole run. */
     private static String cut(String value, int max) {
         return value == null || value.length() <= max ? value : value.substring(0, max);

@@ -40,6 +40,18 @@ spring:
 server:
   port: ${SMARTMEAL_PORT:8080}
 
+management:
+  server:
+    address: ${SMARTMEAL_MANAGEMENT_ADDRESS:127.0.0.1}
+    port: ${SMARTMEAL_MANAGEMENT_PORT:9091}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+
 smartmeal:
   catalog:
     import:

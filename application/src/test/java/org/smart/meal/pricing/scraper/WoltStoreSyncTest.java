@@ -64,7 +64,7 @@ class WoltStoreSyncTest {
 
     @BeforeEach
     void useRecordedCards() throws IOException {
-        when(http.get(any(URI.class), any())).thenAnswer(call -> {
+        when(http.get(any(URI.class), any(), any())).thenAnswer(call -> {
             URI uri = call.getArgument(0);
             boolean katholiki = uri.getPath().contains("sklavenitis-katholiki");
             if (uri.getHost().equals("wolt.com")) {
@@ -157,6 +157,13 @@ class WoltStoreSyncTest {
             var first = sync.sync(code);
             assertThat(first.status()).as(first.error()).isEqualTo(RunStatus.SUCCESS);
             assertThat(first.added()).isEqualTo(4);
+            var measured = jdbc.queryForMap("SELECT * FROM monitoring.runs WHERE run_id = ?", first.runId());
+            assertThat(measured).containsEntry("categories", 3).containsEntry("categories_done", 3)
+                    .containsEntry("pages", 4).containsEntry("unique_seen", 4).containsEntry("new_products", 4)
+                    .containsEntry("trigger_type", "MANUAL").containsEntry("source", "WOLT");
+            assertThat((int) measured.get("filtered")).isPositive();
+            assertThat((int) measured.get("received")).isEqualTo(4 + (int) measured.get("filtered")
+                    + (int) measured.get("duplicates"));
             assertThat(jdbc.queryForList("SELECT category FROM store_product_snapshot WHERE run_id = ?",
                     String.class, first.runId())).containsExactlyInAnyOrder(
                     "Drinks / 0% Beers & Mocktails", "Fruits", "Fruits", "Fruits");
@@ -247,7 +254,7 @@ class WoltStoreSyncTest {
         assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
         org.mockito.Mockito.doReturn("<script class='query-state' type='application/json'>{</script>")
                 .doThrow(new ScraperException(FailureKind.INTERRUPTED, "Interrupted"))
-                .when(http).get(any(URI.class), any());
+                .when(http).get(any(URI.class), any(), any());
         assertThat(sync.sync(KATHOLIKI).failureKind()).isEqualTo(FailureKind.PARSE);
         assertThat(sync.sync(KATHOLIKI).failureKind()).isEqualTo(FailureKind.INTERRUPTED);
         assertThat(jdbc.queryForObject("""
@@ -262,6 +269,11 @@ class WoltStoreSyncTest {
         assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
         assertThat(failed.failureKind()).isEqualTo(FailureKind.VALIDATION);
         assertThat(failed.error()).contains("Missing 1 Wolt cards in new");
+        assertThat(jdbc.queryForMap("SELECT * FROM monitoring.runs WHERE run_id = ?", failed.runId()))
+                .containsEntry("known_missing", 1).containsEntry("categories_pending", 3)
+                .containsEntry("pages", 1).containsEntry("catalog_size", null);
+        assertThat(jdbc.queryForMap("SELECT * FROM monitoring.errors WHERE run_id = ?", failed.runId()))
+                .containsEntry("stage", "COMPLETENESS").containsEntry("kind", "VALIDATION");
     }
 
     @ParameterizedTest

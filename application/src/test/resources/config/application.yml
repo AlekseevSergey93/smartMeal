@@ -2,6 +2,7 @@
 smartmeal:
   pricing:
     wolt-scheduling-enabled: false
+    cleanup-cron: "-"
     sync:
       # scheduled store syncs never call real sites from tests; tests call StoreSyncService directly
       cron: "-"

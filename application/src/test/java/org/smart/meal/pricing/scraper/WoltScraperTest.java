@@ -77,7 +77,7 @@ class WoltScraperTest {
     }
 
     private WoltScraper scraper(PricingHttpClient http) {
-        return new WoltScraper("WOLT_TEST", "test", (uri, deadline) -> http.get(uri), json, filter);
+        return new WoltScraper("WOLT_TEST", "test", (uri, deadline, stats) -> http.get(uri), json, filter);
     }
 
     private ObjectNode page(int number, int start, int end, String next) {

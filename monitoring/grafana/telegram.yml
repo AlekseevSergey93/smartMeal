@@ -1,0 +1,16 @@
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: smartmeal-telegram
+    receivers:
+      - uid: smartmeal-telegram
+        type: telegram
+        disableResolveMessage: false
+        settings:
+          bottoken: $TELEGRAM_TOKEN
+          chatid: "$SMARTMEAL_TELEGRAM_CHAT_ID"
+          parse_mode: None
+          message: |
+            SmartMeal · {{ if eq .Status "firing" }}Критическое событие{{ else }}Проблема устранена{{ end }}
+            {{ range .Alerts }}{{ or .Annotations.summary .Labels.alertname }}
+            {{ end }}

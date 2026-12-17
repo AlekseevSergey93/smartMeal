@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -60,13 +61,25 @@ public class MetroOffersScraper implements StoreScraper {
         return parse(http.get(OFFERS));
     }
 
+    @Override
+    public Catalogue catalogue(Instant deadline, AttemptStats stats) throws IOException {
+        String html = http.get(OFFERS, stats);
+        stats.stage(AttemptStats.Stage.PARSE);
+        return new Catalogue(parse(html, stats), null, false);
+    }
+
     /** Products of the offers page; fails when the embedded list is missing (the page layout changed). */
     List<ScrapedProduct> parse(String html) throws IOException {
+        return parse(html, new AttemptStats());
+    }
+
+    private List<ScrapedProduct> parse(String html, AttemptStats stats) throws IOException {
         Matcher offers = OFFERS_JSON.matcher(html);
         if (!offers.find()) {
             throw new IOException("window.METRO_OFFERS not found on " + OFFERS + ": the page layout changed");
         }
         JsonNode items = json.readTree(offers.group(1));
+        stats.page(items.size(), items.size());
         List<ScrapedProduct> products = new ArrayList<>(items.size());
         int skipped = 0;
         for (JsonNode item : items) {
@@ -78,6 +91,7 @@ public class MetroOffersScraper implements StoreScraper {
             product(item, category).ifPresent(products::add);
         }
         log.info("Store {}: skipped {} excluded offers", CODE, skipped);
+        stats.products(products.size(), skipped, 0);
         return products;
     }
 

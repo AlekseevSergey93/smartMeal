@@ -1,0 +1,472 @@
+{
+  "uid": "sm-errors",
+  "title": "Ошибки",
+  "tags": [
+    "smartmeal"
+  ],
+  "schemaVersion": 40,
+  "timezone": "Asia/Nicosia",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "source",
+        "label": "Источник",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT source FROM monitoring.errors ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT source FROM monitoring.errors ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "store",
+        "label": "Магазин",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT store FROM monitoring.errors ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT store FROM monitoring.errors ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "status",
+        "label": "Статус",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT status FROM monitoring.errors ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT status FROM monitoring.errors ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "smartmeal-db"
+        },
+        "name": "trigger_type",
+        "label": "Запуск",
+        "query": "SELECT '*' AS value UNION SELECT DISTINCT trigger_type FROM monitoring.errors ORDER BY 1",
+        "definition": "SELECT '*' AS value UNION SELECT DISTINCT trigger_type FROM monitoring.errors ORDER BY 1",
+        "refresh": 1,
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
+        "name": "run",
+        "label": "ID попытки",
+        "type": "textbox",
+        "current": {
+          "value": "",
+          "text": ""
+        },
+        "query": "",
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "smartmeal"
+      ],
+      "asDropdown": true,
+      "title": "SmartMeal",
+      "keepTime": true,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Всего",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) AS total FROM monitoring.errors WHERE $__timeFilter(occurred_at) AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Сеть",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) FILTER (WHERE kind='NETWORK') AS total FROM monitoring.errors WHERE $__timeFilter(occurred_at) AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "HTTP 429",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) FILTER (WHERE http_status=429) AS total FROM monitoring.errors WHERE $__timeFilter(occurred_at) AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Защита каталога",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) FILTER (WHERE kind='SANITY') AS total FROM monitoring.errors WHERE $__timeFilter(occurred_at) AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring})",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Причины по этапам",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT stage AS \"Этап\", kind AS \"Тип\", http_status AS \"HTTP\", count(*) AS \"События\", max(occurred_at) AS \"Последнее\" FROM monitoring.errors WHERE $__timeFilter(occurred_at) AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) GROUP BY stage, kind, http_status ORDER BY 4 DESC",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 105
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "События · нажмите на ID для просмотра попытки",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT occurred_at AS \"Время\", store AS \"Магазин\", stage AS \"Этап\", kind AS \"Тип\", http_status AS \"HTTP\", reason AS \"Причина\", wolt_attempt AS \"Попытка\", run_id::text AS \"ID\" FROM monitoring.errors WHERE $__timeFilter(occurred_at) AND  ('*' = ${source:sqlstring} OR source = ${source:sqlstring}) AND ('*' = ${store:sqlstring} OR store = ${store:sqlstring}) AND ('*' = ${status:sqlstring} OR status = ${status:sqlstring}) AND ('*' = ${trigger_type:sqlstring} OR trigger_type = ${trigger_type:sqlstring}) ORDER BY occurred_at DESC",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 110
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Открыть попытку",
+                    "url": "/d/sm-errors/errors?var-run=${__value.raw}&${__url_time_range}&viewPanel=7"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Причина"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 340
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "title": "Выбранная попытка",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT started_at AS \"Начало\", store AS \"Магазин\", status AS \"Статус\", trigger_type AS \"Запуск\", wolt_attempt AS \"Попытка\", wolt_window AS \"Окно\", duration_s AS \"Секунды\", requests AS \"Запросы\", response_bytes AS \"Байты\", pages AS \"Страницы\", received AS \"Карточки\", known_missing AS \"Пропуски\", failure_kind AS \"Причина\" FROM monitoring.runs WHERE run_id::text = ${run:sqlstring}",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 105
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

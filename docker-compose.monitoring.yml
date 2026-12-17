@@ -1,0 +1,98 @@
+# docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:${SMARTMEAL_DB_PORT:-5432}:5432"
+  redis:
+    ports: !override
+      - "127.0.0.1:${SMARTMEAL_REDIS_PORT:-6379}:6379"
+
+  application:
+    image: eclipse-temurin:21-jre
+    working_dir: /opt/smartmeal
+    entrypoint: ["/bin/sh", "-ec", "exec java -jar /opt/jars/*-SNAPSHOT.jar"]
+    volumes:
+      - ./application/build/libs:/opt/jars:ro
+      - ./application/data/images:/opt/smartmeal/data/images:ro
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/smart_meal
+      SMARTMEAL_REDIS_HOST: redis
+      SMARTMEAL_MANAGEMENT_ADDRESS: 0.0.0.0
+      SMARTMEAL_WOLT_SCHEDULING_ENABLED: ${SMARTMEAL_WOLT_SCHEDULING_ENABLED:-true}
+      SMARTMEAL_PRICING_CRON: "${SMARTMEAL_PRICING_CRON:-0 0 4 * * *}"
+      SMARTMEAL_ADMIN_EMAILS: ${SMARTMEAL_ADMIN_EMAILS:-}
+      SMARTMEAL_JWT_SECRET: ${SMARTMEAL_JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:${SMARTMEAL_PORT:-8080}:8080"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+
+  monitoring-role:
+    image: postgres:17
+    depends_on:
+      application: {condition: service_started}
+    environment:
+      PGHOST: postgres
+      PGUSER: smart_meal
+      PGDATABASE: smart_meal
+      PGPASSWORD: smart_meal
+    volumes:
+      - ./monitoring/grant.sh:/grant.sh:ro
+    secrets: [monitoring_password]
+    entrypoint: ["/bin/sh", "/grant.sh"]
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.13.5
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=${SMARTMEAL_PROMETHEUS_SIZE:-1GB}
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    ports:
+      - "127.0.0.1:${SMARTMEAL_GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      monitoring-role: {condition: service_completed_successfully}
+      prometheus: {condition: service_started}
+    entrypoint: ["/bin/sh", "/monitoring/start.sh"]
+    environment:
+      GF_PATHS_PROVISIONING: /tmp/provisioning
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/grafana_key
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      SMARTMEAL_TELEGRAM_CHAT_ID: ${SMARTMEAL_TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ./monitoring/grafana:/monitoring:ro
+      - grafana_data:/var/lib/grafana
+    secrets: [monitoring_password, grafana_password, grafana_key, telegram_bot_token]
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+secrets:
+  monitoring_password:
+    file: ./.secrets/monitoring_password
+  grafana_password:
+    file: ./.secrets/grafana_password
+  grafana_key:
+    file: ./.secrets/grafana_key
+  telegram_bot_token:
+    file: ${SMARTMEAL_TELEGRAM_TOKEN_FILE:-./.secrets/telegram_bot_token}

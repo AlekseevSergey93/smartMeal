@@ -59,6 +59,8 @@ class WoltSyncJobTest {
             new ScrapedProduct("item", "Milk", null, null, null, null, BigDecimal.TEN, null, null, null));
 
     @Autowired private WoltQueue queue;
+    @Autowired private RunStatistics statistics;
+    @Autowired private StatisticsCleanup cleanup;
     @Autowired private StoreSyncRunner runner;
     @Autowired private PricingProperties properties;
     @Autowired private WoltSource source;
@@ -114,6 +116,7 @@ class WoltSyncJobTest {
     @AfterEach
     void cleanUp() {
         jdbc.update("DELETE FROM scrape_run WHERE store_id IN (SELECT id FROM store WHERE code IN (?, ?))", A, B);
+        jdbc.update("DELETE FROM wolt_access_alert");
         jdbc.update("DELETE FROM wolt_queue");
         jdbc.update("DELETE FROM wolt_night");
         jdbc.update("DELETE FROM store_product WHERE store_id IN (SELECT id FROM store WHERE code IN (?, ?))", A, B);
@@ -122,7 +125,7 @@ class WoltSyncJobTest {
     }
 
     private WoltSyncJob job() {
-        return new WoltSyncJob(runner, properties, source, queue, locks, clock);
+        return new WoltSyncJob(runner, properties, source, queue, locks, clock, statistics);
     }
 
     @Test
@@ -162,11 +165,92 @@ class WoltSyncJobTest {
         assertThat(calls).containsExactly(A, B);
         assertThat(jdbc.queryForObject("SELECT failure_kind FROM scrape_run WHERE wolt_window = 'MAIN'", String.class))
                 .isEqualTo("INTERRUPTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM monitoring.errors WHERE stage = 'RECOVERY'",
+                Integer.class)).isOne();
         assertThat(jdbc.queryForList("SELECT wolt_attempt FROM scrape_run WHERE wolt_window = 'RETRY'", Integer.class))
                 .containsExactlyInAnyOrder(1, 2);
         now = RETRY.end(NIGHT);
         job().dispatch();
         assertSummary(2, 0, 0);
+    }
+
+    @Test
+    void nightIncludesWorkOfFailedAttemptsButCountsSuccessfulCataloguesOnlyOnce() {
+        loader = (code, deadline) -> {
+            if (code.equals(A) && deadline.equals(MAIN.end(NIGHT))) {
+                throw new ScraperException(FailureKind.NETWORK, "timeout");
+            }
+            return PRODUCTS;
+        };
+        job().dispatch();
+        now = RETRY.start(NIGHT);
+        job().dispatch();
+        runner.runNow(A);
+        jdbc.update("UPDATE scrape_run SET requests = 2, response_bytes = 125");
+        now = RETRY.end(NIGHT);
+        job().dispatch();
+        job().dispatch();
+        assertThat(jdbc.queryForMap("""
+                SELECT planned, succeeded, products::int, attempts::int, requests::int, response_bytes::int
+                FROM monitoring.nights WHERE night = ?""", NIGHT))
+                .containsEntry("planned", 2).containsEntry("succeeded", 2).containsEntry("products", 2)
+                .containsEntry("attempts", 3).containsEntry("requests", 6).containsEntry("response_bytes", 375);
+        assertThat(jdbc.queryForList("SELECT trigger_type FROM monitoring.runs", String.class))
+                .containsExactlyInAnyOrder("WOLT_NIGHT", "WOLT_NIGHT", "WOLT_NIGHT", "MANUAL");
+    }
+
+    @Test
+    void cleanupAfterFailedNightHonorsAllDeadlinesAndKeepsCurrentCatalogAndHistory() {
+        loader = (code, deadline) -> {
+            if (code.equals(B)) {
+                throw new ScraperException(FailureKind.NOT_FOUND, "404");
+            }
+            return PRODUCTS;
+        };
+        job().dispatch();
+        now = RETRY.end(NIGHT);
+        job().dispatch();
+        jdbc.update("INSERT INTO wolt_access_alert(occurred_at,http_status) VALUES (?,403)",
+                MAIN.start(NIGHT).atOffset(ZoneOffset.UTC));
+        now = MAIN.start(NIGHT.plusDays(14));
+        cleanup.clean();
+        assertThat(rows("store_product_snapshot")).isOne();
+        now = MAIN.start(NIGHT.plusDays(15));
+        cleanup.clean();
+        assertThat(rows("store_product_snapshot")).isZero();
+        assertThat(rows("scrape_error")).isOne();
+        now = MAIN.start(NIGHT.plusDays(31));
+        cleanup.clean();
+        assertThat(rows("scrape_error")).isZero();
+        assertThat(jdbc.queryForMap("SELECT error, failure_kind FROM scrape_run WHERE status = 'FAILED'"))
+                .containsEntry("error", null).containsEntry("failure_kind", "NOT_FOUND");
+        assertThat(rows("scrape_run")).isEqualTo(2);
+        assertThat(rows("wolt_access_alert")).isOne();
+        now = MAIN.start(NIGHT.plusDays(91));
+        cleanup.clean();
+        cleanup.clean();
+        for (String table : List.of("scrape_run", "wolt_queue", "wolt_night", "wolt_access_alert")) {
+            assertThat(rows(table)).as(table).isZero();
+        }
+        assertThat(rows("store_product")).isOne();
+        assertThat(rows("price_history")).isOne();
+    }
+
+    private int rows(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+
+    @Test
+    void criticalThresholdIsStrictAndIncludesUnstartedVenues() {
+        jdbc.update("""
+                INSERT INTO wolt_night(night, planned, succeeded, failed, unfinished, finished_at)
+                VALUES ((now() AT TIME ZONE 'Asia/Nicosia')::date, 10, 9, 0, 1, now())""");
+        assertThat(jdbc.queryForMap("SELECT * FROM monitoring.alerts"))
+                .containsEntry("incomplete", 0).containsEntry("unfinished", 1).containsEntry("failed", 0);
+        jdbc.update("UPDATE wolt_night SET succeeded = 8, failed = 1");
+        jdbc.update("UPDATE wolt_source_state SET blocked_status = 403");
+        assertThat(jdbc.queryForMap("SELECT * FROM monitoring.alerts"))
+                .containsEntry("incomplete", 1).containsEntry("failed", 1).containsEntry("blocked", 1);
     }
 
     @Test
@@ -268,7 +352,7 @@ class WoltSyncJobTest {
                 A.toLowerCase(Locale.ROOT), new PricingProperties.StoreSettings(true, "0 15 6 * * *"),
                 B.toLowerCase(Locale.ROOT), new PricingProperties.StoreSettings(true, "-")),
                 properties.http(), properties.matching());
-        var job = new WoltSyncJob(runner, settings, source, queue, locks, clock);
+        var job = new WoltSyncJob(runner, settings, source, queue, locks, clock, statistics);
         assertThat(job.dispatch()).isEqualTo(MAIN.end(NIGHT));
         var lock = locks.lock(new LockConfiguration(Instant.now(), "pricing-wolt-main",
                 Duration.ofMinutes(1), Duration.ZERO)).orElseThrow();
