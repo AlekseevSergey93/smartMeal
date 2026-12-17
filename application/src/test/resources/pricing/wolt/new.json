@@ -1,0 +1,12 @@
+{
+  "category": {"slug": "new"},
+  "metadata": {"page": 1, "next_page_token": null},
+  "categories": [
+    {"id": "cats", "item_ids": ["pet", "eb671ad2d3611eda2ded17e8"]},
+    {"id": "new", "item_ids": ["unassigned"]},
+    {"id": "wipes", "item_ids": ["wipe"]}
+  ],
+  "items": [
+    {"id": "pet"}, {"id": "eb671ad2d3611eda2ded17e8"}, {"id": "unassigned"}, {"id": "wipe"}
+  ]
+}

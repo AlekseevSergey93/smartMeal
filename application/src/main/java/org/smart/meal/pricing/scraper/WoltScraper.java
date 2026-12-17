@@ -77,7 +77,7 @@ final class WoltScraper implements StoreScraper {
         int skippedCards = 0;
         // Keep even excluded nodes in the index: collections can reference their IDs.
         for (Category category : categories.values()) {
-            if (filter.excluded(code, category.name())) {
+            if (!category.leaf() || filter.excluded(code, category.name())) {
                 skippedCategories++;
                 continue;
             }
@@ -99,15 +99,16 @@ final class WoltScraper implements StoreScraper {
         throw new IOException("Missing " + type + " for " + venue);
     }
 
-    private record Category(String slug, String name) {}
+    private record Category(String slug, String name, boolean leaf) {}
 
     private static void collectCategories(JsonNode nodes, String parent, Map<String, Category> categories)
             throws IOException {
         for (JsonNode node : nodes) {
             String name = parent + text(node, "name");
             String slug = text(node, "slug");
-            categories.putIfAbsent(text(node, "id"), new Category(slug, name));
-            collectCategories(array(node, "subcategories"), name + " / ", categories);
+            JsonNode children = array(node, "subcategories");
+            categories.putIfAbsent(text(node, "id"), new Category(slug, name, children.isEmpty()));
+            collectCategories(children, name + " / ", categories);
         }
     }
 
@@ -126,7 +127,8 @@ final class WoltScraper implements StoreScraper {
             JsonNode page = json.readTree(http.get(uri));
             JsonNode metadata = page.path("metadata");
             if (!slug.equals(page.path("category").path("slug").asText())
-                    || metadata.path("page").asInt() != pageNumber || !metadata.has("next_page_token")) {
+                    || !metadata.path("page").isIntegralNumber() || metadata.get("page").asLong() != pageNumber
+                    || !metadata.has("next_page_token")) {
                 throw new IOException("Unexpected Wolt category response for " + slug + " page " + pageNumber);
             }
             skipped += readItems(page, category, categories, products);
@@ -146,6 +148,9 @@ final class WoltScraper implements StoreScraper {
         for (JsonNode group : array(page, "categories")) {
             Category department = categories.getOrDefault(text(group, "id"), category);
             for (JsonNode id : array(group, "item_ids")) {
+                if (!id.isTextual() || id.asText().isBlank()) {
+                    throw new IOException("Invalid Wolt item ID in " + category.slug());
+                }
                 expected.merge(id.asText(), department, (first, next) -> admissible(first) ? first : next);
             }
         }
@@ -189,7 +194,8 @@ final class WoltScraper implements StoreScraper {
             pack = PackParser.parse(item.path("unit_info").asText("")).or(() -> PackParser.parse(name)).orElse(null);
         }
         boolean promo = was != null && was.compareTo(now) > 0;
-        if (!item.has("disabled_info") || !item.path("is_wolt_plus_only").isBoolean()) {
+        if (!item.has("disabled_info") || !item.path("is_wolt_plus_only").isBoolean()
+                || (item.hasNonNull("purchasable_balance") && !item.get("purchasable_balance").isNumber())) {
             throw new IOException("Missing Wolt availability fields for " + id);
         }
         boolean available = !item.hasNonNull("disabled_info") && !item.get("is_wolt_plus_only").booleanValue()

@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.optimization.domain.CartOptimizer;
@@ -53,7 +55,9 @@ class WoltStoreSyncTest {
 
     private String expectedVenue;
     private boolean missingExcludedCard;
-    private boolean incomplete;
+    private enum Defect { MISSING_CARD, WRONG_PAGE, REPEATED_TOKEN, MISSING_TOKEN, WRONG_CATEGORY }
+
+    private Defect defect;
     private boolean soldOut;
 
     @BeforeEach
@@ -83,7 +87,7 @@ class WoltStoreSyncTest {
                           {"id":"spirits","slug":"spirits","name":"Alcoholic Beverages","subcategories":[]},
                           {"id":"zero","slug":"zero","name":"0%% Beers & Mocktails","subcategories":[]}]},
                         {"id":"ff40b3fe5f932d375a188380","slug":"fruits-10","name":"Fruits","subcategories":[]}]}}}]}</script>
-                        """.formatted(venue, incomplete ? 9999 : (katholiki ? 400 : 800), venue);
+                        """.formatted(venue, defect != null ? 9999 : (katholiki ? 400 : 800), venue);
             }
             if (expectedVenue != null) {
                 assertThat(uri.getPath()).contains("/venues/slug/" + expectedVenue + "/assortment/");
@@ -91,33 +95,21 @@ class WoltStoreSyncTest {
             // Every other request (including the excluded departments and their children) fails the test.
             String slug = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1);
             if (slug.equals("new")) {
-                return """
-                        {"category":{"slug":"new"},"metadata":{"page":1,"next_page_token":null},
-                         "categories":[{"id":"cats","item_ids":["pet","%s"]},
-                                       {"id":"new","item_ids":["unassigned"]},
-                                       {"id":"wipes","item_ids":[%s]}],
-                         "items":[{"id":"pet"},{"id":"%s"},{"id":"unassigned"},{"id":"wipe"}]}
-                        """.formatted(BERRY, missingExcludedCard ? "\"wipe\",\"absent\"" : "\"wipe\"", BERRY);
+                ObjectNode mixed = fixture("new.json");
+                if (missingExcludedCard) {
+                    ((ObjectNode) mixed.get("categories").get(2)).withArray("item_ids").add("absent");
+                }
+                return mixed.toString();
             }
-            if (slug.equals("drinks") || slug.equals("zero")) {
-                return """
-                        {"category":{"slug":"%s"},"metadata":{"page":1,"next_page_token":null},
-                         "categories":[{"id":"milk","item_ids":["formula"]},{"id":"beer","item_ids":["lager"]},
-                                       {"id":"zero","item_ids":["mocktail"]}],
-                         "items":[{"id":"formula"},{"id":"lager"},{"id":"mocktail","name":"Mocktail","price":150,
-                                   "disabled_info":null,"is_wolt_plus_only":false}]}
-                        """.formatted(slug);
+            if (slug.equals("zero")) {
+                return fixture("zero.json").toString();
             }
             assertThat(uri.getPath()).endsWith("/assortment/categories/slug/fruits-10");
             boolean first = uri.getRawQuery().equals("language=en");
             if (!first) {
                 assertThat(uri.getRawQuery()).isEqualTo("language=en&page_token=next%2B%2F%3D");
             }
-            String file = "/pricing/wolt/fruits-" + (first ? 1 : 2) + ".json";
-            ObjectNode page;
-            try (var stream = getClass().getResourceAsStream(file)) {
-                page = (ObjectNode) json.readTree(stream);
-            }
+            ObjectNode page = fixture(first ? "fruits-1.json" : "fruits-2.json");
             if (first) {
                 ObjectNode berry = (ObjectNode) page.path("items").get(0);
                 berry.put("price", katholiki ? 265 : 350);
@@ -126,11 +118,24 @@ class WoltStoreSyncTest {
                 if (soldOut) {
                     berry.put("purchasable_balance", 0);
                 }
-            } else if (incomplete) {
-                page.withArray("items").removeAll();
+            } else if (defect != null) {
+                ObjectNode metadata = (ObjectNode) page.get("metadata");
+                switch (defect) {
+                    case MISSING_CARD -> page.withArray("items").removeAll();
+                    case WRONG_PAGE -> metadata.put("page", 3);
+                    case REPEATED_TOKEN -> metadata.put("next_page_token", "next+/=");
+                    case MISSING_TOKEN -> metadata.remove("next_page_token");
+                    case WRONG_CATEGORY -> ((ObjectNode) page.get("category")).put("slug", "another");
+                }
             }
             return page.toString();
         });
+    }
+
+    private ObjectNode fixture(String name) throws IOException {
+        try (var stream = getClass().getResourceAsStream("/pricing/wolt/" + name)) {
+            return (ObjectNode) json.readTree(stream);
+        }
     }
 
     @AfterEach
@@ -227,17 +232,20 @@ class WoltStoreSyncTest {
         assertThat(failed.error()).contains("Missing 1 Wolt cards in new");
     }
 
-    @Test
-    void incompleteLastPagePreservesPricesStockAndMinimum() {
+    @ParameterizedTest
+    @EnumSource(Defect.class)
+    void incompleteLastPagePreservesPricesStockAndMinimum(Defect defect) {
         assertThat(sync.sync(KATHOLIKI).status()).isEqualTo(RunStatus.SUCCESS);
-        incomplete = true;
+        this.defect = defect;
         soldOut = true;
         var failed = sync.sync(KATHOLIKI);
         assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
-        assertThat(failed.error()).contains("Missing", "cards");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM store_product_snapshot WHERE run_id = ?",
+                Integer.class, failed.runId())).isZero();
         assertThat(jdbc.queryForObject("""
                 SELECT s.min_order FROM store s JOIN store_product p ON p.store_id = s.id
-                WHERE s.code = ? AND p.external_id = ? AND p.available AND p.promo_price = 2.65""",
+                WHERE s.code = ? AND p.external_id = ? AND p.available AND p.promo_price = 2.65
+                  AND p.regular_price = 4 AND p.pack_qty = 125 AND p.pack_unit = 'G' AND p.promo_until = DATE '2099-12-31'""",
                 BigDecimal.class, KATHOLIKI, BERRY)).isEqualByComparingTo("4.00");
     }
 }

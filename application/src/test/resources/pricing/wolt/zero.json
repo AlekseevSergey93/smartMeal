@@ -1,0 +1,13 @@
+{
+  "category": {"slug": "zero"},
+  "metadata": {"page": 1, "next_page_token": null},
+  "categories": [
+    {"id": "milk", "item_ids": ["formula"]},
+    {"id": "beer", "item_ids": ["lager"]},
+    {"id": "zero", "item_ids": ["mocktail"]}
+  ],
+  "items": [
+    {"id": "formula"}, {"id": "lager"},
+    {"id": "mocktail", "name": "Mocktail", "price": 150, "disabled_info": null, "is_wolt_plus_only": false}
+  ]
+}
