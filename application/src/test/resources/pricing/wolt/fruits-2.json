@@ -1,0 +1,66 @@
+{
+  "category": {
+    "slug": "fruits-10"
+  },
+  "metadata": {
+    "page": 2,
+    "next_page_token": null
+  },
+  "categories": [
+    {
+      "id": "ff40b3fe5f932d375a188380",
+      "item_ids": [
+        "0e456ba8e6d52470554f9a8f",
+        "7845fdecda657433153f6abc"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "0e456ba8e6d52470554f9a8f",
+      "name": "Pineapple 4470",
+      "price": 185,
+      "original_price": null,
+      "unit_info": null,
+      "unit_price": {
+        "base": 1,
+        "original_price": null,
+        "original_net_price": null,
+        "price": 185,
+        "net_price": null,
+        "unit": "kilogram"
+      },
+      "sell_by_weight_config": {
+        "grams_per_step": 1500,
+        "input_type": "grams",
+        "price_per_kg": 185,
+        "net_price_per_kg": null
+      },
+      "disabled_info": null,
+      "purchasable_balance": null,
+      "is_wolt_plus_only": false
+    },
+    {
+      "id": "7845fdecda657433153f6abc",
+      "name": "Greek Strawberries Pre Packed 500g 4294",
+      "price": 698,
+      "original_price": null,
+      "unit_info": "500 g",
+      "unit_price": {
+        "base": 1,
+        "original_price": null,
+        "original_net_price": null,
+        "price": 1396,
+        "net_price": null,
+        "unit": "kilogram"
+      },
+      "sell_by_weight_config": null,
+      "disabled_info": {
+        "disable_text": "Sold out",
+        "disable_reason": null
+      },
+      "purchasable_balance": 0,
+      "is_wolt_plus_only": false
+    }
+  ]
+}

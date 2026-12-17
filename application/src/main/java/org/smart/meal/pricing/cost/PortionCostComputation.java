@@ -37,7 +37,7 @@ public class PortionCostComputation {
             FROM store_product p
             JOIN store s ON s.id = p.store_id
             WHERE s.enabled
-              AND NOT p.is_deleted
+              AND NOT p.is_deleted AND p.available
               AND p.ingredient_id IS NOT NULL
               AND p.match_status IN ('AUTO', 'CONFIRMED')
             """;

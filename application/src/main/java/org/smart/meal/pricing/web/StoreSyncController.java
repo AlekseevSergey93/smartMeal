@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Store synchronization on demand (administrators only, see SecurityConfig). Synchronous: the response is the
- * outcome of the run; a sync takes from seconds to a minute (rate-limited requests to the source).
+ * outcome of the run; duration depends on the number of rate-limited catalogue pages.
  */
 @RestController
 @RequestMapping("/api/v1/admin/pricing/stores")

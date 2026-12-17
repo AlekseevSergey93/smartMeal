@@ -1,0 +1,219 @@
+package org.smart.meal.pricing.scraper;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
+import org.smart.meal.pricing.domain.Pack;
+import org.smart.meal.pricing.domain.PackParser;
+import org.smart.meal.pricing.domain.PackUnit;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.URI;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+final class WoltScraper implements StoreScraper {
+
+    private static final String API = "https://consumer-api.wolt.com/consumer-api/consumer-assortment/v1/venues/slug/";
+    private final String code;
+    private final String venue;
+    private final URI home;
+    private final PricingHttpClient http;
+    private final ObjectMapper json;
+
+    WoltScraper(String branch, PricingHttpClient http, ObjectMapper json) {
+        this.code = "SKLAVENITIS_WOLT_" + branch.toUpperCase(Locale.ROOT);
+        this.venue = "sklavenitis-" + branch;
+        this.home = URI.create("https://wolt.com/en/cyp/limassol/venue/" + venue);
+        this.http = http;
+        this.json = json;
+    }
+
+    @Override
+    public String storeCode() {
+        return code;
+    }
+
+    @Override
+    public List<ScrapedProduct> scrape() throws IOException {
+        return catalogue().products();
+    }
+
+    @Override
+    public Catalogue catalogue() throws IOException {
+        Element state = Jsoup.parse(http.get(home)).selectFirst("script.query-state[type=application/json]");
+        if (state == null) {
+            throw new IOException("Missing Wolt query state for " + venue);
+        }
+        JsonNode queries = array(json.readTree(state.data()), "queries");
+        JsonNode details = query(queries, "venue", "static");
+        if (!"EUR".equals(details.path("venue").path("currency").asText())) {
+            throw new IOException("Unknown Wolt currency for " + venue);
+        }
+        BigDecimal minimum = cents(details, "order_minimum");
+        Map<String, Category> categories = new LinkedHashMap<>();
+        collectCategories(array(query(queries, "venue-assortment", "category-listing"), "categories"), "", categories);
+        if (categories.isEmpty()) {
+            throw new IOException("Empty Wolt category tree for " + venue);
+        }
+        Map<String, ScrapedProduct> products = new LinkedHashMap<>();
+        for (Category category : categories.values()) {
+            readCategory(category, categories, products);
+        }
+        return new Catalogue(List.copyOf(products.values()), minimum);
+    }
+
+    private JsonNode query(JsonNode queries, String group, String type) throws IOException {
+        for (JsonNode query : queries) {
+            JsonNode key = query.path("queryKey");
+            if (group.equals(key.path(0).asText()) && type.equals(key.path(1).asText())
+                    && venue.equals(key.path(2).asText())) {
+                return query.path("state").path("data");
+            }
+        }
+        throw new IOException("Missing " + type + " for " + venue);
+    }
+
+    private record Category(String slug, String name) {}
+
+    private static void collectCategories(JsonNode nodes, String parent, Map<String, Category> categories)
+            throws IOException {
+        for (JsonNode node : nodes) {
+            String name = parent + text(node, "name");
+            String slug = text(node, "slug");
+            categories.putIfAbsent(text(node, "id"), new Category(slug, name));
+            collectCategories(array(node, "subcategories"), name + " / ", categories);
+        }
+    }
+
+    private void readCategory(Category category, Map<String, Category> categories, Map<String, ScrapedProduct> products)
+            throws IOException {
+        String slug = category.slug();
+        Set<String> tokens = new HashSet<>();
+        String token = null;
+        int pageNumber = 1;
+        do {
+            UriComponentsBuilder url = UriComponentsBuilder.fromUriString(API + venue)
+                    .pathSegment("assortment", "categories", "slug", "{slug}").queryParam("language", "en");
+            URI uri = token == null ? url.encode().buildAndExpand(slug).toUri()
+                    : url.queryParam("page_token", "{token}").encode().buildAndExpand(slug, token).toUri();
+            JsonNode page = json.readTree(http.get(uri));
+            JsonNode metadata = page.path("metadata");
+            if (!slug.equals(page.path("category").path("slug").asText())
+                    || metadata.path("page").asInt() != pageNumber || !metadata.has("next_page_token")) {
+                throw new IOException("Unexpected Wolt category response for " + slug + " page " + pageNumber);
+            }
+            readItems(page, category, categories, products);
+            token = metadata.get("next_page_token").isNull() ? null : text(metadata, "next_page_token");
+            if (token != null && !tokens.add(token)) {
+                throw new IOException("Repeated page token for " + slug);
+            }
+            pageNumber++;
+        } while (token != null);
+    }
+
+    private void readItems(JsonNode page, Category category, Map<String, Category> categories,
+                           Map<String, ScrapedProduct> products) throws IOException {
+        // Collections such as Fasting Favourites group cards by the underlying grocery department.
+        Map<String, Category> expected = new HashMap<>();
+        for (JsonNode group : array(page, "categories")) {
+            Category department = categories.getOrDefault(text(group, "id"), category);
+            for (JsonNode id : array(group, "item_ids")) {
+                expected.putIfAbsent(id.asText(), department);
+            }
+        }
+        for (JsonNode item : array(page, "items")) {
+            String id = text(item, "id");
+            Category department = expected.remove(id);
+            if (!products.containsKey(id)) {
+                products.put(id, product(item, id, department == null ? category.name() : department.name()));
+            }
+        }
+        if (!expected.isEmpty()) {
+            throw new IOException("Missing " + expected.size() + " Wolt cards in " + category.slug());
+        }
+    }
+
+    private ScrapedProduct product(JsonNode item, String id, String category) throws IOException {
+        String name = text(item, "name");
+        BigDecimal now = cents(item, "price");
+        BigDecimal was = item.hasNonNull("original_price") ? cents(item, "original_price") : null;
+        Pack pack;
+        if (item.hasNonNull("sell_by_weight_config")) {
+            JsonNode weight = item.get("sell_by_weight_config");
+            BigDecimal grams = positive(weight, "grams_per_step");
+            pack = new Pack(grams, PackUnit.G);
+            now = stepPrice(cents(weight, "price_per_kg"), grams);
+            if (was != null) {
+                was = stepPrice(was, grams);
+            }
+        } else {
+            pack = PackParser.parse(item.path("unit_info").asText("")).or(() -> PackParser.parse(name)).orElse(null);
+        }
+        boolean promo = was != null && was.compareTo(now) > 0;
+        if (!item.has("disabled_info") || !item.path("is_wolt_plus_only").isBoolean()) {
+            throw new IOException("Missing Wolt availability fields for " + id);
+        }
+        boolean available = !item.hasNonNull("disabled_info") && !item.get("is_wolt_plus_only").booleanValue()
+                && (!item.hasNonNull("purchasable_balance") || item.get("purchasable_balance").asDouble() > 0);
+        String url = UriComponentsBuilder.fromUri(home).pathSegment("item-itemid-{id}").encode().buildAndExpand(id)
+                .toUriString();
+        return new ScrapedProduct(id, name, null, category, url, pack, promo ? was : now, promo ? now : null,
+                null, promo ? promoUntil(item) : null, available);
+    }
+
+    private static LocalDate promoUntil(JsonNode item) {
+        String end = item.path("item_price_discount_validity_period").path("end_date").asText(null);
+        if (end == null) {
+            return null;
+        }
+        if (end.length() == 10) {
+            return LocalDate.parse(end);
+        }
+        return OffsetDateTime.parse(end).atZoneSameInstant(ZoneId.of("Asia/Nicosia")).toLocalDate();
+    }
+
+    private static BigDecimal stepPrice(BigDecimal perKg, BigDecimal grams) {
+        return perKg.multiply(grams).movePointLeft(3).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static JsonNode array(JsonNode node, String field) throws IOException {
+        if (node == null || !node.path(field).isArray()) {
+            throw new IOException("Missing Wolt array " + field);
+        }
+        return node.get(field);
+    }
+
+    private static String text(JsonNode node, String field) throws IOException {
+        if (!node.path(field).isTextual() || node.get(field).asText().isBlank()) {
+            throw new IOException("Missing Wolt field " + field);
+        }
+        return node.get(field).asText();
+    }
+
+    private static BigDecimal cents(JsonNode node, String field) throws IOException {
+        if (!node.path(field).isIntegralNumber() || node.get(field).decimalValue().signum() < 0) {
+            throw new IOException("Invalid Wolt amount " + field);
+        }
+        return node.get(field).decimalValue().movePointLeft(2);
+    }
+
+    private static BigDecimal positive(JsonNode node, String field) throws IOException {
+        if (!node.path(field).isNumber() || node.get(field).decimalValue().signum() <= 0) {
+            throw new IOException("Invalid Wolt quantity " + field);
+        }
+        return node.get(field).decimalValue();
+    }
+}

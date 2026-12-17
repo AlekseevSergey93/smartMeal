@@ -1,6 +1,7 @@
 package org.smart.meal.pricing.scraper;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -17,4 +18,15 @@ public interface StoreScraper {
      * would mark the missing products as deleted (the sanity check only limits the damage).
      */
     List<ScrapedProduct> scrape() throws IOException;
+
+    default Catalogue catalogue() throws IOException {
+        return new Catalogue(scrape(), null);
+    }
+
+    /** Minimum in EUR when supplied by the source, otherwise retain the store configuration. */
+    record Catalogue(List<ScrapedProduct> products, BigDecimal minimumOrder) {
+        public Catalogue {
+            products = List.copyOf(products);
+        }
+    }
 }

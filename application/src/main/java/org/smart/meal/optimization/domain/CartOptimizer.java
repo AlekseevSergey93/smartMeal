@@ -160,8 +160,10 @@ public final class CartOptimizer {
         if (!store.online()) {
             return visitPenalty;
         }
-        boolean free = store.deliveryFee() == null
-                || store.freeDeliveryFrom() != null && goods.compareTo(store.freeDeliveryFrom()) >= 0;
+        if (store.feesExcluded() || store.deliveryFee() == null) {
+            return BigDecimal.ZERO;
+        }
+        boolean free = store.freeDeliveryFrom() != null && goods.compareTo(store.freeDeliveryFrom()) >= 0;
         return free ? BigDecimal.ZERO : store.deliveryFee();
     }
 

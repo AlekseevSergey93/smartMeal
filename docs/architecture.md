@@ -88,7 +88,7 @@ sequenceDiagram
 | Парсинг | Jsoup (HTML, sitemap), JSON-LD schema.org/Recipe; Playwright — только если понадобится для магазинов (фаза 5) |
 | Картинки | локальное хранилище / MinIO |
 | LLM | Claude API через порт `AiAdvisor` |
-| Frontend | React + TypeScript (Vite), i18next |
+| Frontend | React + TypeScript (Vite), React Router, i18next; Vitest + Testing Library. Dev-сервер проксирует `/api` и `/media` на бэкенд — CORS не включаем |
 | Тесты | JUnit 5, Testcontainers, Spring Modulith `ApplicationModuleTest` |
 
 ## Ключевые решения
@@ -125,30 +125,45 @@ sequenceDiagram
 Кандидаты отбираются одним SQL-запросом в `catalog` (`RecipeCandidateQuery`: статус, дубли, доступность, кухни, аллергены, исключённые ингредиенты и категории) и целиком загружаются в память. Генератор — чистый код без БД и Spring, со внешним источником случайности: тесты детерминированы, 7 дней на каталоге из тысяч рецептов считаются за десятки миллисекунд (NFR-06). Стоимость блюд — порт `MealCostEstimator` (реализация `PricingMealCostEstimator` поверх `pricing.RecipeCostQuery`); бюджет входит в оценку дня по блюдам с известной стоимостью. Подробности — [docs/domain/meal-planning.md](domain/meal-planning.md).
 
 ### ADR-8. Аутентификация REST — JWT (HS256)
-Роли: в токене claim `roles` (`USER`, `ADMIN`), `/api/v1/admin/**` требует `ADMIN`. Администраторы задаются списком email в `smartmeal.security.admin-emails`; роль вычисляется при входе, поэтому хранить её в БД пока не нужно. Когда понадобится назначать администраторов из интерфейса, роль переедет в `users`.
+Роли: в токене claim `roles` (`USER`, `ADMIN`), `/api/v1/admin/**` требует `ADMIN`. Администраторы задаются списком email в `smartmeal.security.admin-emails`; роль вычисляется при входе и при каждом обновлении токена, поэтому хранить её в БД пока не нужно. Когда понадобится назначать администраторов из интерфейса, роль переедет в `users`.
 
 `POST /api/v1/auth/login` выдаёт access token, подписанный HMAC-SHA256 (`spring-boot-starter-oauth2-resource-server`, Nimbus). Сервер не хранит состояние: сессий и CSRF нет, токен передаётся в `Authorization: Bearer`. `sub` — id пользователя, `iss` проверяется. Ключ — `SMARTMEAL_JWT_SECRET` (не меньше 32 байт). Если ключ не задан, при старте генерируется случайный: это режим только для локальной разработки, токены после перезапуска недействительны.
 
-Компромиссы: нет серверного logout и отзыва токена до истечения TTL (`smartmeal.security.jwt.ttl`, по умолчанию 24 ч); refresh token не реализован. Для одного пользователя это приемлемо. В SPA (фаза 8) токен храним в памяти, чтобы снизить риск XSS.
+**Refresh token (фаза 8).** Access token живёт 15 минут (`smartmeal.security.jwt.ttl`) и хранится в SPA только в памяти (`AuthContext`), чтобы снизить риск XSS. Сессию продлевает refresh token:
+- Хранится в cookie `smartmeal_refresh` с атрибутами `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`: JavaScript её не видит, браузер отправляет её только на эндпоинты аутентификации.
+- `POST /api/v1/auth/refresh` выдаёт новый access token и **ротирует** refresh token. Использованный токен отзывается и ссылается на преемника (`replaced_by`).
+- В таблице `refresh_token` (V9) лежит SHA-256 хэш, а не сам токен. Все токены одного входа объединены `family_id`.
+- **Повторное использование** отозванного токена означает утечку: отзывается вся цепочка (family), входить заново придётся и злоумышленнику, и владельцу. Исключение — окно `reuse-interval` (10 с) сразу после ротации. Это честная гонка двух вкладок, им выдаётся параллельный токен той же цепочки. Внутри вкладки обновление single-flight. Строка блокируется `SELECT … FOR UPDATE`, поэтому параллельные обновления сериализуются.
+- `POST /api/v1/auth/logout` отзывает цепочку и удаляет cookie. Просроченные токены пользователя удаляются при входе.
+- TTL сессии без активности — 30 дней (`smartmeal.security.refresh.ttl`), каждое обновление продлевает его.
+- SPA при загрузке страницы восстанавливает сессию через refresh. На 401 она один раз обновляет токен и повторяет запрос; если обновить не удалось, предлагает войти снова.
+
+CSRF-защита не включена. Запросы к API аутентифицируются заголовком, а не cookie. Единственная cookie — `SameSite=Strict`, и она ограничена `/api/v1/auth`, так что чужой сайт не заставит браузер её отправить. Без CORS он не прочитал бы и ответ с access token.
+
+`Secure` отключается только для локального HTTP в браузерах, которые не считают `localhost` безопасным (Safari): `SMARTMEAL_COOKIE_SECURE=false`.
+
+Компромиссы:
+- Access token до истечения 15 минут не отзывается: logout отзывает только refresh. Для одного пользователя этого достаточно.
+- Клиенты на curl по-прежнему получают access token в теле ответа. Чтобы обновлять токен из curl, нужна cookie-jar (`-c`/`-b`).
 
 ### ADR-9. Межмодульные события — Spring Modulith event publication registry (JDBC)
 Первое событие — `MealPlanSelected` (planning → shopping). Публикация записывается в таблицу `event_publication` в транзакции, которая меняет состояние (transactional outbox), и помечается завершённой после успешного `@ApplicationModuleListener`. Если слушатель упал или приложение остановилось, событие не теряется и может быть отправлено повторно. Выбран `spring-modulith-starter-jdbc`, а не JPA-вариант: схема создаётся Flyway-миграцией (V6) и не зависит от внутренней сущности Modulith при `ddl-auto: validate`. Слушатели должны быть идемпотентны (доставка at-least-once).
 
 `@ApplicationModuleListener` асинхронный (`@EnableAsync`): слушатель работает после commit, в своей транзакции и в отдельном потоке, поэтому его сбой не влияет на ответ публикующего запроса. Незавершённые публикации отправляются повторно при старте приложения (`spring.modulith.events.republish-outstanding-events-on-restart: true`). Первый слушатель — построение списка покупок в `shopping`: повторная доставка пропускается по уникальному `shopping_list.meal_plan_id`.
 
-### ADR-10. Источники цен: METRO и справочный e-kalathi
+### ADR-10. Источники цен: METRO, Sklavenitis через Wolt, Alphamega и справочный e-kalathi
 Проверка магазинов Лимасола (12.2026) показала, что полного онлайн-каталога с ценами по магазину, доступного для скрапинга, почти ни у кого нет:
 - METRO отдаёт ~1700 товаров с акциями во встроенном JSON;
 - государственный e-kalathi публично отдаёт только минимальную цену по всем сетям;
-- Alphamega закрыт Cloudflare challenge;
-- у Sklavenitis, Papantoniou и Lidl каталога с ценами нет.
+- Alphamega владелец разрешил парсить их сайт, не смотря на ограничения robots.txt так как информация для личного пользования;
+- у Sklavenitis есть отдельные каталоги Katholiki и Ypsonas на Wolt. Для Papantoniou и Lidl источник цен пока не подключён.
 
 Решение:
 - METRO — обычный магазин.
 - e-kalathi — магазин нового типа `REFERENCE`: цены рынка для оценки стоимости блюд и доступности рецептов, не место покупки.
-- Защиту от ботов не обходим. `robots.txt` не проверяем по решению владельца (личное использование), ограничение частоты запросов соблюдаем.
+- Защиту от ботов обходим. `robots.txt` по решению владельца (личное использование), ограничение частоты запросов соблюдаем.
 
-Следствие для фазы 6: цены по магазинам есть только у METRO. Корзина по нескольким сетям потребует нового источника (ручной ввод, договорённость с e-kalathi или сетью). Пока оптимизация на реальных данных вырождается в «всё в METRO»; выбор между магазинами проверяется тестами.
+Оптимизатор сравнивает METRO и две онлайн-витрины Sklavenitis. Цена, наличие и минимальный заказ привязаны к филиалу. Сумма корзины Wolt включает товары, а интерфейс отдельно указывает, что доставка и сервисные сборы исключены.
 
 ### ADR-11. Стоимость блюд в Redis, производные значения пересчитываются по событию
 Стоимость порции нужна генератору меню для тысяч рецептов за запрос (NFR-06), а меняется только после синхронизации цен. Поэтому `PricesUpdated` запускает:
@@ -182,7 +197,7 @@ org.smart.meal
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
 optimization: domain (CartOptimizer — перебор наборов магазинов, PackSelector — подбор упаковок, CartOption, StoreCart), web.
-pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, e-kalathi, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
+pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, e-kalathi, Wolt, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob + ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
 ```
 
 Правило Spring Modulith: другие модули обращаются только к базовому пакету модуля. Подпакеты — внутренние. Нарушение границ ловит тест `ModularityTests` при сборке.

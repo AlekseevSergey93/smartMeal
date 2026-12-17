@@ -46,7 +46,7 @@ flowchart TD
 
 - Backend: Java 21, Spring Boot 3.5, Spring Modulith, Spring Data JPA, Flyway, PostgreSQL 17, Redis
 - Импорт и парсинг: Jsoup, JSON-LD schema.org/Recipe; USDA FoodData Central для нутриентов
-- Frontend: React + TypeScript (Vite), i18next
+- Frontend: React 19 + TypeScript (Vite), React Router, i18next; тесты — Vitest + Testing Library
 - Тесты: JUnit 5, Testcontainers
 
 ## Запуск (локально)
@@ -64,6 +64,20 @@ docker compose up -d
 ./gradlew :application:bootRun
 ```
 
+## Web-клиент
+
+SPA в `web/` (Vite + React + TypeScript, i18next RU/EN). Нужен Node.js 20+. Dev-сервер проксирует `/api` и `/media` на бэкенд (`SMARTMEAL_PORT` или `SMARTMEAL_API_URL`), поэтому CORS не нужен:
+
+```bash
+cd web
+npm ci
+npm run dev        # http://localhost:5173 (порт — SMARTMEAL_WEB_PORT)
+npm test           # Vitest + Testing Library
+npm run build      # проверка типов и сборка в web/dist
+```
+
+Access token хранится только в памяти вкладки, сессию продлевает refresh token в HttpOnly cookie (ADR-8): после перезагрузки страницы вход сохраняется. Cookie помечена `Secure`; Chrome и Firefox принимают её на `http://localhost`, для Safari при локальной разработке запустите бэкенд с `SMARTMEAL_COOKIE_SECURE=false`. Тексты интерфейса — `web/src/i18n/{en,ru}.ts`, данные переводит сервер по `Accept-Language`.
+
 ## Аутентификация
 
 REST защищён JWT. Регистрация, вход и чтение каталога доступны без токена, остальное требует `Authorization: Bearer <token>`:
@@ -72,8 +86,9 @@ REST защищён JWT. Регистрация, вход и чтение кат
 export SMARTMEAL_JWT_SECRET=$(openssl rand -base64 48)   # без ключа токены не переживают перезапуск
 curl -X POST localhost:8080/api/v1/users -H 'Content-Type: application/json' \
   -d '{"email":"me@example.com","password":"secret-password","locale":"ru"}'
-curl -X POST localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"me@example.com","password":"secret-password"}'      # → {"accessToken": "...", ...}
+curl -c cookies.txt -X POST localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"secret-password"}'      # → {"accessToken": "...", ...} + cookie
+curl -b cookies.txt -c cookies.txt -X POST localhost:8080/api/v1/auth/refresh   # новый access token (живёт 15 мин)
 curl localhost:8080/api/v1/me/daily-target -H "Authorization: Bearer $TOKEN"
 ```
 

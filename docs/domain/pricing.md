@@ -2,8 +2,9 @@
 
 ## Сущности
 
-**`store`**: id, code, name, type, locale, base_url, delivery_fee, free_delivery_from, min_order, enabled.
+**`store`**: id, code, name, type, locale, base_url, delivery_fee, free_delivery_from, min_order, fees_excluded, enabled.
 - `type`: `ONLINE`, `OFFLINE` или `REFERENCE`. `REFERENCE` — справочный источник цен по рынку Кипра (e-kalathi). Он участвует в оценке стоимости блюд и доступности рецептов, но это не магазин, где покупают: в оптимизации корзины (фаза 6) его не учитываем.
+- `fees_excluded` у витрин Wolt означает, что сумма и экономия в варианте корзины приведены без доставки и сервисных сборов.
 - `locale` — язык названий товаров на источнике (`en`, `el`).
 - Строки магазинов и параметры доставки создаются миграциями. `delivery_fee`, `free_delivery_from`, `min_order` учитываются оптимизацией корзины только для `ONLINE`; у офлайн-магазина вместо них — штраф за поход из настроек пользователя. METRO — `OFFLINE`, параметры доставки не нужны.
 
@@ -23,6 +24,7 @@
 | promo_price, promo_label, promo_until | скидка: цена, метка («-21%», «1+1»), последний день |
 | ingredient_id | сопоставленный (или предложенный для `PENDING`) ингредиент, nullable |
 | match_confidence, match_status | `NULL` (ещё не обработан), `AUTO`, `PENDING`, `CONFIRMED`, `REJECTED` |
+| available | позицию можно заказать по общедоступной цене |
 | is_deleted | товар пропал из выгрузки |
 | first_seen_at, last_seen_at | |
 
@@ -32,7 +34,7 @@
 
 **`scrape_run`**: id, store_id, started_at, finished_at, status (`RUNNING`, `SUCCESS`, `FAILED`, `ABORTED`), items_found, added (новые и вернувшиеся), removed, price_changed, error.
 
-**`store_product_snapshot`**: run_id, store_id, external_id, name, brand, category, url, pack, regular_price, promo_price, promo_label, promo_until.
+**`store_product_snapshot`**: run_id, store_id, external_id, name, brand, category, url, pack, regular_price, promo_price, promo_label, promo_until, available.
 
 ## Эффективная цена
 `effective_price = promo_price`, если акция идёт, иначе `regular_price`. Акция идёт, если:
@@ -43,18 +45,22 @@
 
 ## Источники (проверено 12.2026)
 
-| Источник | Что есть | Решение |
-|---|---|---|
-| **METRO** (2 магазина в Лимасоле) | `metro.com.cy/en/current_offers`: в HTML встроен JSON `window.METRO_OFFERS`, ~1700 позиций. Есть цена до и после скидки, метка, дата окончания, цена за кг/л, раздел, бренд, артикул (в имени файла фото) | `MetroOffersScraper`, магазин `METRO` |
-| **e-kalathi.gov.cy** (государственный сервис цен) | Публичный JSON API `…/ekalathi-website-server/api/fetch-product-list`, ~480 базовых товаров. Публично доступна только **минимальная цена по всем сетям** (`startPrice`). Цены по сетям требуют авторизации, эндпоинт истории цен (`fetch-product-price-diagram`) не отвечает (502) | `EKalathiScraper`, справочный магазин `EKALATHI` (`REFERENCE`) |
-| Alphamega | Cloudflare challenge (403 для не-браузеров), `robots.txt` запрещает ClaudeBot | Не реализовано: обход защиты от ботов не делаем. Цены Alphamega частично видны через минимум e-kalathi |
-| Sklavenitis / Papantoniou, Lidl | Онлайн-каталога с ценами нет: маркетинговые сайты | Нечего выгружать |
-| Wolt / Bolt Market | Не исследовались | — |
+| Источник                                                                                             | Что есть | Решение |
+|------------------------------------------------------------------------------------------------------|---|---|
+| **METRO** (2 магазина в Лимасоле)                                                                    | `metro.com.cy/en/current_offers`: в HTML встроен JSON `window.METRO_OFFERS`, ~1700 позиций. Есть цена до и после скидки, метка, дата окончания, цена за кг/л, раздел, бренд, артикул (в имени файла фото) | `MetroOffersScraper`, магазин `METRO` |
+| **e-kalathi.gov.cy** (государственный сервис цен)                                                    | Публичный JSON API `…/ekalathi-website-server/api/fetch-product-list`, ~480 базовых товаров. Публично доступна только **минимальная цена по всем сетям** (`startPrice`). Цены по сетям требуют авторизации, эндпоинт истории цен (`fetch-product-price-diagram`) не отвечает (502) | `EKalathiScraper`, справочный магазин `EKALATHI` (`REFERENCE`) |
+| Alphamega , получено письменное разрешение владельца для обхода`robots.txt` и разрешение на скрэпинг |
+| Papantoniou, Lidl                                                                      | Онлайн-каталога с ценами нет: маркетинговые сайты | Нечего выгружать |
+| Sklavenitis через Wolt | Английские каталоги Katholiki и Ypsonas в Лимасоле | Два магазина типа `ONLINE`, отдельные снимки и минимумы заказа |
+| Bolt Market                                                                                   | Не исследовались | — |
 
 - Скраперы: интерфейс `StoreScraper` → `List<ScrapedProduct>`. Скрапер возвращает каталог целиком или бросает исключение.
 - HTTP: `RateLimitedPricingHttpClient`, интервал между запросами к хосту (`smartmeal.pricing.http.request-interval`), HTTP/1.1. При HTTP/2 JDK-клиент переиспользует соединения, которые e-kalathi уже закрыл, и получает «EOF reached while reading».
-- `robots.txt` источников не проверяется — решение владельца проекта для личного использования (как для allrecipes в ADR-4). Ограничение частоты запросов (NFR-05) соблюдается.
-- **Ограничение для фазы 6.** Полный набор цен по магазинам есть только у METRO. По остальным сетям известен лишь минимум рынка из e-kalathi.
+- `robots.txt` источников игнорируется. Ограничение частоты запросов (NFR-05) соблюдается.
+- Синхронизация Wolt читает дерево разделов из HTML витрины и обходит страницы публичного assortment API до конца каждого раздела. Проверяет номер страницы, токен и наличие карточек для заявленных ID. Ошибка останавливает запуск целиком.
+- Минимальный заказ из витрины сохраняется в транзакции применения цен. Шаг весового товара хранится в граммах с ценой этого шага. Признак `available` отделяет временно распроданные позиции от исчезнувших. Корзина и оценка стоимости блюд используют доступные позиции.
+- Первый импорт запускается администратором через `POST /api/v1/admin/pricing/stores/{storeCode}/sync`. Коды филиалов — `SKLAVENITIS_WOLT_KATHOLIKI` и `SKLAVENITIS_WOLT_YPSONAS`. После успешного полного импорта обоих магазинов задать `SMARTMEAL_WOLT_KATHOLIKI_CRON="0 0 5 * * *"` и `SMARTMEAL_WOLT_YPSONAS_CRON="0 0 6 * * *"` и перезапустить приложение. По умолчанию оба расписания выключены. Доставка и сборы Wolt исключены из суммы заказа и сравнения.
+
 
 ## Расписание (конфиг)
 ```yaml
@@ -117,7 +123,7 @@ flowchart TD
 Доступ только у администраторов: роль `ADMIN` в токене (claim `roles`), её получают пользователи с email из `smartmeal.security.admin-emails` (`SMARTMEAL_ADMIN_EMAILS`, через запятую, без учёта регистра). Роль вычисляется при входе: изменение списка действует для новых токенов. Остальным пользователям — 403. UI — фаза 8.
 
 ### Ручная синхронизация
-`POST /api/v1/admin/pricing/stores/{code}/sync` синхронизирует магазин сразу и синхронно (секунды — минута из-за ограничения частоты запросов). Ответ: `runId`, `status` (`SUCCESS`, `ABORTED`, `FAILED`), счётчики, `error`.
+`POST /api/v1/admin/pricing/stores/{code}/sync` синхронизирует магазин сразу и синхронно (длительность зависит от числа страниц и интервала запросов). Ответ: `runId`, `status` (`SUCCESS`, `ABORTED`, `FAILED`), счётчики, `error`.
 - Блокировка ShedLock та же, что у планового запуска: пока идёт синхронизация магазина, ответ 409.
 - Ручной запуск снимает блокировку сразу после окончания. Плановый держит её не меньше минуты, чтобы экземпляры с расходящимися часами не повторили его.
 - Неизвестный магазин (нет скрапера) — 404; магазин выключен в конфиге или в `store.enabled` — 409.

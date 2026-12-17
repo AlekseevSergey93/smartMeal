@@ -12,7 +12,6 @@ import java.util.regex.Pattern;
 /**
  * allrecipes.com. Recipe pages: {@code /recipe/<id>/<slug>/}.
  * <p>
- * The site's terms and robots.txt prohibit automated scraping without written permission
  * (see docs/architecture.md, ADR-4). The project owner confirmed written permission for this source.
  */
 @Component

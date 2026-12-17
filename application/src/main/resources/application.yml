@@ -70,7 +70,15 @@ smartmeal:
     jwt:
       # HMAC key, >= 32 bytes. Empty = random key per start (tokens die on restart; local development only).
       secret: ${SMARTMEAL_JWT_SECRET:}
-      ttl: 24h
+      # Short-lived: the web client renews it with the refresh token cookie (ADR-8).
+      ttl: 15m
+    refresh:
+      # Rotating refresh token in an HttpOnly cookie; every refresh extends the session to the full TTL.
+      ttl: 30d
+      # Reuse of a rotated token within this interval is a race of two tabs, later — theft (family revoked).
+      reuse-interval: 10s
+      # false only for local HTTP in browsers that do not treat localhost as secure (Safari).
+      cookie-secure: ${SMARTMEAL_COOKIE_SECURE:true}
     # Administrators (comma separated emails): store syncs and moderation, /api/v1/admin/**
     admin-emails: ${SMARTMEAL_ADMIN_EMAILS:}
   nutrition:
@@ -157,6 +165,10 @@ smartmeal:
     stores:
       metro:
         enabled: true
+      "[sklavenitis_wolt_katholiki]":
+        cron: '${SMARTMEAL_WOLT_KATHOLIKI_CRON:-}'
+      "[sklavenitis_wolt_ypsonas]":
+        cron: '${SMARTMEAL_WOLT_YPSONAS_CRON:-}'
       ekalathi:
         enabled: true
     http:
@@ -172,3 +184,8 @@ smartmeal:
         - Home & Cleaning
         - Pets
         - Baby care
+        - Pet Pantry
+        - Home Essentials
+        - Sun Care
+        - Cosmetics & Personal Hygiene
+        - Laundry,Cleaning
