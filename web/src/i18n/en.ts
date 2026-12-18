@@ -121,7 +121,6 @@ const en = {
     staple: 'staple',
     steps: 'Steps',
     nutritionPerServing: 'Per serving',
-    source: 'Source',
     equipment: 'Equipment',
     allergens: 'Allergens',
     originalLanguage: 'No translation yet: shown in the source language.',

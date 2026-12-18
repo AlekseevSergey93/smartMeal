@@ -123,7 +123,6 @@ const ru: Resources = {
     staple: 'базовый',
     steps: 'Приготовление',
     nutritionPerServing: 'На порцию',
-    source: 'Источник',
     equipment: 'Оборудование',
     allergens: 'Аллергены',
     originalLanguage: 'Перевода пока нет: показано на языке источника.',

@@ -79,12 +79,6 @@ export function RecipePage() {
                 ))}
               </ol>
             </section>
-
-            {r.sourceUrl && (
-              <p className="small muted">
-                {t('recipe.source')}: <a href={r.sourceUrl} target="_blank" rel="noreferrer">{r.source}</a>
-              </p>
-            )}
           </article>
         )}
       </Async>
