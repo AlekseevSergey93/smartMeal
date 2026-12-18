@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,7 +30,7 @@ class SourceHttpClientTest {
     private SourceHttpClient client(HttpFetcher transport) {
         var settings = new CatalogImportProperties(List.of(), List.of(EDA_RU), 1,
                 "test", Duration.ofSeconds(1), null, new CatalogImportProperties.Retry(3, FALLBACK),
-                Duration.ofSeconds(30), "test", 0, new CatalogImportProperties.Images(true, false));
+                Duration.ofSeconds(30), "test", 0, new CatalogImportProperties.Images(true, false), Path.of("reports"));
         return new SourceHttpClient(transport, settings, mock(JdbcTemplate.class),
                 Clock.fixed(NOW, ZoneOffset.UTC), waits::add);
     }

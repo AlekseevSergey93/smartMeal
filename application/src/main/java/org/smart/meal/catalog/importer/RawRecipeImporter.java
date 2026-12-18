@@ -14,6 +14,7 @@ import org.smart.meal.catalog.enrichment.RecipeRecalculator;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -102,9 +103,53 @@ public class RawRecipeImporter {
         }
     }
 
+    /**
+     * Matches the ingredient lines of all downloaded raw recipes exactly as {@link #importRaw} does, without
+     * changing recipes or raw recipes, and writes every unmatched name to {@code csvFile}.
+     */
+    public ImportReport matchingReport(List<RecipeSource> sources, Path csvFile) {
+        List<UUID> ids = rawRecipes.findIdsForParsing(sources,
+                EnumSet.of(RawRecipe.Status.FETCHED, RawRecipe.Status.PARSED, RawRecipe.Status.PARSE_FAILED));
+        Map<UUID, Ingredient> ingredientsById = recalculator.loadIngredients();
+        IngredientMatcher matcher = new IngredientMatcher(ingredientsById.values());
+        MatchingStats stats = new MatchingStats();
+        int reported = 0;
+        int failed = 0;
+        for (UUID id : ids) {
+            try {
+                RawRecipe raw = rawRecipes.findById(id).orElseThrow();
+                parse(raw, matcher, stats);
+                reported++;
+            } catch (RuntimeException e) {
+                // the same recipes fail in PARSE; they are counted, not reported
+                failed++;
+                log.debug("Raw recipe {} skipped in matching report: {}", id, e.getMessage());
+            }
+        }
+        stats.writeUnmatchedCsv(csvFile);
+        ImportReport report = new ImportReport(reported + failed, reported, failed, stats.report(TOP_UNMATCHED));
+        log.info("Matching report written to {}: {}", csvFile.toAbsolutePath(), report);
+        return report;
+    }
+
     private void importOne(UUID rawId, IngredientMatcher matcher, Map<UUID, Ingredient> ingredientsById,
                            MatchingStats stats) {
         RawRecipe raw = rawRecipes.findById(rawId).orElseThrow();
+        Parsed parsed = parse(raw, matcher, stats);
+        RecipeSourceParser sourceParser = parsed.sourceParser();
+        RecipeContent content = parsed.content();
+
+        Recipe recipe = recipes.findBySourceUrl(raw.getUrl())
+                .orElseGet(() -> Recipe.imported(sourceParser.recipeCode(raw.getUrl()), raw.getSource(), raw.getUrl(),
+                        sourceParser.locale()));
+        recipe.applyContent(content);
+        recalculator.recalculate(recipe, ingredientsById);
+        recipes.save(recipe);
+        raw.parsed(recipe.getId());
+    }
+
+    /** JSON-LD → parsed recipe → content with matched ingredient lines; nothing is stored. */
+    private Parsed parse(RawRecipe raw, IngredientMatcher matcher, MatchingStats stats) {
         RecipeSourceParser sourceParser = parsers.get(raw.getSource());
         if (sourceParser == null) {
             throw new RecipeParseException("No sourceParser for source " + raw.getSource());
@@ -115,15 +160,10 @@ public class RawRecipeImporter {
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new RecipeParseException("Invalid JSON payload: " + e.getOriginalMessage());
         }
-        RecipeContent content = contentFactory.create(parsed, sourceParser.locale(), matcher, stats);
+        return new Parsed(sourceParser, contentFactory.create(parsed, sourceParser.locale(), matcher, stats));
+    }
 
-        Recipe recipe = recipes.findBySourceUrl(raw.getUrl())
-                .orElseGet(() -> Recipe.imported(sourceParser.recipeCode(raw.getUrl()), raw.getSource(), raw.getUrl(),
-                        sourceParser.locale()));
-        recipe.applyContent(content);
-        recalculator.recalculate(recipe, ingredientsById);
-        recipes.save(recipe);
-        raw.parsed(recipe.getId());
+    private record Parsed(RecipeSourceParser sourceParser, RecipeContent content) {
     }
 
     public record ImportReport(int processed, int imported, int failed, MatchingStats.Report matching) {

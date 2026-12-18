@@ -10,6 +10,11 @@ public enum ImportStage {
     PARSE,
     /** Re-parse all raw recipes (e.g. after extending the ingredient dictionary). */
     REPARSE,
+    /**
+     * Match ingredient lines of all downloaded raw recipes without changing the catalog and write the
+     * unmatched names to a CSV report (candidates for new ingredients and aliases).
+     */
+    MATCHING_REPORT,
     /** Fetch missing ingredient nutrients from FDC and recalculate recipes. */
     NUTRIENTS,
     /** Recalculate nutrition, tags, allergens and status of all recipes. */

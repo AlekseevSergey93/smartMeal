@@ -74,10 +74,12 @@ class CatalogImportPipelineIT {
     private static final String SOUP = BASE + "/recepty/supy/sup-s-zagadochnoy-travoy-100003";
     private static final String ARTICLE_LIKE = BASE + "/recepty/zavtraki/bez-recepta-100004";
     private static final Path IMAGES_DIR = createTempDir();
+    private static final Path REPORTS_DIR = createTempDir();
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("smartmeal.catalog.images.dir", IMAGES_DIR::toString);
+        registry.add("smartmeal.catalog.import.report-dir", REPORTS_DIR::toString);
         registry.add("smartmeal.catalog.import.request-interval", () -> "0s");
         // only eda.ru is stubbed: the test does not depend on the sources enabled in application.yml
         registry.add("smartmeal.catalog.import.sources", () -> "EDA_RU");
@@ -244,6 +246,30 @@ class CatalogImportPipelineIT {
 
         mockMvc.perform(get("/media/" + omelet.getImagePath()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @Order(9)
+    void matchingReportListsUnmatchedNamesWithoutChangingTheCatalog() throws IOException {
+        String catalogBefore = catalogFingerprint();
+
+        runner.run(ImportStage.MATCHING_REPORT);
+
+        assertThat(catalogFingerprint()).isEqualTo(catalogBefore);
+        try (var files = Files.list(REPORTS_DIR)) {
+            Path report = files.filter(f -> f.getFileName().toString().startsWith("unmatched-ingredients-"))
+                    .findFirst().orElseThrow();
+            assertThat(Files.readAllLines(report, StandardCharsets.UTF_8)).containsExactly(
+                    "name,lines,recipes,example",
+                    "загадочная трава,1,1,\"Загадочная трава, 1 пучок\"");
+        }
+    }
+
+    private String catalogFingerprint() {
+        return jdbc.queryForObject("""
+                SELECT (SELECT count(*) || '/' || max(updated_at) FROM recipe) || '|'
+                    || (SELECT string_agg(status || coalesce(parsed_at::text, ''), ',' ORDER BY url) FROM raw_recipe)
+                """, String.class);
     }
 
     @Test

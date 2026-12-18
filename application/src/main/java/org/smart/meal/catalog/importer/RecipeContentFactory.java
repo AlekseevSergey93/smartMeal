@@ -32,10 +32,11 @@ public class RecipeContentFactory {
         int servings = parsed.servings();
 
         List<RecipeIngredient> ingredients = new ArrayList<>();
+        List<MatchingStats.Line> matching = new ArrayList<>();
         for (String line : parsed.ingredientLines()) {
             ParsedIngredientLine parsedLine = lineParser.parse(line, locale);
             Optional<Ingredient> ingredient = matcher.match(parsedLine.name(), locale);
-            stats.record(parsedLine.name(), ingredient.isPresent());
+            matching.add(new MatchingStats.Line(parsedLine.name(), parsedLine.originalText(), ingredient.isPresent()));
             BigDecimal gramsPerPortion = gramsPerPortion(parsedLine, ingredient.orElse(null), servings);
             ingredients.add(new RecipeIngredient(
                     ingredient.map(Ingredient::getId).orElse(null),
@@ -46,6 +47,7 @@ public class RecipeContentFactory {
                     parsedLine.toTaste(),
                     truncate(parsedLine.originalText(), 1024)));
         }
+        stats.recordRecipe(matching);
 
         List<RecipeContent.StepContent> steps = parsed.steps().stream()
                 .map(s -> new RecipeContent.StepContent(s.text(), null, s.imageUrl()))

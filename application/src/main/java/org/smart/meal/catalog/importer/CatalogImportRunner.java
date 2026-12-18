@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 class CatalogImportRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(CatalogImportRunner.class);
+    private static final DateTimeFormatter REPORT_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final CatalogImportProperties properties;
     private final Map<RecipeSource, RecipeSourceParser> parsers;
@@ -112,6 +115,8 @@ class CatalogImportRunner implements ApplicationRunner, ExitCodeGenerator {
                 }
             }
             case PARSE, REPARSE -> importer.importRaw(properties.sources(), stage == ImportStage.REPARSE);
+            case MATCHING_REPORT -> importer.matchingReport(properties.sources(), properties.reportDir()
+                    .resolve("unmatched-ingredients-" + REPORT_TIME.format(LocalDateTime.now()) + ".csv"));
             case NUTRIENTS -> {
                 nutrientImporter.importMissing();
                 recalculator.recalculateAll();

@@ -72,7 +72,7 @@ class CatalogPilotIT {
         // A separate crawler keeps the runner's stopped sources clean for the other tests.
         var denied = new CatalogImportProperties(List.of(), List.of(EDA_RU), 2, "denied", null,
                 properties.requestDelay(), properties.retry(), properties.timeout(), properties.userAgent(),
-                0, properties.images());
+                0, properties.images(), properties.reportDir());
         var crawler = new RecipeCrawler(sitemaps, client, extractor, raw, recipes, importer, denied);
         http.sitemap = List.of(EDA + "denied-8", EDA + "after-9");
         try {

@@ -4,6 +4,7 @@ import org.smart.meal.catalog.RecipeSource;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
@@ -20,7 +21,8 @@ public record CatalogImportProperties(
         @DefaultValue("30s") Duration timeout,
         @DefaultValue("SmartMealBot/0.1 (personal meal planner)") String userAgent,
         @DefaultValue("500") int maxImages,
-        @DefaultValue Images images
+        @DefaultValue Images images,
+        @DefaultValue("./data/reports") Path reportDir
 ) {
     public CatalogImportProperties {
         if (maxPages < 1 || maxImages < 0 || pilotId.isBlank() || pilotId.length() > 128) {

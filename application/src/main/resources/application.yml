@@ -74,6 +74,8 @@ smartmeal:
       timeout: 30s
       user-agent: "SmartMealBot/0.1 (personal meal planner)"
       max-images: 500
+      # MATCHING_REPORT writes unmatched-ingredients-<time>.csv here
+      report-dir: ${SMARTMEAL_REPORT_DIR:./data/reports}
     images:
       dir: ${SMARTMEAL_IMAGES_DIR:./data/images}
     dedup:

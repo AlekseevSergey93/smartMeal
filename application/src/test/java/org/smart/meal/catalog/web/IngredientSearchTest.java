@@ -76,13 +76,17 @@ class IngredientSearchTest {
 
     /**
      * The seeded dictionary is small, so the planner prefers seq scans; with them disabled the plan shows
-     * whether every branch of the search query can use its trigram index at all.
+     * whether every branch of the search query can use its trigram index at all. Plain index scans are disabled
+     * too (a GIN trigram index is only read by bitmap scans): otherwise the planner may prefer a full scan of a
+     * primary key, already ordered by ingredient id, e.g. while rows of a later migration are still in the GIN
+     * pending list.
      */
     @Test
     void searchQueryUsesTrigramIndexes() {
         String sql = "EXPLAIN " + IngredientRepository.SEARCH_SQL.replace(":pattern", "'%чесн%'");
         String plan = transaction.execute(status -> {
             jdbc.execute("SET LOCAL enable_seqscan = off");
+            jdbc.execute("SET LOCAL enable_indexscan = off");
             return String.join("\n", jdbc.queryForList(sql, String.class));
         });
 
