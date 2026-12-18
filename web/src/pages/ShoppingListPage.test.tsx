@@ -73,6 +73,7 @@ describe('ShoppingListPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Find the cheapest purchase' }));
     expect(await screen.findByText(/Savings/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://metro.example/p/1');
+    expect(screen.getByText(/cart covers 1 of 2 items/)).toBeVisible();
     expect(screen.getByText('Saffron')).toBeInTheDocument();
   });
 });

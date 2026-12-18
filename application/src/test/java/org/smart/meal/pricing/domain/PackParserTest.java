@@ -1,5 +1,6 @@
 package org.smart.meal.pricing.domain;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -7,6 +8,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PackParserTest {
+
+    @Test
+    void woltPackLabelRefinesTheSellingUnitButConflictingWeightsAreUnknown() {
+        Pack piece = Pack.of("1", PackUnit.PCS);
+        assertThat(PackParser.forPricing(piece, "Milk 1.5L")).isEqualTo(Pack.of("1500", PackUnit.ML));
+        assertThat(PackParser.forPricing(piece, "Eggs X6 L")).isEqualTo(Pack.of("6", PackUnit.PCS));
+        assertThat(PackParser.forPricing(Pack.of("200", PackUnit.G), "Cream Cheese 150g")).isNull();
+        assertThat(PackParser.forPricing(Pack.of("1000", PackUnit.ML), "Yogurt 1kg"))
+                .isEqualTo(Pack.of("1000", PackUnit.G));
+        assertThat(PackParser.forPricing(piece, null)).isEqualTo(piece);
+        assertThat(PackParser.forPricing(piece, "Lettuce")).isEqualTo(piece);
+    }
 
     @ParameterizedTest(name = "{0} -> {1} {2}")
     @CsvSource(delimiter = '|', textBlock = """

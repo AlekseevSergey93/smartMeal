@@ -96,6 +96,9 @@ export function PlanPage() {
 
 function PlanHeader({ plan, busy, onConfirm }: { plan: MealPlanResponse; busy: boolean; onConfirm(): void }) {
   const { t } = useTranslation();
+  const incompleteDays = plan.dayPlans
+    .filter((day) => !day.variants.some((v) => v.selected && v.meals.length === plan.mealsPerDay))
+    .map((day) => day.dayNo);
   return (
     <section className="card stack">
       <div className="row spread">
@@ -114,8 +117,12 @@ function PlanHeader({ plan, busy, onConfirm }: { plan: MealPlanResponse; busy: b
       </p>
       {plan.status === 'DRAFT' ? (
         <div className="row">
-          <button type="button" className="primary" disabled={busy} onClick={onConfirm}>{t('plans.confirm')}</button>
-          <small className="muted">{t('plans.confirmHint')}</small>
+          <button type="button" className="primary" disabled={busy || incompleteDays.length > 0} onClick={onConfirm}>{t('plans.confirm')}</button>
+          {incompleteDays.length > 0 ? (
+            <small className="warning">{t('plans.incompleteDays', { days: incompleteDays.join(', ') })}</small>
+          ) : (
+            <small className="muted">{t('plans.confirmHint')}</small>
+          )}
         </div>
       ) : (
         <ShoppingLink planId={plan.id} />

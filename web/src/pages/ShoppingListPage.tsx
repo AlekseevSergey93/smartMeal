@@ -53,19 +53,19 @@ export function ShoppingListPage() {
             <ErrorBox error={error} />
             <section className="card">
               <h2>{t('shopping.items')}</h2>
-              <ItemTable items={l.items} pending={pending} onToggle={toggle} />
+              <ItemTable items={l.items} busy={cartLoading || pending !== null} onToggle={toggle} />
             </section>
             {l.staples.length > 0 && (
               <section className="card">
                 <h2>{t('shopping.staples')}</h2>
                 <p className="muted small">{t('shopping.staplesHint')}</p>
-                <ItemTable items={l.staples} pending={pending} onToggle={toggle} />
+                <ItemTable items={l.staples} busy={cartLoading || pending !== null} onToggle={toggle} />
               </section>
             )}
             <section className="card stack">
               <h2>{t('shopping.cartOptions')}</h2>
               <div>
-                <button type="button" className="primary" disabled={cartLoading} onClick={findCart}>
+                <button type="button" className="primary" disabled={cartLoading || pending !== null} onClick={findCart}>
                   {t('shopping.findCart')}
                 </button>
               </div>
@@ -80,9 +80,9 @@ export function ShoppingListPage() {
   );
 }
 
-function ItemTable({ items, pending, onToggle }: {
+function ItemTable({ items, busy, onToggle }: {
   items: ShoppingItemResponse[];
-  pending: string | null;
+  busy: boolean;
   onToggle(item: ShoppingItemResponse): void;
 }) {
   const { t } = useTranslation();
@@ -91,7 +91,7 @@ function ItemTable({ items, pending, onToggle }: {
       {items.map((item) => (
         <li key={item.id} className={item.include ? '' : 'excluded'}>
           <label className="inline grow">
-            <input type="checkbox" checked={item.include} disabled={pending === item.id}
+            <input type="checkbox" checked={item.include} disabled={busy}
                    aria-label={t('shopping.include')} onChange={() => onToggle(item)} />
             <span>{item.name}</span>
           </label>
@@ -109,8 +109,14 @@ function ItemTable({ items, pending, onToggle }: {
 
 function CartOptions({ cart }: { cart: CartOptionsResponse }) {
   const { t } = useTranslation();
+  const included = cart.options[0]?.stores.reduce((n, store) => n + store.lines.length, 0) ?? 0;
   return (
     <div className="stack">
+      {included > 0 && cart.missing.length > 0 && (
+        <p className="warning">{t('shopping.partial', {
+          included, total: included + cart.missing.length, maxStores: cart.maxStores,
+        })}</p>
+      )}
       {cart.options.length === 0 && <p className="muted">{t('shopping.noOptions')}</p>}
       {cart.options.map((option, index) => (
         <details key={index} className="cart-option" open={index === 0}>

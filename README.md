@@ -144,6 +144,7 @@ curl -X POST localhost:8080/api/v1/admin/pricing/stores/METRO/sync -H "Authoriza
 curl "localhost:8080/api/v1/admin/pricing/matches?status=PENDING" -H "Authorization: Bearer $TOKEN"
 curl -X PUT localhost:8080/api/v1/admin/pricing/matches/$PRODUCT_ID -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"status": "CONFIRMED", "ingredientCode": "feta"}'
+curl -X POST localhost:8080/api/v1/admin/pricing/matches/rematch -H "Authorization: Bearer $TOKEN"     # после изменения словаря
 ```
 
 Неуверенные сопоставления ждут модерации (`PENDING`). Если Redis недоступен, стоимость блюд считается напрямую из БД (с записью в лог). Источники, алгоритм и настройки `smartmeal.pricing.*` — [docs/domain/pricing.md](docs/domain/pricing.md).

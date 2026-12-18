@@ -68,6 +68,8 @@ describe('PlanPage', () => {
 
     const manual = (await screen.findByRole('heading', { name: 'Manual' })).closest('section')!;
     expect(within(manual).getByText('Manual omelette')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm plan' })).toBeDisabled();
+    expect(screen.getByText(/complete option for days 1/)).toBeVisible();
     expect(within(manual).getByText('Empty')).toBeInTheDocument();
     expect(within(manual).getByRole('button', { name: 'Pick a dish' })).toBeInTheDocument();
     expect(within(manual).getByText(/Remaining/)).toBeInTheDocument();

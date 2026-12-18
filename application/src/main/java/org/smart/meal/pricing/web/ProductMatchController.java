@@ -7,13 +7,16 @@ import org.smart.meal.catalog.PageResponse;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.pricing.MatchDecisionRequest;
 import org.smart.meal.pricing.MatchStatus;
+import org.smart.meal.pricing.PricingAdminService;
 import org.smart.meal.pricing.ProductMatchModerationService;
 import org.smart.meal.pricing.ProductMatchView;
+import org.smart.meal.pricing.ProductRematchResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,9 +36,11 @@ import java.util.UUID;
 class ProductMatchController {
 
     private final ProductMatchModerationService moderation;
+    private final PricingAdminService admin;
 
-    ProductMatchController(ProductMatchModerationService moderation) {
+    ProductMatchController(ProductMatchModerationService moderation, PricingAdminService admin) {
         this.moderation = moderation;
+        this.admin = admin;
     }
 
     @GetMapping
@@ -52,6 +57,15 @@ class ProductMatchController {
     ResponseEntity<ProductMatchView> decide(@PathVariable UUID productId,
                                             @Valid @RequestBody MatchDecisionRequest request, Locale locale) {
         return localized(moderation.decide(productId, request, AppLocale.from(locale)));
+    }
+
+    /**
+     * Matches the automatic decisions again after the ingredient dictionary changed, then recalculates
+     * availability and portion costs. Synchronous.
+     */
+    @PostMapping("/rematch")
+    ProductRematchResponse rematch() {
+        return admin.rematchProducts();
     }
 
     private static <T> ResponseEntity<T> localized(T body) {

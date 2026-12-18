@@ -9,7 +9,7 @@ import java.util.List;
  *
  * @param options best options, cheapest first; empty when nothing can be bought or no set of stores satisfies
  *                the limits (number of stores, minimum order)
- * @param missing positions sold by no store (or not matched with an ingredient): not in any option
+ * @param missing positions outside the returned carts, including those omitted due to store limits
  */
 public record CartPlan(List<CartOption> options, List<PurchaseItem> missing) {
 

@@ -36,11 +36,17 @@ public class ProductMatcher {
 
     /** Dictionary candidate for the product name. */
     public Optional<Candidate> byRules(String name, String brand, AppLocale locale) {
+        return byRules(name, brand, locale, null);
+    }
+
+    Optional<Candidate> byRules(String name, String brand, AppLocale locale, String category) {
         String text = clean(name, brand);
         if (text.isEmpty()) {
             return Optional.empty();
         }
-        return dictionary.match(text, locale).map(m -> new Candidate(m.ingredient().id(), m.coverage()));
+        String query = locale == AppLocale.EN ? GroceryRules.dictionaryText(text) : text;
+        return dictionary.match(query, locale).map(m -> new Candidate(m.ingredient().id(), locale == AppLocale.EN
+                ? GroceryRules.confidence(m.ingredient().code(), text, category, m.coverage()) : m.coverage()));
     }
 
     /** Is the rule candidate sure enough to skip the classifier? */

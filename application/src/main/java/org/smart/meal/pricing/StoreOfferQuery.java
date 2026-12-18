@@ -6,6 +6,7 @@ import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.pricing.cost.IngredientPriceCalculator;
 import org.smart.meal.pricing.domain.EffectivePrice;
 import org.smart.meal.pricing.domain.Pack;
+import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -38,7 +39,8 @@ public class StoreOfferQuery {
 
     /** Same usability rule as meal costs: matched (automatically or by a person), on sale, store enabled. */
     private static final String OFFERS = """
-            SELECT p.id, p.store_id, p.ingredient_id, p.url, p.pack_qty, p.pack_unit, p.regular_price,
+            SELECT p.id, p.store_id, p.ingredient_id, p.url, p.pack_qty, p.pack_unit,
+                   CASE WHEN s.wolt_slug IS NOT NULL THEN p.name_original END AS wolt_name, p.regular_price,
                    p.promo_price, p.promo_until, COALESCE(i.name, p.name_en, p.name_original) AS name
             FROM store_product p
             JOIN store s ON s.id = p.store_id
@@ -86,7 +88,8 @@ public class StoreOfferQuery {
                     rs.getObject("store_id", UUID.class),
                     ingredientId,
                     rs.getString("name"),
-                    measure == null ? null : IngredientPriceCalculator.packGrams(pack, measure),
+                    measure == null ? null : IngredientPriceCalculator.packGrams(
+                            PackParser.forPricing(pack, rs.getString("wolt_name")), measure),
                     EffectivePrice.of(rs.getBigDecimal("regular_price"), rs.getBigDecimal("promo_price"),
                             rs.getObject("promo_until", LocalDate.class), today),
                     rs.getString("url"));

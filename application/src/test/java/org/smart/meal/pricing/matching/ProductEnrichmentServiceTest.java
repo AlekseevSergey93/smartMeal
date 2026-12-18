@@ -135,6 +135,31 @@ class ProductEnrichmentServiceTest {
     }
 
     @Test
+    void groceryRulesRequireAnUnambiguousNameAndDepartment() {
+        TestStores.Store store = stores.store();
+        UUID eggs = stores.product(store, "Michaelas Large Eggs X6 63-73").category("Dairy / Eggs").insert();
+        UUID flour = stores.product(store, "Mitsides All Purpose Flour 1kg").category("Baking / Flour").insert();
+        UUID onion = stores.product(store, "Fresh Spring Onion Alion 150g").category("Vegetables").insert();
+        UUID leek = stores.product(store, "Leeks, ~1000 g").category("Vegetables").insert();
+        UUID chocolate = stores.product(store, "Lacta Milk 200g").category("Sweets / Chocolates").insert();
+        jdbc.update("UPDATE store_product SET brand = ? WHERE id = ?", "Lacta", chocolate);
+        UUID dessert = stores.product(store, "Mevgal Greek Yogurt Strawberry 150g").category("Plain Yogurt").insert();
+        UUID wrongShelf = stores.product(store, "Michaelas Large Eggs X6").category("Confectionery").insert();
+
+        enrichment.enrich(store.id());
+
+        assertThat(ingredientCode(eggs)).isEqualTo("egg");
+        assertThat(ingredientCode(flour)).isEqualTo("flour");
+        assertThat(ingredientCode(onion)).isEqualTo("green_onion");
+        for (UUID id : List.of(eggs, flour, onion)) {
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        }
+        for (UUID id : List.of(chocolate, dessert, wrongShelf, leek)) {
+            assertThat(row(id)).containsEntry("match_status", "PENDING");
+        }
+    }
+
+    @Test
     void nonFoodProductsAreNotMatched() {
         TestStores.Store store = stores.store();
         UUID dishwasherSalt = stores.product(store, "Somat Salt 1.5kg").category("Home & Cleaning / DISHWASHING").insert();
@@ -176,6 +201,63 @@ class ProductEnrichmentServiceTest {
         assertThat(row(rejected)).containsEntry("match_status", "REJECTED").containsEntry("ingredient_id", null);
         assertThat(ingredientCode(auto)).isEqualTo("beetroot");
         assertThat(row(deleted)).containsEntry("match_status", null).containsEntry("name_en", null);
+    }
+
+    @Test
+    void rematchUpdatesAutomaticDecisionsAndKeepsManualOnes() {
+        TestStores.Store store = stores.store();
+        UUID wrongAuto = stores.product(store, "Tomatoes").nameEn("Tomatoes").match("beetroot", "AUTO", "0.9").insert();
+        UUID noSuggestion = stores.product(store, "Rice 1kg").nameEn("Rice 1kg").match(null, "PENDING", null).insert();
+        UUID uncertain = stores.product(store, "Steamed Beetroot 500g").nameEn("Steamed Beetroot 500g")
+                .match("beetroot", "PENDING", "0.5").insert();
+        UUID confirmed = stores.product(store, "Rice 2kg").nameEn("Rice 2kg").match("pasta", "CONFIRMED", "1").insert();
+        UUID rejected = stores.product(store, "Feta 200g").nameEn("Feta 200g").match(null, "REJECTED", null).insert();
+        UUID neverMatched = stores.product(store, "Rice 500g").insert();
+        UUID deleted = stores.product(store, "Rice 250g").nameEn("Rice 250g").match(null, "PENDING", null).deleted().insert();
+        UUID nonFood = stores.product(store, "Somat Salt 1.5kg").nameEn("Somat Salt 1.5kg")
+                .category("Home & Cleaning / DISHWASHING").match(null, "PENDING", null).insert();
+
+        ProductEnrichmentService.RematchResult result = enrichment.rematch();
+
+        assertThat(row(wrongAuto)).containsEntry("match_status", "AUTO");
+        assertThat(ingredientCode(wrongAuto)).isEqualTo("tomato");
+        assertThat((BigDecimal) row(wrongAuto).get("match_confidence")).isEqualByComparingTo("1");
+        assertThat(row(noSuggestion)).containsEntry("match_status", "AUTO");
+        assertThat(ingredientCode(noSuggestion)).isEqualTo("rice");
+        assertThat(row(uncertain)).containsEntry("match_status", "PENDING");
+        assertThat(ingredientCode(confirmed)).isEqualTo("pasta");
+        assertThat(row(confirmed)).containsEntry("match_status", "CONFIRMED");
+        assertThat(row(rejected)).containsEntry("match_status", "REJECTED").containsEntry("ingredient_id", null);
+        assertThat(row(neverMatched)).containsEntry("match_status", null).containsEntry("ingredient_id", null);
+        assertThat(row(deleted)).containsEntry("match_status", "PENDING").containsEntry("ingredient_id", null);
+        assertThat(row(nonFood)).containsEntry("match_status", "PENDING").containsEntry("ingredient_id", null);
+        assertThat(result.changed()).isGreaterThanOrEqualTo(2);
+        // the classifier is asked again only where the rules are not sure
+        assertThat(classified).contains("Steamed Beetroot 500g").doesNotContain("Tomatoes", "Rice 1kg", "Rice 2kg");
+
+        ProductEnrichmentService.RematchResult again = enrichment.rematch();
+
+        assertThat(again.changed()).as("a repeated run changes nothing").isZero();
+        assertThat(again.products()).isEqualTo(result.products());
+        assertThat(ingredientCode(wrongAuto)).isEqualTo("tomato");
+        assertThat(ingredientCode(uncertain)).isEqualTo("beetroot");
+    }
+
+    @Test
+    void rematchPicksUpIngredientsAddedToTheDictionary() {
+        TestStores.Store store = stores.store();
+        UUID product = stores.product(store, "Zzyzx Root 300g").nameEn("Zzyzx Root 300g").match(null, "PENDING", null).insert();
+        jdbc.update("""
+                INSERT INTO ingredient_alias (ingredient_id, locale, alias)
+                SELECT id, 'en', 'zzyzx root' FROM ingredient WHERE code = 'beetroot'""");
+        try {
+            enrichment.rematch();
+
+            assertThat(row(product)).containsEntry("match_status", "AUTO");
+            assertThat(ingredientCode(product)).isEqualTo("beetroot");
+        } finally {
+            jdbc.update("DELETE FROM ingredient_alias WHERE alias = 'zzyzx root'");
+        }
     }
 
     @Test

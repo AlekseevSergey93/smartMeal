@@ -32,8 +32,9 @@ import java.util.stream.Collectors;
 /**
  * Policy "new products — translate and match" (event storming): after a sync, products of the store without
  * an English name are translated (EL→EN, cached by the hash of the name), products never matched
- * ({@code match_status IS NULL}) are matched with ingredients. Manual decisions are never touched; products
- * of non-food categories are not matched.
+ * ({@code match_status IS NULL}) are matched with ingredients. After the dictionary changes, {@link #rematch()}
+ * matches the automatic decisions again. Manual decisions are never touched; products of non-food categories
+ * are not matched.
  */
 @Service
 public class ProductEnrichmentService {
@@ -109,50 +110,65 @@ public class ProductEnrichmentService {
                 updates)).sum();
     }
 
+    /**
+     * Matches again the automatically matched products ({@code AUTO}, {@code PENDING}) of all stores, e.g. after
+     * the ingredient dictionary was extended: the same policy as for new products, manual decisions
+     * ({@code CONFIRMED}, {@code REJECTED}), products never matched and deleted products are not touched. Only
+     * changed decisions are written, so a repeated run changes nothing. Prices and availability derived from the
+     * matches are not recalculated here.
+     */
+    public RematchResult rematch() {
+        lock.lock();
+        try {
+            int products = 0;
+            int changed = 0;
+            int auto = 0;
+            int pending = 0;
+            ProductMatcher matcher = matcher();
+            for (Store store : stores.findAll()) {
+                List<Unmatched> matched = candidates(store, "match_status IN ('AUTO', 'PENDING')");
+                if (matched.isEmpty()) {
+                    continue;
+                }
+                List<MatchDecision> decisions = decide(store, matched, matcher);
+                // the status guard: a decision taken meanwhile by moderation wins
+                int[] updated = jdbc.batchUpdate("""
+                        UPDATE store_product SET ingredient_id = ?, match_confidence = ?, match_status = ?
+                        WHERE id = ? AND match_status IN ('AUTO', 'PENDING')
+                          AND (ingredient_id, match_confidence, match_status)
+                              IS DISTINCT FROM (?::uuid, ?::numeric, ?::varchar)""",
+                        updates(matched, decisions, true));
+                products += matched.size();
+                for (int i = 0; i < updated.length; i++) {
+                    if (updated[i] > 0) {
+                        changed++;
+                    }
+                    if (decisions.get(i).status() == MatchStatus.AUTO) {
+                        auto++;
+                    } else {
+                        pending++;
+                    }
+                }
+            }
+            RematchResult result = new RematchResult(products, changed, auto, pending);
+            log.info("Products matched again: {}", result);
+            return result;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Matches products never matched; returns {auto, pending}. */
     private int[] match(Store store) {
-        List<Unmatched> products = jdbc.query("""
-                        SELECT id, name_original, name_en, brand, category FROM store_product
-                        WHERE store_id = ? AND match_status IS NULL AND NOT is_deleted ORDER BY id""",
-                (rs, row) -> new Unmatched(rs.getObject("id", UUID.class), rs.getString("name_original"),
-                        rs.getString("name_en"), rs.getString("brand"), rs.getString("category")),
-                store.getId()).stream()
-                // non-food is not matched at all: it stays out of the moderation queue
-                .filter(p -> !filter.excluded(store.getCode(), p.category(), p.nameOriginal()))
-                .toList();
+        List<Unmatched> products = candidates(store, "match_status IS NULL");
         if (products.isEmpty()) {
             return new int[]{0, 0};
         }
-        ProductMatcher matcher = new ProductMatcher(ingredients.nameMatcher(AppLocale.BASE),
-                properties.matching().autoThreshold());
-
-        List<Optional<Candidate>> byRules = new ArrayList<>(products.size());
-        List<Integer> uncertain = new ArrayList<>();
-        for (int i = 0; i < products.size(); i++) {
-            Unmatched product = products.get(i);
-            AppLocale locale = product.nameEn() != null ? AppLocale.EN : store.sourceLocale();
-            Optional<Candidate> candidate = matcher.byRules(product.text(), product.brand(), locale);
-            byRules.add(candidate);
-            if (!matcher.sure(candidate)) {
-                uncertain.add(i);
-            }
-        }
-        Map<Integer, Candidate> byClassifier = classify(products, uncertain);
-
-        List<MatchDecision> decisions = new ArrayList<>(products.size());
-        List<Object[]> updates = new ArrayList<>(products.size());
-        for (int i = 0; i < products.size(); i++) {
-            MatchDecision decision = matcher.decide(byRules.get(i), Optional.ofNullable(byClassifier.get(i)));
-            decisions.add(decision);
-            updates.add(new Object[]{decision.ingredientId(),
-                    decision.ingredientId() == null ? null
-                            : BigDecimal.valueOf(decision.confidence()).setScale(3, RoundingMode.HALF_UP),
-                    decision.status().name(), products.get(i).id()});
-        }
+        List<MatchDecision> decisions = decide(store, products, matcher());
         // match_status IS NULL: a decision taken meanwhile by moderation wins
         int[] updated = jdbc.batchUpdate("""
                 UPDATE store_product SET ingredient_id = ?, match_confidence = ?, match_status = ?
-                WHERE id = ? AND match_status IS NULL""", updates);
+                WHERE id = ? AND match_status IS NULL""", updates(products, decisions, false));
         int auto = 0;
         int pending = 0;
         for (int i = 0; i < updated.length; i++) {
@@ -163,6 +179,70 @@ public class ProductEnrichmentService {
             }
         }
         return new int[]{auto, pending};
+    }
+
+    /**
+     * Active products of the store in the given match state, except non-food: it is not matched at all and
+     * stays out of the moderation queue.
+     */
+    private List<Unmatched> candidates(Store store, String matchState) {
+        return jdbc.query("SELECT id, name_original, name_en, brand, category FROM store_product "
+                                + "WHERE store_id = ? AND " + matchState + " AND NOT is_deleted ORDER BY id",
+                        (rs, row) -> new Unmatched(rs.getObject("id", UUID.class), rs.getString("name_original"),
+                                rs.getString("name_en"), rs.getString("brand"), rs.getString("category")),
+                        store.getId()).stream()
+                .filter(p -> !filter.excluded(store.getCode(), p.category(), p.nameOriginal()))
+                .toList();
+    }
+
+    /** Decisions by the dictionary rules, the classifier is asked only where the rules are not sure. */
+    private List<MatchDecision> decide(Store store, List<Unmatched> products, ProductMatcher matcher) {
+        if (products.isEmpty()) {
+            return List.of();
+        }
+        List<Optional<Candidate>> byRules = new ArrayList<>(products.size());
+        List<Integer> uncertain = new ArrayList<>();
+        for (int i = 0; i < products.size(); i++) {
+            Unmatched product = products.get(i);
+            AppLocale locale = product.nameEn() != null ? AppLocale.EN : store.sourceLocale();
+            Optional<Candidate> candidate = matcher.byRules(product.text(), product.brand(), locale, product.category());
+            byRules.add(candidate);
+            if (!matcher.sure(candidate)) {
+                uncertain.add(i);
+            }
+        }
+        Map<Integer, Candidate> byClassifier = classify(products, uncertain);
+
+        List<MatchDecision> decisions = new ArrayList<>(products.size());
+        for (int i = 0; i < products.size(); i++) {
+            decisions.add(matcher.decide(byRules.get(i), Optional.ofNullable(byClassifier.get(i))));
+        }
+        return decisions;
+    }
+
+    /** Matcher over the current ingredient dictionary (read from the database on every call). */
+    private ProductMatcher matcher() {
+        return new ProductMatcher(ingredients.nameMatcher(AppLocale.BASE), properties.matching().autoThreshold());
+    }
+
+    /**
+     * Batch arguments {ingredient, confidence, status, product id}; with {@code compare} the decision is
+     * repeated for the {@code IS DISTINCT FROM} condition.
+     */
+    private static List<Object[]> updates(List<Unmatched> products, List<MatchDecision> decisions, boolean compare) {
+        List<Object[]> updates = new ArrayList<>(products.size());
+        for (int i = 0; i < products.size(); i++) {
+            MatchDecision decision = decisions.get(i);
+            BigDecimal confidence = decision.ingredientId() == null ? null
+                    : BigDecimal.valueOf(decision.confidence()).setScale(3, RoundingMode.HALF_UP);
+            String status = decision.status().name();
+            UUID id = products.get(i).id();
+            updates.add(compare
+                    ? new Object[]{decision.ingredientId(), confidence, status, id,
+                            decision.ingredientId(), confidence, status}
+                    : new Object[]{decision.ingredientId(), confidence, status, id});
+        }
+        return updates;
     }
 
     /** Classifier candidates of the products the rules are not sure about, by product index. */
@@ -208,5 +288,14 @@ public class ProductEnrichmentService {
      * @param pending    sent to moderation
      */
     public record Result(int translated, int auto, int pending) {
+    }
+
+    /**
+     * @param products automatically matched products considered (non-food excluded)
+     * @param changed  products whose ingredient, confidence or status changed
+     * @param auto     products now matched automatically
+     * @param pending  products now waiting for moderation
+     */
+    public record RematchResult(int products, int changed, int auto, int pending) {
     }
 }

@@ -168,7 +168,7 @@ class CartOptimizerTest {
     }
 
     @Test
-    void setsMustSellEverythingThatCanBeBought() {
+    void fullCartWinsOverCheaperPartialCarts() {
         List<PurchaseItem> items = List.of(item(chicken, "1000"), item(rice, "500"));
         StoreOffers offers = new StoreOffers(List.of(a, b), List.of(
                 offer(a, chicken, "1000", "8.00"), offer(b, rice, "500", "1.00")));
@@ -177,7 +177,31 @@ class CartOptimizerTest {
 
         assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[A, B]");
         assertThat(plan.options().get(0).savings()).as("no single store sells everything").isNull();
-        assertThat(CartOptimizer.optimize(items, offers, 1, PENALTY).options()).isEmpty();
+        CartPlan partial = CartOptimizer.optimize(items, offers, 1, PENALTY);
+        assertThat(partial.options()).singleElement().satisfies(option -> {
+            assertThat(stores(option)).containsExactly("B");
+            assertThat(option.savings()).isNull();
+        });
+        assertThat(partial.missing()).containsExactly(items.getFirst());
+    }
+
+    @Test
+    void partialCartMaximizesCoverageBeforePriceAndRespectsMinimumOrders() {
+        PurchaseStore c = online("C", "0", null, "25.00");
+        List<PurchaseItem> items = List.of(item(chicken, "1000"), item(rice, "500"), item(spice, "10"));
+        StoreOffers offers = new StoreOffers(List.of(a, b, c), List.of(
+                offer(a, chicken, "1000", "8.00"), offer(a, rice, "500", "2.00"),
+                offer(b, spice, "50", "1.00"), offer(c, spice, "50", "0.50"),
+                offer(c, chicken, "1000", "2.00"), offer(c, rice, "500", "1.00")));
+
+        CartPlan plan = CartOptimizer.optimize(items, offers, 1, PENALTY);
+
+        assertThat(plan.options()).singleElement().satisfies(option -> {
+            assertThat(stores(option)).containsExactly("A");
+            assertThat(option.total()).isEqualByComparingTo("13");
+            assertThat(option.savings()).isNull();
+        });
+        assertThat(plan.missing()).containsExactly(items.getLast());
     }
 
     @Test

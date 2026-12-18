@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -27,8 +28,9 @@ import java.util.stream.Collectors;
  * subject to: order ≥ min_order (online); |stores| ≤ max_stores
  * </pre>
  * Every set of at most {@code maxStores} stores is tried (C(10, ≤2) = 55 sets for 10 stores, 1023 at most).
- * Within a set each position goes to the store where its packs are cheapest; a set is valid when it sells every
- * position that can be bought at all, every store of it gets something and the minimum orders are reached.
+ * Within a set each position goes to the store where its packs are cheapest; every store must get something
+ * and reach its minimum order. If no set covers all buyable positions, return one partial cart covering
+ * the most positions, without comparing savings between different shopping lists.
  * The fixed store cost is what keeps a €0.50 spice from making a separate order.
  * <p>
  * Simplification: positions are not moved to a dearer store of the set to reach its free delivery threshold or
@@ -58,7 +60,9 @@ public final class CartOptimizer {
             throw new IllegalArgumentException("maxStores must be at least 1: " + maxStores);
         }
         Objects.requireNonNull(visitPenalty, "visitPenalty");
+        Set<UUID> sellingStores = offers.offers().stream().map(StoreOffer::storeId).collect(Collectors.toSet());
         List<PurchaseStore> stores = offers.stores().stream()
+                .filter(store -> sellingStores.contains(store.id()))
                 .sorted(Comparator.comparing(PurchaseStore::code)).toList();
 
         // cheapest line of every position in every store; positions sold nowhere are missing
@@ -91,11 +95,39 @@ public final class CartOptimizer {
             return new CartPlan(List.of(), missing);
         }
 
-        List<CartOption> candidates = new ArrayList<>();
+        Candidates candidates = new Candidates(buyable.size());
         int limit = Math.min(maxStores, stores.size());
         combinations(stores.size(), limit, new int[limit], 0, 0, subset ->
                 cost(subset, stores, lines, visitPenalty).ifPresent(candidates::add));
-        return new CartPlan(best(candidates), missing);
+        if (!candidates.full.isEmpty() || candidates.partial == null) {
+            return new CartPlan(best(candidates.full), missing);
+        }
+        CartOption partial = candidates.partial;
+        Set<UUID> included = partial.stores().stream().flatMap(store -> store.lines().stream())
+                .map(line -> line.item().itemId()).collect(Collectors.toSet());
+        return new CartPlan(List.of(partial), items.stream().filter(i -> !included.contains(i.itemId())).toList());
+    }
+
+    private static final class Candidates {
+        private final int required;
+        private final List<CartOption> full = new ArrayList<>();
+        private CartOption partial;
+        private int covered;
+
+        private Candidates(int required) {
+            this.required = required;
+        }
+
+        private void add(CartOption option) {
+            int count = option.stores().stream().mapToInt(store -> store.lines().size()).sum();
+            if (count == required) {
+                full.add(option);
+            } else if (full.isEmpty() && (partial == null || count > covered
+                    || count == covered && CHEAPEST.compare(option, partial) < 0)) {
+                partial = option;
+                covered = count;
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -130,7 +162,7 @@ public final class CartOptimizer {
                 }
             }
             if (cheapest < 0) {
-                return Optional.empty(); // a position that can be bought is not sold in this set
+                continue; // still useful if no set covers every position
             }
             byStore.get(cheapest).add(row[subset[cheapest]]);
         }

@@ -34,6 +34,30 @@ public final class PackParser {
     private PackParser() {
     }
 
+    /**
+     * Wolt may describe the selling unit as one piece even for a labelled pack.
+     * Keep the original data intact. Conflicting weights are unusable for pricing.
+     */
+    public static Pack forPricing(Pack stored, String woltName) {
+        if (stored == null || woltName == null) {
+            return stored;
+        }
+        Pack label = parse(woltName).orElse(null);
+        if (label == null) {
+            return stored;
+        }
+        if (stored.unit() == PackUnit.PCS && stored.qty().equals(BigDecimal.ONE)) {
+            return label;
+        }
+        if (stored.unit() == label.unit() && !stored.equals(label)) {
+            return null;
+        }
+        if (stored.unit() == PackUnit.ML && label.unit() == PackUnit.G && stored.qty().equals(label.qty())) {
+            return label;
+        }
+        return stored;
+    }
+
     public static Optional<Pack> parse(String name) {
         if (name == null || name.isBlank()) {
             return Optional.empty();
@@ -50,23 +74,31 @@ public final class PackParser {
             amount = measure.group(1);
             unit = measure.group(2);
         }
+        // "Eggs X6 L" ends with the size class, not a six-litre volume.
+        if (count.isPresent() && "L".equalsIgnoreCase(unit) && name.toLowerCase(Locale.ROOT).contains("eggs")) {
+            return Optional.of(new Pack(count.get(), PackUnit.PCS));
+        }
         if (amount != null) {
             return measure(count.orElse(BigDecimal.ONE), amount, unit);
         }
         Matcher pieces = PIECES.matcher(name);
         if (pieces.find()) {
-            return Optional.of(new Pack(new BigDecimal(pieces.group(1)), PackUnit.PCS));
+            return Optional.of(new BigDecimal(pieces.group(1))).filter(n -> n.signum() > 0)
+                    .map(n -> new Pack(n, PackUnit.PCS));
         }
         return count.map(c -> new Pack(c, PackUnit.PCS));
     }
 
     private static Optional<BigDecimal> count(String name) {
         Matcher count = COUNT.matcher(name);
-        return count.find() ? Optional.of(new BigDecimal(count.group(1))) : Optional.empty();
+        return count.find() ? Optional.of(new BigDecimal(count.group(1))).filter(n -> n.signum() > 0) : Optional.empty();
     }
 
     private static Optional<Pack> measure(BigDecimal count, String amount, String unit) {
         BigDecimal value = new BigDecimal(amount.replace(',', '.')).multiply(count);
+        if (value.signum() <= 0) {
+            return Optional.empty();
+        }
         Pack pack = switch (unit.toLowerCase(Locale.ROOT)) {
             case "kgr", "kg", "κιλά", "κιλό", "κιλο" -> new Pack(value.multiply(BigDecimal.valueOf(1000)), PackUnit.G);
             case "gr", "gm", "g", "γραμμάρια", "γρ" -> new Pack(value, PackUnit.G);

@@ -5,6 +5,7 @@ import org.smart.meal.catalog.IngredientQueryService;
 import org.smart.meal.catalog.RecipeIngredientQuery;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.pricing.domain.Pack;
+import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -33,7 +34,9 @@ public class PortionCostComputation {
 
     /** Products that count as their ingredient: matched (automatically or by a person), on sale, store enabled. */
     private static final String USABLE_PRODUCTS = """
-            SELECT p.ingredient_id, p.pack_qty, p.pack_unit, p.regular_price, p.promo_price, p.promo_until
+            SELECT p.ingredient_id, p.pack_qty, p.pack_unit,
+                   CASE WHEN s.wolt_slug IS NOT NULL THEN p.name_original END AS wolt_name,
+                   p.regular_price, p.promo_price, p.promo_until
             FROM store_product p
             JOIN store s ON s.id = p.store_id
             WHERE s.enabled
@@ -57,8 +60,9 @@ public class PortionCostComputation {
     public Prices prices() {
         List<PricedProduct> products = jdbc.query(USABLE_PRODUCTS, (rs, row) -> new PricedProduct(
                 rs.getObject("ingredient_id", UUID.class),
-                rs.getBigDecimal("pack_qty") == null ? null
+                PackParser.forPricing(rs.getBigDecimal("pack_qty") == null ? null
                         : new Pack(rs.getBigDecimal("pack_qty"), PackUnit.valueOf(rs.getString("pack_unit"))),
+                        rs.getString("wolt_name")),
                 rs.getBigDecimal("regular_price"),
                 rs.getBigDecimal("promo_price"),
                 rs.getObject("promo_until", LocalDate.class)));

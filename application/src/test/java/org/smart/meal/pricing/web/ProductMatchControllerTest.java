@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.smart.meal.TestUsers;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.pricing.TestStores;
+import org.smart.meal.pricing.cost.PriceRecalculationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -24,7 +26,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +48,10 @@ class ProductMatchControllerTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    /** The real recalculation would change availability scores and the cost cache of other tests. */
+    @MockitoBean
+    private PriceRecalculationService recalculation;
 
     private TestStores stores;
     private TestStores.Store store;
@@ -152,6 +161,39 @@ class ProductMatchControllerTest {
     }
 
     @Test
+    void rematchesAutomaticDecisionsAndKeepsManualOnes() throws Exception {
+        UUID wrong = stores.product(store, "Rice 2kg").nameEn("Rice 2kg").match("feta", "PENDING", "0.3").insert();
+        UUID confirmed = stores.product(store, "Rice 1kg").nameEn("Rice 1kg").match("pasta", "CONFIRMED", "1").insert();
+        given(recalculation.recalculate()).willReturn(new PriceRecalculationService.Result(5, 7, 11));
+
+        JsonNode result = json(perform(post(MATCHES + "/rematch")).andExpect(status().isOk()));
+
+        // the old suggestion "feta" is replaced by the sure dictionary match
+        assertThat(ingredientCode(wrong)).isEqualTo("rice");
+        assertThat(jdbc.queryForObject("SELECT match_status FROM store_product WHERE id = ?", String.class, wrong))
+                .isEqualTo("AUTO");
+        assertThat(ingredientCode(confirmed)).isEqualTo("pasta");
+        assertThat(result.get("products").asInt()).isGreaterThanOrEqualTo(4);
+        assertThat(result.get("changed").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(result.get("pricedIngredients").asInt()).isEqualTo(5);
+        assertThat(result.get("recipesScored").asInt()).isEqualTo(7);
+        assertThat(result.get("recipesCosted").asInt()).isEqualTo(11);
+        verify(recalculation).recalculate();
+
+        JsonNode again = json(perform(post(MATCHES + "/rematch")).andExpect(status().isOk()));
+        assertThat(again.get("changed").asInt()).isZero();
+    }
+
+    @Test
+    void ordinaryUsersCannotRematch() throws Exception {
+        String user = new TestUsers(mockMvc, objectMapper).userToken();
+
+        mockMvc.perform(post(MATCHES + "/rematch").header(HttpHeaders.AUTHORIZATION, "Bearer " + user))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(MATCHES + "/rematch")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void requiresAuthentication() throws Exception {
         mockMvc.perform(get(MATCHES)).andExpect(status().isUnauthorized());
     }
@@ -171,6 +213,12 @@ class ProductMatchControllerTest {
     }
 
     // ------------------------------------------------------------------------------------------------
+
+    private String ingredientCode(UUID productId) {
+        return jdbc.queryForObject("""
+                SELECT i.code FROM store_product p LEFT JOIN ingredient i ON i.id = p.ingredient_id WHERE p.id = ?""",
+                String.class, productId);
+    }
 
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

@@ -8,7 +8,7 @@ import java.util.UUID;
  *
  * @param options cheapest first: at most 3, always with the best single-store option when one store sells
  *                everything; empty when nothing can be bought or no set of stores satisfies the limits
- * @param missing positions to buy that no store sells (or not matched with an ingredient)
+ * @param missing positions outside the returned carts, including those omitted due to store limits
  */
 public record CartOptionsResponse(UUID shoppingListId, int maxStores, List<CartOptionResponse> options,
                                   List<MissingItemResponse> missing) {
