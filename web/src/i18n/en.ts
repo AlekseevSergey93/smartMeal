@@ -100,8 +100,8 @@ const en = {
     unit: { G: 'g', KG: 'kg', ML: 'ml', L: 'l', PCS: 'pcs' },
     measure: {
       G: 'g', KG: 'kg', MG: 'mg', OZ: 'oz', LB: 'lb', ML: 'ml', L: 'l', TSP: 'tsp', TBSP: 'tbsp', CUP: 'cup',
-      GLASS: 'glass', FL_OZ: 'fl oz', PIECE: 'pcs', CLOVE: 'clove', SLICE: 'slice', BUNCH: 'bunch', SPRIG: 'sprig',
-      PINCH: 'pinch', CAN: 'can', PACKAGE: 'pack',
+      GLASS: 'glass', FL_OZ: 'fl oz', PIECE: 'pcs', CLOVE: 'clove', SLICE: 'slice', HEAD: 'head', BUNCH: 'bunch', SPRIG: 'sprig',
+      PINCH: 'pinch', CAN: 'can', PACKAGE: 'pack', STALK: 'stalk',
     },
   },
   catalog: {

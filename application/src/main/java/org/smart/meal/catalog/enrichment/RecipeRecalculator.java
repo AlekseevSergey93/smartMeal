@@ -86,6 +86,7 @@ public class RecipeRecalculator {
                 Hibernate.initialize(i.getNames());
                 Hibernate.initialize(i.getAliases());
                 Hibernate.initialize(i.getAllergens());
+                Hibernate.initialize(i.getUnitWeights());
             });
             return all.stream().collect(Collectors.toMap(Ingredient::getId, Function.identity()));
         });

@@ -263,6 +263,12 @@ class CatalogImportPipelineIT {
                     "name,lines,recipes,example",
                     "загадочная трава,1,1,\"Загадочная трава, 1 пучок\"");
         }
+        try (var files = Files.list(REPORTS_DIR)) {
+            Path report = files.filter(f -> f.getFileName().toString().startsWith("unweighed-ingredients-"))
+                    .findFirst().orElseThrow();
+            assertThat(Files.readAllLines(report, StandardCharsets.UTF_8))
+                    .first().isEqualTo("ingredient,unit,lines,recipes,example");
+        }
     }
 
     private String catalogFingerprint() {

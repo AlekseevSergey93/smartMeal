@@ -25,6 +25,19 @@ public final class RecipeClassifier {
     private static final Map<MealCategory, List<String>> CATEGORY_KEYWORDS = new LinkedHashMap<>();
     private static final Map<Equipment, Pattern> EQUIPMENT_PATTERNS = new LinkedHashMap<>();
 
+    /** Source categories that are not meals as a whole, but may contain dishes (pickles, vegetable caviar). */
+    private static final List<String> PRESERVE_OR_SAUCE_CATEGORIES = List.of("заготовк", "соус", "маринад",
+            "preserve", "canning", "sauce", "condiment", "marinade");
+    /** Title words of a preserve or sauce that is eaten as an addition, not as a dish: never a meal category. */
+    private static final Pattern NOT_A_DISH = pattern("варень", "джем", "повидл", "конфитюр", "мармелад", "компот",
+            "сироп", "соус", "^маринад", "маринад для", "заправк", "дрессинг", "кетчуп", "аджик", "ткемали", "чатни",
+            "песто", "сальса", "велюте", "васаби", "майонез", "уксус", "паста", "тесто", "приправ", "настойк", "смес",
+            "jam", "jelly", "syrup", "sauce", "dressing", "marinade", "ketchup", "relish", "chutney", "pesto", "dough");
+    private static final Pattern SALAD_TITLE = pattern("салат", "salad");
+    private static final Pattern SNACK_TITLE = pattern("икра", "маринованн", "солен", "квашен", "огурц",
+            "помидор", "томат", "капуст", "лечо", "гриб", "грузд", "баклажан", "кабачк", "перец", "перц", "свекл",
+            "морков", "чеснок", "овощ", "сыр", "закуск", "хумус", "паштет", "сало", "pickle", "cheese", "spread");
+
     static {
         CUISINE_KEYWORDS.put(Cuisine.RUSSIAN, List.of("русск", "советск", "украинск", "белорусск", "russian", "ukrainian"));
         CUISINE_KEYWORDS.put(Cuisine.GREEK, List.of("греческ", "кипрск", "greek", "cypriot"));
@@ -70,8 +83,13 @@ public final class RecipeClassifier {
         return Cuisine.OTHER;
     }
 
-    /** {@code null} when the category is unknown or not a meal (drinks, sauces): the recipe needs review. */
-    public static MealCategory mealCategory(Collection<String> sourceValues) {
+    /**
+     * Meal category by the source category; preserves and sauces that are dishes by their title (vegetable caviar,
+     * pickled vegetables, homemade cheese) become {@link MealCategory#SNACK} or {@link MealCategory#SALAD}.
+     * {@code null} when the category is unknown or not a meal (drinks, jam, sauces): such a recipe never becomes
+     * ACTIVE (docs/domain/category.md).
+     */
+    public static MealCategory mealCategory(Collection<String> sourceValues, String title) {
         String text = joined(sourceValues);
         if (text.isBlank()) {
             return null;
@@ -81,7 +99,20 @@ public final class RecipeClassifier {
                 return entry.getKey();
             }
         }
+        if (PRESERVE_OR_SAUCE_CATEGORIES.stream().anyMatch(text::contains)) {
+            return dishByTitle(title == null ? "" : title.toLowerCase(Locale.ROOT).replace('ё', 'е'));
+        }
         return null;
+    }
+
+    private static MealCategory dishByTitle(String title) {
+        if (NOT_A_DISH.matcher(title).find()) {
+            return null;
+        }
+        if (SALAD_TITLE.matcher(title).find()) {
+            return MealCategory.SALAD;
+        }
+        return SNACK_TITLE.matcher(title).find() ? MealCategory.SNACK : null;
     }
 
     public static Set<Equipment> equipment(Collection<String> stepTexts) {

@@ -102,8 +102,8 @@ const ru: Resources = {
     unit: { G: 'г', KG: 'кг', ML: 'мл', L: 'л', PCS: 'шт' },
     measure: {
       G: 'г', KG: 'кг', MG: 'мг', OZ: 'унц.', LB: 'фунт', ML: 'мл', L: 'л', TSP: 'ч. л.', TBSP: 'ст. л.', CUP: 'чашка',
-      GLASS: 'стакан', FL_OZ: 'жидк. унц.', PIECE: 'шт', CLOVE: 'зубч.', SLICE: 'ломт.', BUNCH: 'пучок', SPRIG: 'веточка',
-      PINCH: 'щепотка', CAN: 'банка', PACKAGE: 'уп.',
+      GLASS: 'стакан', FL_OZ: 'жидк. унц.', PIECE: 'шт', CLOVE: 'зубч.', SLICE: 'ломт.', HEAD: 'головка', BUNCH: 'пучок', SPRIG: 'веточка',
+      PINCH: 'щепотка', CAN: 'банка', PACKAGE: 'уп.', STALK: 'стебель',
     },
   },
   catalog: {

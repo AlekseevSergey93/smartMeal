@@ -31,6 +31,14 @@ class IngredientLineParserTest {
             Петрушка, 1 пучок                       | Петрушка                          | 1    | BUNCH
             Яйца, 2                                 | Яйца                              | 2    | PIECE
             Мускатный орех, щепотка                 | Мускатный орех                    | 1    | PINCH
+            Лук, 1 головка                          | Лук                               | 1    | HEAD
+            Репчатый лук, 0.5 головок               | Репчатый лук                      | 0.5  | HEAD
+            Капуста, 1 кочан                        | Капуста                           | 1    | HEAD
+            Сельдерей, 2 стебля                     | Сельдерей                         | 2    | STALK
+            Лемонграсс, 5 стеблей                   | Лемонграсс                        | 5    | STALK
+            Французский багет, 6 кусков             | Французский багет                 | 6    | SLICE
+            Апельсины, 4 дольки                     | Апельсины                         | 4    | SLICE
+            Ангостура, 3 дэша                       | Ангостура                         | 3    | PINCH
             200 г муки                              | муки                              | 200  | G
             """)
     void parsesRussianLines(String line, String name, BigDecimal quantity, MeasureUnit unit) {
@@ -89,7 +97,7 @@ class IngredientLineParserTest {
 
     @Test
     void keepsQuantityWhenUnitIsUnknown() {
-        ParsedIngredientLine parsed = parser.parse("Чеснок, 1 головка", AppLocale.RU);
+        ParsedIngredientLine parsed = parser.parse("Чеснок, 1 горсть", AppLocale.RU);
 
         assertThat(parsed.name()).isEqualTo("Чеснок");
         assertThat(parsed.quantity()).isEqualByComparingTo("1");

@@ -10,8 +10,9 @@ import java.util.Optional;
 
 /**
  * Converts an amount of an ingredient to grams (see {@link MeasureUnit} for the conversion table).
- * Volumes use the ingredient density (1 g/ml for liquids without explicit density), pieces use the
- * ingredient weight of one piece. Returns empty when the weight cannot be derived.
+ * The ingredient's own weight of the unit (garlic head, can of beans) comes first. Otherwise volumes use the
+ * ingredient density (1 g/ml for liquids without explicit density), pieces use the ingredient weight of
+ * one piece. Returns empty when the weight cannot be derived.
  */
 public final class UnitConverter {
 
@@ -24,6 +25,10 @@ public final class UnitConverter {
     public static Optional<BigDecimal> toGrams(BigDecimal quantity, MeasureUnit unit, Ingredient ingredient) {
         if (quantity == null || unit == null) {
             return Optional.empty();
+        }
+        BigDecimal unitWeight = ingredient == null ? null : ingredient.gramsPerUnit(unit);
+        if (unitWeight != null) {
+            return Optional.of(quantity.multiply(unitWeight).setScale(2, RoundingMode.HALF_UP));
         }
         BigDecimal grams = switch (unit.kind()) {
             case MASS, FIXED -> quantity.multiply(unit.factor());

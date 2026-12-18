@@ -105,9 +105,10 @@ public class RawRecipeImporter {
 
     /**
      * Matches the ingredient lines of all downloaded raw recipes exactly as {@link #importRaw} does, without
-     * changing recipes or raw recipes, and writes every unmatched name to {@code csvFile}.
+     * changing recipes or raw recipes. Writes every unmatched name to {@code unmatchedCsv} and every matched
+     * ingredient-unit pair without weight to {@code unweighedCsv}.
      */
-    public ImportReport matchingReport(List<RecipeSource> sources, Path csvFile) {
+    public ImportReport matchingReport(List<RecipeSource> sources, Path unmatchedCsv, Path unweighedCsv) {
         List<UUID> ids = rawRecipes.findIdsForParsing(sources,
                 EnumSet.of(RawRecipe.Status.FETCHED, RawRecipe.Status.PARSED, RawRecipe.Status.PARSE_FAILED));
         Map<UUID, Ingredient> ingredientsById = recalculator.loadIngredients();
@@ -126,9 +127,11 @@ public class RawRecipeImporter {
                 log.debug("Raw recipe {} skipped in matching report: {}", id, e.getMessage());
             }
         }
-        stats.writeUnmatchedCsv(csvFile);
+        stats.writeUnmatchedCsv(unmatchedCsv);
+        stats.writeUnweighedCsv(unweighedCsv);
         ImportReport report = new ImportReport(reported + failed, reported, failed, stats.report(TOP_UNMATCHED));
-        log.info("Matching report written to {}: {}", csvFile.toAbsolutePath(), report);
+        log.info("Matching report written to {} and {}: {}", unmatchedCsv.toAbsolutePath(),
+                unweighedCsv.toAbsolutePath(), report);
         return report;
     }
 

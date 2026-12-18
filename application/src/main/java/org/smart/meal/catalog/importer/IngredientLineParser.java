@@ -65,11 +65,14 @@ public class IngredientLineParser {
         units(MeasureUnit.LB, "lb", "lbs", "pound", "pounds");
         units(MeasureUnit.PIECE, "шт", "штука", "штуки", "штук", "piece", "pieces", "whole");
         units(MeasureUnit.CLOVE, "зубчик", "зубчика", "зубчиков", "clove", "cloves");
-        units(MeasureUnit.SLICE, "ломтик", "ломтика", "ломтиков", "кусок", "куска", "кусочек", "кусочка",
-                "slice", "slices");
+        units(MeasureUnit.SLICE, "ломтик", "ломтика", "ломтиков", "кусок", "куска", "кусков", "кусочек", "кусочка",
+                "кусочков", "долька", "дольки", "долек", "slice", "slices");
+        units(MeasureUnit.HEAD, "головка", "головки", "головок", "кочан", "кочана", "кочанов", "head", "heads");
+        units(MeasureUnit.STALK, "стебель", "стебля", "стеблей", "stalk", "stalks");
         units(MeasureUnit.BUNCH, "пучок", "пучка", "пучков", "bunch", "bunches");
         units(MeasureUnit.SPRIG, "веточка", "веточки", "веточек", "sprig", "sprigs");
-        units(MeasureUnit.PINCH, "щепотка", "щепотки", "щепоток", "pinch", "pinches", "dash", "dashes");
+        units(MeasureUnit.PINCH, "щепотка", "щепотки", "щепоток", "дэш", "дэша", "дэшей",
+                "pinch", "pinches", "dash", "dashes");
         units(MeasureUnit.CAN, "банка", "банки", "банок", "can", "cans", "jar", "jars");
         units(MeasureUnit.PACKAGE, "упаковка", "упаковки", "упаковок", "пачка", "пачки", "пачек", "пакетик",
                 "пакетика", "package", "packages", "packet", "packets", "pkg");

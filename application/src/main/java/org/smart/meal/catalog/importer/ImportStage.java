@@ -12,7 +12,8 @@ public enum ImportStage {
     REPARSE,
     /**
      * Match ingredient lines of all downloaded raw recipes without changing the catalog and write the
-     * unmatched names to a CSV report (candidates for new ingredients and aliases).
+     * two CSV reports: unmatched names (candidates for new ingredients and aliases) and matched lines whose
+     * weight cannot be derived, grouped by ingredient and unit.
      */
     MATCHING_REPORT,
     /** Fetch missing ingredient nutrients from FDC and recalculate recipes. */

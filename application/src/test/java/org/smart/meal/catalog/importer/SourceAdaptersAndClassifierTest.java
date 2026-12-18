@@ -1,6 +1,8 @@
 package org.smart.meal.catalog.importer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.smart.meal.catalog.Cuisine;
 import org.smart.meal.catalog.Difficulty;
 import org.smart.meal.catalog.Equipment;
@@ -34,14 +36,43 @@ class SourceAdaptersAndClassifierTest {
         assertThat(RecipeClassifier.cuisine(List.of("Эфиопская кухня"))).isEqualTo(Cuisine.OTHER);
         assertThat(RecipeClassifier.cuisine(List.of())).isEqualTo(Cuisine.OTHER);
 
-        assertThat(RecipeClassifier.mealCategory(List.of("Завтраки"))).isEqualTo(MealCategory.BREAKFAST);
-        assertThat(RecipeClassifier.mealCategory(List.of("Супы"))).isEqualTo(MealCategory.SOUP);
-        assertThat(RecipeClassifier.mealCategory(List.of("Выпечка и десерты"))).isEqualTo(MealCategory.DESSERT);
-        assertThat(RecipeClassifier.mealCategory(List.of("Сэндвичи"))).isEqualTo(MealCategory.SNACK);
-        assertThat(RecipeClassifier.mealCategory(List.of("Паста и пицца"))).isEqualTo(MealCategory.MAIN);
-        assertThat(RecipeClassifier.mealCategory(List.of("Dinner"))).isEqualTo(MealCategory.MAIN);
-        assertThat(RecipeClassifier.mealCategory(List.of("Напитки"))).as("not a meal").isNull();
-        assertThat(RecipeClassifier.mealCategory(List.of())).isNull();
+        assertThat(RecipeClassifier.mealCategory(List.of("Завтраки"), "")).isEqualTo(MealCategory.BREAKFAST);
+        assertThat(RecipeClassifier.mealCategory(List.of("Супы"), "")).isEqualTo(MealCategory.SOUP);
+        assertThat(RecipeClassifier.mealCategory(List.of("Выпечка и десерты"), "")).isEqualTo(MealCategory.DESSERT);
+        assertThat(RecipeClassifier.mealCategory(List.of("Сэндвичи"), "")).isEqualTo(MealCategory.SNACK);
+        assertThat(RecipeClassifier.mealCategory(List.of("Паста и пицца"), "")).isEqualTo(MealCategory.MAIN);
+        assertThat(RecipeClassifier.mealCategory(List.of("Dinner"), "")).isEqualTo(MealCategory.MAIN);
+        assertThat(RecipeClassifier.mealCategory(List.of("Напитки"), "")).as("not a meal").isNull();
+        assertThat(RecipeClassifier.mealCategory(List.of(), "")).isNull();
+    }
+
+    @ParameterizedTest(name = "{0}: {1} -> {2}")
+    @CsvSource(delimiter = '|', nullValues = "NULL", textBlock = """
+            Заготовки        | Томатная икра                          | SNACK
+            Заготовки        | Соленые огурцы в банке по-простому     | SNACK
+            Заготовки        | Соленые грузди (холодный способ)       | SNACK
+            Заготовки        | Яблоки на зиму маринованные            | SNACK
+            Заготовки        | Сладкий перец на зиму в маринаде       | SNACK
+            Заготовки        | Салат из баклажанов на зиму            | SALAD
+            Заготовки        | Варенье из сливы с миндалем            | NULL
+            Заготовки        | Компот из желтой сливы и яблок на зиму | NULL
+            Заготовки        | Ткемали из желтой сливы                | NULL
+            Заготовки        | Персики в сиропе                       | NULL
+            Заготовки        | Вяленая слива на зиму                  | NULL
+            Соусы и маринады | Домашний сыр из кефира                 | SNACK
+            Соусы и маринады | Соус из греческого йогурта с огурцом   | NULL
+            Соусы и маринады | Томатный соус к мясу                   | NULL
+            Соусы и маринады | Маринад для селедки                    | NULL
+            Соусы и маринады | Заправка с орехами для салата «Цезарь» | NULL
+            Напитки          | Освежающий напиток с огурцом и мятой   | NULL
+            """)
+    void preservesAndSaucesAreDishesOnlyByTitle(String category, String title, MealCategory expected) {
+        assertThat(RecipeClassifier.mealCategory(List.of(category), title)).isEqualTo(expected);
+    }
+
+    @Test
+    void sourceMealCategoryWinsOverTitle() {
+        assertThat(RecipeClassifier.mealCategory(List.of("Закуски"), "Соус к мясу")).isEqualTo(MealCategory.SNACK);
     }
 
     @Test

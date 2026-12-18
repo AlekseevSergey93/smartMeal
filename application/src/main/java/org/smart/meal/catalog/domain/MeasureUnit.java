@@ -10,8 +10,11 @@ import java.math.BigDecimal;
  *     <li>{@link Kind#COUNT}: grams need the ingredient weight of one piece;</li>
  *     <li>{@link Kind#FIXED}: approximate grams per unit regardless of the ingredient;</li>
  *     <li>{@link Kind#ZERO}: negligible amount (pinch), counted as 0 g;</li>
- *     <li>{@link Kind#UNKNOWN}: container of unknown size (can, package), weight cannot be derived.</li>
+ *     <li>{@link Kind#UNKNOWN}: size depends on the ingredient (can, package, stalk), weight cannot be derived
+ *     from the kind alone.</li>
  * </ul>
+ * An ingredient may define its own weight for any unit (garlic head, can of beans, lemon slice); that weight
+ * takes precedence over the rules above (see {@code UnitConverter}).
  */
 public enum MeasureUnit {
 
@@ -34,6 +37,8 @@ public enum MeasureUnit {
     PIECE(Kind.COUNT, null),
     CLOVE(Kind.COUNT, null),
     SLICE(Kind.COUNT, null),
+    /** Head of onion, cabbage, garlic: one piece unless the ingredient defines its own weight (garlic). */
+    HEAD(Kind.COUNT, null),
 
     BUNCH(Kind.FIXED, "30"),
     SPRIG(Kind.FIXED, "2"),
@@ -41,7 +46,9 @@ public enum MeasureUnit {
     PINCH(Kind.ZERO, null),
 
     CAN(Kind.UNKNOWN, null),
-    PACKAGE(Kind.UNKNOWN, null);
+    PACKAGE(Kind.UNKNOWN, null),
+    /** Stalk of celery, green onion or lettuce, stem of herbs: only the ingredient's own weight applies. */
+    STALK(Kind.UNKNOWN, null);
 
     public enum Kind { MASS, VOLUME, COUNT, FIXED, ZERO, UNKNOWN }
 

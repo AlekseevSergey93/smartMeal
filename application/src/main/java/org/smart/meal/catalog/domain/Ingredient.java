@@ -10,6 +10,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
+import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import org.smart.meal.catalog.Allergen;
@@ -21,6 +22,7 @@ import org.smart.meal.nutrition.NutritionFacts;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,6 +56,14 @@ public class Ingredient {
 
     @Column(name = "density_g_per_ml")
     private BigDecimal densityGPerMl;
+
+    /** Weight of one unit specific to this ingredient (garlic head, can of beans); see {@link #gramsPerUnit}. */
+    @ElementCollection
+    @CollectionTable(name = "ingredient_unit_weight", joinColumns = @JoinColumn(name = "ingredient_id"))
+    @MapKeyColumn(name = "unit")
+    @MapKeyEnumerated(EnumType.STRING)
+    @Column(name = "grams", nullable = false)
+    private Map<MeasureUnit, BigDecimal> unitWeights = new EnumMap<>(MeasureUnit.class);
 
     @Embedded
     private Nutrients100 nutrients;
@@ -119,6 +129,11 @@ public class Ingredient {
         return name != null ? name : code;
     }
 
+    /** Weight of one unit defined for this ingredient, {@code null} when the general conversion applies. */
+    public BigDecimal gramsPerUnit(MeasureUnit unit) {
+        return unitWeights.get(unit);
+    }
+
     public Optional<NutritionFacts> nutritionPer100g() {
         return nutrients == null ? Optional.empty() : nutrients.toFacts();
     }
@@ -157,6 +172,11 @@ public class Ingredient {
     public Ingredient withPhysics(BigDecimal gramsPerPiece, BigDecimal densityGPerMl) {
         this.gramsPerPiece = gramsPerPiece;
         this.densityGPerMl = densityGPerMl;
+        return this;
+    }
+
+    public Ingredient withUnitWeight(MeasureUnit unit, BigDecimal grams) {
+        unitWeights.put(unit, grams);
         return this;
     }
 

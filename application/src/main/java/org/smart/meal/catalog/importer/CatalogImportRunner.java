@@ -115,8 +115,12 @@ class CatalogImportRunner implements ApplicationRunner, ExitCodeGenerator {
                 }
             }
             case PARSE, REPARSE -> importer.importRaw(properties.sources(), stage == ImportStage.REPARSE);
-            case MATCHING_REPORT -> importer.matchingReport(properties.sources(), properties.reportDir()
-                    .resolve("unmatched-ingredients-" + REPORT_TIME.format(LocalDateTime.now()) + ".csv"));
+            case MATCHING_REPORT -> {
+                String time = REPORT_TIME.format(LocalDateTime.now());
+                importer.matchingReport(properties.sources(),
+                        properties.reportDir().resolve("unmatched-ingredients-" + time + ".csv"),
+                        properties.reportDir().resolve("unweighed-ingredients-" + time + ".csv"));
+            }
             case NUTRIENTS -> {
                 nutrientImporter.importMissing();
                 recalculator.recalculateAll();

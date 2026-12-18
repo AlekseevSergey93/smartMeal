@@ -36,8 +36,9 @@ public class RecipeContentFactory {
         for (String line : parsed.ingredientLines()) {
             ParsedIngredientLine parsedLine = lineParser.parse(line, locale);
             Optional<Ingredient> ingredient = matcher.match(parsedLine.name(), locale);
-            matching.add(new MatchingStats.Line(parsedLine.name(), parsedLine.originalText(), ingredient.isPresent()));
             BigDecimal gramsPerPortion = gramsPerPortion(parsedLine, ingredient.orElse(null), servings);
+            matching.add(new MatchingStats.Line(parsedLine.name(), parsedLine.originalText(),
+                    ingredient.map(Ingredient::getCode).orElse(null), unitLabel(parsedLine), gramsPerPortion != null));
             ingredients.add(new RecipeIngredient(
                     ingredient.map(Ingredient::getId).orElse(null),
                     truncate(parsedLine.name(), 512),
@@ -61,7 +62,7 @@ public class RecipeContentFactory {
                 parsed.totalTimeMin(),
                 RecipeClassifier.difficulty(parsed.totalTimeMin(), steps.size(), ingredients.size()),
                 RecipeClassifier.cuisine(parsed.cuisines()),
-                RecipeClassifier.mealCategory(parsed.categories()),
+                RecipeClassifier.mealCategory(parsed.categories(), parsed.name()),
                 parsed.imageUrl(),
                 parsed.kcal(),
                 parsed.keywords(),
@@ -77,6 +78,13 @@ public class RecipeContentFactory {
         return UnitConverter.toGrams(line.quantity(), line.unit(), ingredient)
                 .map(total -> total.divide(BigDecimal.valueOf(servings), 2, RoundingMode.HALF_UP))
                 .orElse(null);
+    }
+
+    private static String unitLabel(ParsedIngredientLine line) {
+        if (line.unit() != null) {
+            return line.unit().name();
+        }
+        return line.quantity() == null ? MatchingStats.Line.NO_AMOUNT : MatchingStats.Line.UNRECOGNIZED;
     }
 
     private static String truncate(String value, int max) {

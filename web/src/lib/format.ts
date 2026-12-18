@@ -28,7 +28,7 @@ export function today(): string {
 
 const MEASURE_UNITS = [
   'G', 'KG', 'MG', 'OZ', 'LB', 'ML', 'L', 'TSP', 'TBSP', 'CUP', 'GLASS', 'FL_OZ',
-  'PIECE', 'CLOVE', 'SLICE', 'BUNCH', 'SPRIG', 'PINCH', 'CAN', 'PACKAGE',
+  'PIECE', 'CLOVE', 'SLICE', 'HEAD', 'BUNCH', 'SPRIG', 'PINCH', 'CAN', 'PACKAGE', 'STALK',
 ] as const;
 type MeasureUnit = (typeof MEASURE_UNITS)[number];
 

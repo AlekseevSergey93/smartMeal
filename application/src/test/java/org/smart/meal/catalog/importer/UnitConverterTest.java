@@ -55,6 +55,36 @@ class UnitConverterTest {
     }
 
     @Test
+    void headIsOnePieceUnlessIngredientDefinesItsOwnWeight() {
+        Ingredient onion = new Ingredient("onion", IngredientCategory.VEGETABLE, BaseUnit.G)
+                .withPhysics(new BigDecimal("110"), null);
+        Ingredient garlic = new Ingredient("garlic", IngredientCategory.VEGETABLE, BaseUnit.G)
+                .withPhysics(new BigDecimal("5"), null)
+                .withUnitWeight(MeasureUnit.HEAD, new BigDecimal("45"));
+
+        assertThat(grams("2", MeasureUnit.HEAD, onion)).isEqualByComparingTo("220");
+        assertThat(grams("2", MeasureUnit.HEAD, garlic)).isEqualByComparingTo("90");
+        assertThat(grams("2", MeasureUnit.CLOVE, garlic)).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void ingredientUnitWeightAppliesToContainersAndStalksAndOverridesGeneralRule() {
+        Ingredient beans = new Ingredient("beans", IngredientCategory.OTHER, BaseUnit.G)
+                .withUnitWeight(MeasureUnit.CAN, new BigDecimal("240"));
+        Ingredient celery = new Ingredient("celery", IngredientCategory.VEGETABLE, BaseUnit.G)
+                .withPhysics(new BigDecimal("300"), null)
+                .withUnitWeight(MeasureUnit.STALK, new BigDecimal("40"));
+        Ingredient dill = new Ingredient("dill", IngredientCategory.SPICE, BaseUnit.G)
+                .withUnitWeight(MeasureUnit.BUNCH, new BigDecimal("20"));
+
+        assertThat(grams("1.5", MeasureUnit.CAN, beans)).isEqualByComparingTo("360");
+        assertThat(grams("2", MeasureUnit.STALK, celery)).isEqualByComparingTo("80");
+        assertThat(grams("1", MeasureUnit.BUNCH, dill)).isEqualByComparingTo("20");
+        assertThat(UnitConverter.toGrams(BigDecimal.ONE, MeasureUnit.STALK, CHEESE))
+                .as("a stalk has no general weight").isEmpty();
+    }
+
+    @Test
     void pinchIsZeroAndContainersAreUnknown() {
         assertThat(grams("1", MeasureUnit.PINCH, null)).isEqualByComparingTo("0");
         assertThat(UnitConverter.toGrams(BigDecimal.ONE, MeasureUnit.CAN, CHEESE)).isEmpty();

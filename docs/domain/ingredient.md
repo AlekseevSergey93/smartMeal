@@ -21,6 +21,7 @@
 | allergens | set (`ingredient_allergen`) | `GLUTEN`, `LACTOSE`, `NUTS`, `PEANUTS`, `EGGS`, `FISH`, `SHELLFISH`, `SOY`, `SESAME`, `CELERY`, `MUSTARD` |
 
 Переводы: `ingredient_i18n(ingredient_id, locale, name)`.
+Вес единицы конкретного ингредиента: `ingredient_unit_weight(ingredient_id, unit, grams)` (миграция `V19`). Он задаёт вес головки чеснока, банки фасоли, стебля сельдерея и лаврового листа и важнее общего правила `MeasureUnit` ([recipe.md](recipe.md)).
 Синонимы для сопоставления: `ingredient_alias(ingredient_id, locale, alias)`.
 
 ## Поиск
@@ -28,6 +29,7 @@
 
 ## Правила
 - `code` неизменяем: на него ссылаются рецепты и товары.
+- `grams_per_piece` — вес штуки в том виде, в каком её продают (кочан капусты, утиная грудка): по нему `IngredientPriceCalculator` переводит товары в `PCS`. Если «штука» в рецептах означает другое (лавровый лист, палочка корицы, лаваш), её вес хранится в `ingredient_unit_weight`.
 - Нутриенты берутся из USDA FDC (Foundation и SR Legacy; энергия — `Energy`, при отсутствии — Atwater; соль = натрий × 2.5). Ручная правка разрешена с пометкой `nutrient_source = MANUAL`.
 - Начальный словарь (~120 ингредиентов с RU/EN-названиями и алиасами) задан миграцией `V3`; расширяется по отчёту несопоставленных строк импорта.
 - Ингредиент без сопоставленных товаров в Лимасоле снижает `availability_score` рецептов, в которых используется.
