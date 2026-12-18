@@ -6,20 +6,15 @@ import org.smart.meal.i18n.AppLocale;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Source-specific discovery, URL identity and field mapping. Both parsers share schema.org handling.
+ * Source-specific discovery, URL identity and field mapping. Parsers share schema.org handling.
  */
 public interface RecipeSourceParser {
 
-    record Page(String url, Path localFile) {
-    }
-
-    default List<Page> pages(SitemapReader reader, Path localDirectory) throws IOException {
-        return reader.readUrls(source(), sitemapIndex(), this::isRecipeSitemap, this::isRecipeUrl)
-                .stream().map(url -> new Page(url, null)).toList();
+    default List<String> recipeUrls(SitemapReader reader) throws IOException {
+        return reader.readUrls(source(), sitemapIndex(), this::isRecipeSitemap, this::isRecipeUrl);
     }
 
     ParsedRecipe parse(JsonNode recipe, JsonLdRecipeParser parser);

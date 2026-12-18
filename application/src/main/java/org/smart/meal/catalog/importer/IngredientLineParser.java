@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * <ul>
  *     <li>name first, amount after the last comma (eda.ru): {@code "Сербская брынза, 40 г"},
  *     {@code "Шпинат, по вкусу"};</li>
- *     <li>amount first (allrecipes.com and generic): {@code "1 1/2 cups all-purpose flour"},
+ *     <li>amount first (English sources and generic): {@code "1 1/2 cups all-purpose flour"},
  *     {@code "1 (14.5 ounce) can diced tomatoes"}, {@code "200 г муки"}.</li>
  * </ul>
  * Quantities may be integers, decimals with dot or comma, fractions, mixed numbers, unicode

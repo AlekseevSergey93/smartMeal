@@ -123,8 +123,7 @@ class CatalogImportRunner implements ApplicationRunner, ExitCodeGenerator {
     }
 
     private void runSource(RecipeSource source, ImportStage stage) {
-        if (stage == ImportStage.IMAGES && (properties.maxImages() == 0
-                || source == RecipeSource.ALLRECIPES && properties.allrecipesDir() != null)) {
+        if (stage == ImportStage.IMAGES && properties.maxImages() == 0) {
             return;
         }
         try {

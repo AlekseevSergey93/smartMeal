@@ -156,10 +156,10 @@ class StoreSyncControllerTest {
 
     @Test
     void registeredWoltStoreIsDisabledUntilRollout() throws Exception {
-        sync("wolt_metro_express_mouttagiaka", users.adminToken()).andExpect(status().isConflict());
+        sync("wolt_plus_discount_shop_havouza", users.adminToken()).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM scrape_run r JOIN store s ON s.id = r.store_id
-                WHERE s.wolt_slug = 'metro-express-mouttagiaka'""", Integer.class)).isZero();
+                WHERE s.wolt_slug = 'plus-discount-shop-havouza'""", Integer.class)).isZero();
     }
 
     @Test

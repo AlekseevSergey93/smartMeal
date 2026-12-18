@@ -17,7 +17,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.smart.meal.catalog.RecipeSource.ALLRECIPES;
 import static org.smart.meal.catalog.RecipeSource.EDA_RU;
 
 class SourceHttpClientTest {
@@ -28,8 +27,8 @@ class SourceHttpClientTest {
     private final List<Duration> waits = new ArrayList<>();
 
     private SourceHttpClient client(HttpFetcher transport) {
-        var settings = new CatalogImportProperties(List.of(), List.of(EDA_RU, ALLRECIPES), 1,
-                "test", null, Duration.ofSeconds(1), null, new CatalogImportProperties.Retry(3, FALLBACK),
+        var settings = new CatalogImportProperties(List.of(), List.of(EDA_RU), 1,
+                "test", Duration.ofSeconds(1), null, new CatalogImportProperties.Retry(3, FALLBACK),
                 Duration.ofSeconds(30), "test", 0, new CatalogImportProperties.Images(true, false));
         return new SourceHttpClient(transport, settings, mock(JdbcTemplate.class),
                 Clock.fixed(NOW, ZoneOffset.UTC), waits::add);
@@ -52,11 +51,10 @@ class SourceHttpClientTest {
     }
 
     @Test
-    void throttlesRedirectAndImageAcrossHostsWithoutDelayingAnotherSource() throws IOException {
+    void throttlesRedirectAndImageAcrossHosts() throws IOException {
         SourceHttpClient client = client(uri -> uri.equals(PAGE)
                 ? new HttpFetcher.Response(302, new byte[0], null, null, "/redirected") : status(200));
         client.fetch(EDA_RU, PAGE);
-        client.fetch(ALLRECIPES, URI.create("https://www.allrecipes.com/sitemap.xml"));
         client.fetch(EDA_RU, COVER);
         assertThat(waits).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(1));
     }
@@ -87,7 +85,7 @@ class SourceHttpClientTest {
     void stopsOnDeniedAccessWithoutRetry() {
         for (int code : List.of(401, 402, 403)) {
             SourceHttpClient client = client(uri -> status(code));
-            assertThatThrownBy(() -> client.fetch(ALLRECIPES, PAGE))
+            assertThatThrownBy(() -> client.fetch(EDA_RU, PAGE))
                     .isInstanceOf(SourceStoppedException.class).hasMessageContaining(String.valueOf(code));
         }
         assertThat(waits).isEmpty();

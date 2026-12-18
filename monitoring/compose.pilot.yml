@@ -1,0 +1,27 @@
+# Separate local pilot. PostgreSQL and Redis stay private, volumes belong to this project.
+name: smartmeal-wolt-pilot
+services:
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    container_name: ${COMPOSE_PROJECT_NAME}-redis
+    ports: !reset []
+    restart: unless-stopped
+  application:
+    # Freeze this build for the duration of the pilot. Other Gradle builds may replace build/libs.
+    entrypoint: ["java", "-jar", "/opt/smartmeal/application.jar"]
+    volumes: !override
+      - type: bind
+        source: ./data/wolt-pilot/application.jar
+        target: /opt/smartmeal/application.jar
+        read_only: true
+        bind:
+          create_host_path: false
+    ports: !override ["127.0.0.1:${SMARTMEAL_PILOT_PORT:-8082}:8080"]
+    environment:
+      SMARTMEAL_WOLT_SCHEDULING_ENABLED: "true"
+      SMARTMEAL_PRICING_CRON: "0 0 4 * * *"
+  grafana:
+    ports: !override ["127.0.0.1:${SMARTMEAL_PILOT_GRAFANA_PORT:-3000}:3000"]

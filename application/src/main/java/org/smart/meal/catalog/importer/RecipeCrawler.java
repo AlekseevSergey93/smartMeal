@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -68,10 +67,10 @@ public class RecipeCrawler {
             }
         }
 
-        List<RecipeSourceParser.Page> pages = parser.pages(sitemapReader, properties.allrecipesDir());
+        List<String> urls = parser.recipeUrls(sitemapReader);
         Set<String> done = new HashSet<>(rawRecipes.findDoneUrls(source));
         done.addAll(recipes.findSourceUrls(source));
-        log.info("{}: {} URLs, {} already processed", source, pages.size(), done.size());
+        log.info("{}: {} URLs, {} already processed", source, urls.size(), done.size());
         int attempted = 0;
         int fetched = 0;
         int failed = 0;
@@ -79,18 +78,18 @@ public class RecipeCrawler {
         int consecutiveFailures = 0;
         long start = System.nanoTime();
         try {
-            for (var page : pages) {
+            for (String url : urls) {
                 if ((pilot ? saved : attempted) >= target) {
                     break;
                 }
-                if (!done.add(page.url())) {
+                if (!done.add(url)) {
                     continue;
                 }
                 attempted++;
-                RawRecipe raw = rawRecipes.findByUrl(page.url()).orElseGet(() -> new RawRecipe(source, page.url()));
+                RawRecipe raw = rawRecipes.findByUrl(url).orElseGet(() -> new RawRecipe(source, url));
                 raw.assignPilot(id);
                 try {
-                    download(source, page, raw);
+                    download(source, url, raw);
                 } catch (SourceStoppedException e) {
                     raw.fetchFailed(e.status(), e.getMessage());
                     rawRecipes.save(raw);
@@ -138,29 +137,18 @@ public class RecipeCrawler {
         }
     }
 
-    private void download(RecipeSource source, RecipeSourceParser.Page page, RawRecipe raw) throws IOException {
-        int status = 200;
-        Optional<JsonNode> node;
-        if (page.localFile() != null) {
-            String content = Files.readString(page.localFile());
-            node = page.localFile().toString().endsWith(".html")
-                    ? extractor.extract(content) : extractor.extractJson(content);
-            if (node.isEmpty()) {
-                throw new IOException("No Recipe in local file " + page.localFile());
-            }
-        } else {
-            var response = http.fetch(source, URI.create(page.url()));
-            status = response.status();
-            if (status == 404 || status == 410) {
-                raw.noRecipe(status);
-                return;
-            }
-            if (!response.ok()) {
-                raw.fetchFailed(status, "HTTP " + status);
-                return;
-            }
-            node = extractor.extract(response.bodyAsString());
+    private void download(RecipeSource source, String url, RawRecipe raw) throws IOException {
+        var response = http.fetch(source, URI.create(url));
+        int status = response.status();
+        if (status == 404 || status == 410) {
+            raw.noRecipe(status);
+            return;
         }
+        if (!response.ok()) {
+            raw.fetchFailed(status, "HTTP " + status);
+            return;
+        }
+        Optional<JsonNode> node = extractor.extract(response.bodyAsString());
         if (node.isPresent()) {
             raw.fetched(status, node.get().toString());
         } else {

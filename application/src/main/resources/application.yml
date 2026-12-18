@@ -57,11 +57,9 @@ smartmeal:
     import:
       # Stages to run on startup, e.g. CRAWL,PARSE,NUTRIENTS,DEDUP,TRANSLATE,IMAGES (empty = disabled).
       stages: ${SMARTMEAL_IMPORT_STAGES:}
-      # ALLRECIPES is enabled based on the project owner's confirmation of written permission.
       sources:
         - EDA_RU
-        - ALLRECIPES
-      max-pages: 200
+      max-pages: 110000
       pilot-id: pilot-1
       request-delay:
         min: 1000ms

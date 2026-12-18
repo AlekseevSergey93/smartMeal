@@ -51,6 +51,23 @@ class WoltStoresMigrationTest {
                     VALUES (gen_random_uuid(), repeat('X', 48), 'Another direct store', 'OFFLINE', 'en', false)""");
             assertThatThrownBy(() -> jdbc.update("UPDATE store SET wolt_slug = 'sklavenitis-ypsonas' WHERE code = 'METRO'"))
                     .isInstanceOf(DuplicateKeyException.class);
+
+            // V16 activates the pilot on upgrade, including a previously disabled pilot store.
+            jdbc.update("UPDATE store SET enabled = false WHERE code = 'METRO'");
+            Flyway.configure().dataSource(dataSource).target("16").load().migrate();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM store WHERE enabled AND wolt_slug IS NOT NULL",
+                    Integer.class)).isEqualTo(12);
+            assertThat(jdbc.queryForObject("SELECT enabled FROM store WHERE code = 'METRO'", Boolean.class)).isFalse();
+            before.forEach(row -> row.put("enabled", true));
+            assertThat(jdbc.queryForList(history)).isEqualTo(before);
+
+            Flyway.configure().dataSource(dataSource).target("17").load().migrate();
+            // The test container has no night yet. Only the original queue installation date matters.
+            assertThat(jdbc.queryForObject("SELECT missed FROM monitoring.alerts", Integer.class)).isZero();
+            jdbc.update("UPDATE flyway_schema_history SET installed_on = now() - interval '1 day' WHERE version = '14'");
+            assertThat(jdbc.queryForObject("""
+                    SELECT missed = ((now() AT TIME ZONE 'Asia/Nicosia')::time >= time '00:05')::int
+                    FROM monitoring.alerts""", Boolean.class)).isTrue();
         }
     }
 }

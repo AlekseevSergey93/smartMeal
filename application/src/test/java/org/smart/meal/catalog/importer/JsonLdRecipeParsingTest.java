@@ -34,8 +34,8 @@ class JsonLdRecipeParsingTest {
     }
 
     @Test
-    void parsesAllrecipesRecipeFromTopLevelArray() throws IOException {
-        JsonNode node = extractor.extract(fixture("allrecipes/quick-beef-stir-fry.html")).orElseThrow();
+    void parsesRecipeFromTopLevelArrayWithSections() throws IOException {
+        JsonNode node = extractor.extract(fixture("generic/top-level-array.html")).orElseThrow();
         ParsedRecipe recipe = parser.parse(node);
 
         assertThat(recipe.name()).isEqualTo("Quick Beef Stir-Fry");
@@ -45,14 +45,14 @@ class JsonLdRecipeParsingTest {
         assertThat(recipe.categories()).containsExactly("Dinner");
         assertThat(recipe.cuisines()).containsExactly("Asian");
         assertThat(recipe.kcal()).isEqualByComparingTo("297");
-        assertThat(recipe.imageUrl()).isEqualTo("https://img.example/ar/stir-fry.jpg");
+        assertThat(recipe.imageUrl()).isEqualTo("https://img.example/generic/stir-fry.jpg");
         assertThat(recipe.keywords()).isNull();
         // HowToSection is flattened
         assertThat(recipe.steps()).extracting(ParsedRecipe.Step::text).containsExactly(
                 "Heat vegetable oil in a large wok or skillet over medium-high heat.",
                 "Cook and stir beef until browned, 3 to 4 minutes.",
                 "Add broccoli, bell pepper and carrots; stir in soy sauce & season.");
-        assertThat(recipe.steps().get(1).imageUrl()).isEqualTo("https://img.example/ar/step2.jpg");
+        assertThat(recipe.steps().get(1).imageUrl()).isEqualTo("https://img.example/generic/step2.jpg");
     }
 
     @Test

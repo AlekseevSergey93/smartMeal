@@ -19,7 +19,7 @@ from zendriver import cdp
 AGENT = "SmartMealBot/0.1 (personal meal planner)"
 FIXTURES = Path(__file__).resolve().parents[2] / "application/src/test/resources/fixtures"
 RECIPE_URL = re.compile(
-    r"https://(?:eda\.rambler\.ru/recepty/[\w-]+/[a-z0-9-]+-\d+|www\.allrecipes\.com/recipe/\d+/[a-z0-9-]+)/?"
+    r"https://eda\.rambler\.ru/recepty/[\w-]+/[a-z0-9-]+-\d+/?"
 )
 
 
@@ -180,7 +180,7 @@ async def pause():
 
 
 class Fixtures(BaseHTTPRequestHandler):
-    files = {"/eda": "eda/omelet.html", "/allrecipes": "allrecipes/quick-beef-stir-fry.html"}
+    files = {"/eda": "eda/omelet.html", "/generic": "generic/top-level-array.html"}
 
     def do_GET(self):
         if self.path not in self.files:
@@ -204,7 +204,7 @@ def main():
     args = parser.parse_args()
     if args.urls:
         if len(args.urls) > 5 or not all(RECIPE_URL.fullmatch(url) for url in args.urls):
-            parser.error("Provide at most five Eda or Allrecipes recipe URLs")
+            parser.error("Provide at most five Eda recipe URLs")
         asyncio.run(compare(args.urls, args.chrome, True))
     else:
         with ThreadingHTTPServer(("127.0.0.1", 0), Fixtures) as server:

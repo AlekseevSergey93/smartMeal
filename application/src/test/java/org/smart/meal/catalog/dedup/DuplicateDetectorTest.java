@@ -37,13 +37,13 @@ class DuplicateDetectorTest {
     void linksKnownDuplicatesAcrossSourcesToTheMostCompleteRecipe() {
         Set<String> teriyaki = Set.of("chicken_thigh", "soy_sauce", "sugar", "ginger", "garlic");
         Item eda = item("Chicken teriyaki", teriyaki, "chicken_thigh", 5, 0);
-        Item allrecipes = item("Chicken Teriyaki", teriyaki, "chicken_thigh", 2, 1);
+        Item copy = item("Chicken Teriyaki", teriyaki, "chicken_thigh", 2, 1);
         Item thirdCopy = item("Teriyaki chicken", teriyaki, "chicken_thigh", 1, 2);
 
-        DuplicateDetector.Result result = detector.detect(List.of(allrecipes, thirdCopy, eda));
+        DuplicateDetector.Result result = detector.detect(List.of(copy, thirdCopy, eda));
 
         assertThat(result.duplicates()).containsExactlyInAnyOrder(
-                new DuplicateLink(allrecipes.id(), eda.id()),
+                new DuplicateLink(copy.id(), eda.id()),
                 new DuplicateLink(thirdCopy.id(), eda.id()));
         assertThat(result.review()).isEmpty();
     }

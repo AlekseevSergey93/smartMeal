@@ -27,16 +27,6 @@ class SourceAdaptersAndClassifierTest {
     }
 
     @Test
-    void allrecipesAdapterRecognisesRecipeUrlsAndDerivesCode() {
-        AllrecipesParser adapter = new AllrecipesParser();
-
-        assertThat(adapter.isRecipeUrl("https://www.allrecipes.com/recipe/228823/quick-beef-stir-fry/")).isTrue();
-        assertThat(adapter.isRecipeUrl("https://www.allrecipes.com/gallery/best-soups/")).isFalse();
-        assertThat(adapter.recipeCode("https://www.allrecipes.com/recipe/228823/quick-beef-stir-fry/"))
-                .isEqualTo("quick_beef_stir_fry_228823");
-    }
-
-    @Test
     void mapsSourceCuisinesAndCategories() {
         assertThat(RecipeClassifier.cuisine(List.of("Французская кухня"))).isEqualTo(Cuisine.FRENCH);
         assertThat(RecipeClassifier.cuisine(List.of("Кипрская кухня"))).isEqualTo(Cuisine.GREEK);

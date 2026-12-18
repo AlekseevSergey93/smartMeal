@@ -4,7 +4,6 @@ import org.smart.meal.catalog.RecipeSource;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
@@ -12,10 +11,9 @@ import java.util.List;
 @ConfigurationProperties(prefix = "smartmeal.catalog.import")
 public record CatalogImportProperties(
         @DefaultValue List<ImportStage> stages,
-        @DefaultValue({"EDA_RU", "ALLRECIPES"}) List<RecipeSource> sources,
+        @DefaultValue("EDA_RU") List<RecipeSource> sources,
         @DefaultValue("200") int maxPages,
         @DefaultValue("pilot-1") String pilotId,
-        Path allrecipesDir,
         Duration requestInterval,
         @DefaultValue RequestDelay requestDelay,
         @DefaultValue Retry retry,

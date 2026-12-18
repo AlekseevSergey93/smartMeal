@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 /**
  * Maps source values to reference codes: recipeCuisine -> {@link Cuisine}, recipeCategory ->
  * {@link MealCategory}, step texts -> {@link Equipment}, and estimates {@link Difficulty}.
- * Keyword tables cover RU (eda.ru) and EN (allrecipes) values; order matters, the first match wins.
+ * Keyword tables cover RU (eda.ru) and generic EN values; order matters, the first match wins.
  */
 public final class RecipeClassifier {
 

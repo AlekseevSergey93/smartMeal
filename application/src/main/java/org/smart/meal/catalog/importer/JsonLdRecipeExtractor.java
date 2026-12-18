@@ -8,7 +8,6 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.util.Optional;
 
 /**
@@ -37,10 +36,6 @@ public class JsonLdRecipeExtractor {
             }
         }
         return Optional.empty();
-    }
-
-    public Optional<JsonNode> extractJson(String json) throws IOException {
-        return findRecipe(MAPPER.readTree(json));
     }
 
     private static Optional<JsonNode> findRecipe(JsonNode node) {

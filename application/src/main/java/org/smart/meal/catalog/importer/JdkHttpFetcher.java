@@ -13,8 +13,7 @@ import java.util.Set;
 @Component
 class JdkHttpFetcher implements HttpFetcher {
     // All URLs, including references in JSON-LD and redirect targets, come from external documents.
-    private static final Set<String> DOMAINS = Set.of("eda.ru", "eda.rambler.ru", "img02.rl0.ru",
-            "allrecipes.com", "media-allrecipes.com", "imagesvc.meredithcorp.io");
+    private static final Set<String> DOMAINS = Set.of("eda.ru", "eda.rambler.ru", "img02.rl0.ru");
 
     private final HttpClient client;
     private final CatalogImportProperties properties;

@@ -51,8 +51,8 @@ flowchart TD
 ## Фаза 1 — catalog + i18n + импорт рецептов
 - [x] Миграции: `ingredient`, `ingredient_i18n`, `ingredient_alias`, `recipe`, `recipe_i18n`, `recipe_ingredient`, `recipe_step`, `recipe_step_i18n`, справочники (meal_category, cuisine, tag, equipment + `*_i18n`), `raw_recipe`, `recipe_duplicate_candidate`, `translation_cache`; расширение `pg_trgm`.
 - [x] Наполнить справочники (category, cuisine, tags, equipment) с переводами; словарь ~120 канонических ингредиентов RU/EN с алиасами.
-- [x] Проверить наличие JSON-LD schema.org/Recipe на eda.ru и allrecipes.com → подтверждено для eda.ru (теперь `eda.rambler.ru`, Recipe внутри `@graph`); Allrecipes требует письменного разрешения для скрапинга; владелец проекта подтвердил наличие разрешения, адаптер включён (ADR-4).
-- [x] `RecipeSourceParser` + `EdaRuParser`, `AllrecipesParser`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
+- [x] Проверить наличие JSON-LD schema.org/Recipe на eda.ru → подтверждено (теперь `eda.rambler.ru`, Recipe внутри `@graph`).
+- [x] `RecipeSourceParser` + `EdaRuParser`: обход sitemap, скачивание с rate limit в `raw_recipe` → сырые данные сохранены, повторный запуск не перекачивает.
 - [x] Парсер JSON-LD → доменная модель рецепта.
 - [x] Разбор строк ингредиентов RU/EN и таблица конверсий единиц → покрыто unit-тестами.
 - [x] Сопоставление ингредиентов с каноническими (словарь; LLM — в фазе 7) → доля несопоставленных в отчёте импорта (на 30 реальных рецептах eda.ru — 14%).
@@ -207,7 +207,12 @@ flowchart TD
 
 ## Фаза 14 — пилотная выгрузка 12 магазинов Wolt
 
-Для каждой витрины включить ночную синхронизацию и проверить первый полный импорт → статус `SUCCESS`, отдельный каталог, корректные цены и наличие, видимый результат в Grafana.
+- [x] Включить 12 витрин по slug из списка ниже → на чистой БД активны 12 магазинов Wolt и независимый METRO.
+- [x] Проверить ночную очередь на сохранённых ответах → все 12 витрин обрабатываются отдельно, одинаковые ID товаров в разных магазинах не конфликтуют.
+- [x] Подготовить [отдельный стенд и отчёт](docs/domain/pricing.md#пилот-12-витрин-wolt) → сбор метрик и источники Grafana доступны.
+- [ ] Проверить первый полный ночной импорт из Wolt по каждой витрине → статус `SUCCESS`, отдельный каталог, корректные цены и наличие, видимый результат в Grafana. После 06:30 сверить [отчёт](application/src/main/resources/db/maintenance/wolt_pilot.sql) с данными источника.
+
+**Проверка фактических выгрузок**
 
 - [ ] The Fresh Market MAS Germasogeia (`the-fresh-market-mas`)
 - [ ] METRO Express Agias Fylaxeos (`metro-express-agias-fylaxeos`)

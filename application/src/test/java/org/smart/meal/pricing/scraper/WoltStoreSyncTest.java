@@ -217,7 +217,6 @@ class WoltStoreSyncTest {
         for (String venue : List.of("metro-express-agias-fylaxeos", "metro-express-mouttagiaka")) {
             expectedVenue = venue;
             String code = "WOLT_" + venue.toUpperCase(Locale.ROOT).replace('-', '_');
-            jdbc.update("UPDATE store SET enabled = true WHERE code = ?", code);
             var outcome = sync.sync(code);
             assertThat(outcome.status()).as(outcome.error()).isEqualTo(RunStatus.SUCCESS);
             assertThat(outcome.added()).isEqualTo(4);
