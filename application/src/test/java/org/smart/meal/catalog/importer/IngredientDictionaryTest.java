@@ -261,11 +261,12 @@ class IngredientDictionaryTest {
     }
 
     @Test
-    void wrongNutrientsAreClearedForRefetchAndTvorogIsManual() {
+    void wrongNutrientsAreReplacedManuallyAndTvorogIsManual() {
         Ingredient sausage = byCode("sausage");
-        assertThat(sausage.nutritionPer100g()).as("backfat values are cleared").isEmpty();
+        assertThat(sausage.nutritionPer100g()).as("backfat values cleared by V19 are filled manually by V22")
+                .hasValueSatisfying(facts -> assertThat(facts.kcal()).isEqualByComparingTo("290"));
         assertThat(sausage.getFdcId()).isEqualTo("172968");
-        assertThat(sausage.nutrientsEditableByImport()).isTrue();
+        assertThat(sausage.nutrientsEditableByImport()).isFalse();
 
         Ingredient tvorog = byCode("cottage_cheese");
         assertThat(tvorog.nutrientsEditableByImport()).isFalse();
