@@ -46,4 +46,4 @@ JWT (HS256), см. ADR-8 в [architecture.md](../architecture.md). `POST /api/v1
 | `GET`, `PUT /me/allergies` | аллергены |
 | `GET`, `PUT /me/excluded-ingredients` | исключённые ингредиенты по коду; имена — по `Accept-Language`. Коды для выбора — публичный поиск `GET /api/v1/ingredients?q=` |
 | `GET`, `PUT /me/excluded-ingredient-categories` | исключённые категории ингредиентов; названия — в `GET /api/v1/catalog/references` (`ingredientCategories`) |
-| `GET`, `PUT /me/preferences` | кухни, приёмов пищи в день, `max_stores`, `visit_penalty_eur` |
+| `GET`, `PUT /me/preferences` | кухни, приёмов пищи в день, `max_stores` (1–5, по умолчанию 2), `visit_penalty_eur` |

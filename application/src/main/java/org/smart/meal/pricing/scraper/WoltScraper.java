@@ -224,12 +224,15 @@ final class WoltScraper implements StoreScraper {
             Category department = expected.getOrDefault(id, category);
             // An unassigned collection card may still be admitted by its own department later.
             if (!admissible(department)) {
+                stats.getSample().record(id, item, "FILTERED");
                 skipped++;
                 stats.products(products.size(), 1, 0);
             } else if (!products.containsKey(id)) {
+                stats.getSample().record(id, item, "SELECTED");
                 products.put(id, product(item, id, department.name()));
                 stats.products(products.size(), 0, 0);
             } else {
+                stats.getSample().record(id, item, "DUPLICATE");
                 stats.products(products.size(), 0, 1);
             }
         }

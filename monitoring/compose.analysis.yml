@@ -1,0 +1,17 @@
+# Use the main Compose project and its existing DB. Pin the pilot build across Gradle rebuilds.
+services:
+  application:
+    entrypoint: ["java", "-jar", "/opt/smartmeal/application.jar", "--smartmeal.pricing.wolt-audit-dir=/audit"]
+    volumes: !override
+      - ./application/data/images:/opt/smartmeal/data/images:ro
+      - type: bind
+        source: ./data/wolt-analysis/application.jar
+        target: /opt/smartmeal/application.jar
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./data/wolt-analysis/cards:/audit
+    ports: !override ["127.0.0.1:${SMARTMEAL_PILOT_PORT:-8082}:8080"]
+    environment:
+      SMARTMEAL_WOLT_SCHEDULING_ENABLED: "true"
+      SMARTMEAL_PRICING_CRON: "0 0 4 * * *"

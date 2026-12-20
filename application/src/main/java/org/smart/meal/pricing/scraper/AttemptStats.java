@@ -16,6 +16,7 @@ public final class AttemptStats {
 
     private final MeterRegistry meters;
     private final String source;
+    private final WoltCardAudit.Sample sample;
     private Stage stage = Stage.CATALOGUE;
     private Integer httpError;
     private int requests;
@@ -34,8 +35,13 @@ public final class AttemptStats {
     private int uniqueSeen;
 
     public AttemptStats(MeterRegistry meters, boolean wolt) {
+        this(meters, wolt, WoltCardAudit.Sample.NONE);
+    }
+
+    public AttemptStats(MeterRegistry meters, boolean wolt, WoltCardAudit.Sample sample) {
         this.meters = meters;
         this.source = wolt ? "WOLT" : "DIRECT";
+        this.sample = sample;
     }
 
     /** Standalone parsing without a synchronization run. */

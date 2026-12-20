@@ -369,8 +369,10 @@ function PreferencesSection({ references }: { references: CatalogReferences }) {
               </label>
               <label>
                 {t('profile.maxStores')}
-                <input type="number" required min={1} max={10} value={form.maxStores}
-                       onChange={(e) => setForm({ ...form, maxStores: Number(e.target.value) })} />
+                <select value={form.maxStores}
+                        onChange={(e) => setForm({ ...form, maxStores: Number(e.target.value) })}>
+                  {[1, 2, 3, 4, 5].map((count) => <option key={count} value={count}>{count}</option>)}
+                </select>
               </label>
               <label>
                 {t('profile.visitPenalty')}

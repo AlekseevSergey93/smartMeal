@@ -37,6 +37,7 @@ public record UserPlanningProfile(
         int maxStores,
         BigDecimal visitPenaltyEur
 ) {
+    public static final int STORE_LIMIT = 5;
 
     public UserPlanningProfile {
         allergies = Set.copyOf(allergies);

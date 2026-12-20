@@ -3,12 +3,18 @@ package org.smart.meal.pricing.scraper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackUnit;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,6 +33,40 @@ class WoltScraperTest {
             """;
     private final ObjectMapper json = new ObjectMapper();
     private final ProductImportFilter filter = new ProductImportFilter(null, null, List.of("Food / Beer"), null, null);
+
+    @Test
+    void auditCapturesOnlySelectedFieldsAndIdsAndKeepsTheFirstEligibleCopy(@TempDir Path directory)
+            throws IOException {
+        LocalDate day = LocalDate.of(2026, 12, 26);
+        Files.writeString(directory.resolve("targets.json"), """
+                {"through":"2026-12-26","cards":{"test":["0"]}}""");
+        WoltCardAudit audit = new WoltCardAudit(json.findAndRegisterModules(), directory.toString());
+        UUID run = UUID.randomUUID();
+        assertThat(audit.forNight(day.plusDays(1), "test", run)).isSameAs(WoltCardAudit.Sample.NONE);
+        assertThat(audit.forNight(day, "other", run)).isSameAs(WoltCardAudit.Sample.NONE);
+        assertThat(new WoltCardAudit(json, "").forNight(day, "test", run)).isSameAs(WoltCardAudit.Sample.NONE);
+
+        ObjectNode first = page(1, 0, 2, "next");
+        ObjectNode fruit = (ObjectNode) first.get("items").get(0);
+        fruit.put("price", 600).put("original_price", 700).put("name", "Private field");
+        fruit.putObject("disabled_info").put("reason", "Private field");
+        fruit.putObject("sell_by_weight_config").put("grams_per_step", 500).put("price_per_kg", 600);
+        var stats = new AttemptStats(null, true, audit.forNight(day, "test", run));
+        var result = scraper(uri -> uri.getHost().equals("wolt.com") ? HOME :
+                uri.getQuery().contains("page_token") ? page(2, 0, 1, null).toString() : first.toString())
+                .catalogue(Instant.MAX, stats);
+        assertThat(result.products()).hasSize(2);
+        assertThat(result.products().getFirst().promoPrice()).isEqualByComparingTo("3.00");
+        var rows = Files.readAllLines(directory.resolve(run + ".jsonl"));
+        assertThat(rows).hasSize(2).noneMatch(line -> line.contains("Private field"));
+        var sample = json.readTree(rows.getFirst());
+        assertThat(sample.path("decision").asText()).isEqualTo("SELECTED");
+        assertThat(sample.path("grams_per_step").asInt()).isEqualTo(500);
+        assertThat(sample.path("price_per_kg").asInt()).isEqualTo(600);
+        assertThat(sample.path("original_price").asInt()).isEqualTo(700);
+        assertThat(sample.path("disabled").asBoolean()).isTrue();
+        assertThat(json.readTree(rows.getLast()).path("decision").asText()).isEqualTo("DUPLICATE");
+    }
 
     @Test
     void followsEveryPageOfEligibleLeavesWithoutFullLoadingAndDeduplicatesAcrossPages() throws IOException {

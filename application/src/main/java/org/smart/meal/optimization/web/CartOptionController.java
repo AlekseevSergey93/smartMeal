@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Where to buy a shopping list of the authenticated user: 2–3 options with the products of each store and links.
+ * Where to buy a shopping list of the authenticated user: up to three options with products and links.
  * Calculated on every request from the current prices and the included positions. Names follow
  * {@code Accept-Language}.
  */

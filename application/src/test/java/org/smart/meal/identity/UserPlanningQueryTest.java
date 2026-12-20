@@ -13,6 +13,10 @@ import org.smart.meal.nutrition.Sex;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -76,6 +80,20 @@ class UserPlanningQueryTest {
         assertThat(profile.cuisines()).containsExactly(Cuisine.GREEK);
         assertThat(profile.mealsPerDay()).isEqualTo(4);
         assertThat(profile.visitPenaltyEur()).isEqualByComparingTo("2.50");
+    }
+
+    @Test
+    @Transactional
+    @Sql(statements = {
+            "CREATE TEMP TABLE user_preference (max_stores INT CHECK (max_stores >= 1), updated_at TIMESTAMPTZ)",
+            "INSERT INTO user_preference(max_stores) VALUES (1), (2), (5), (6), (10)"
+    })
+    @Sql("/db/migration/V20__limit_purchase_stores.sql")
+    void migratesExistingStoreLimitsAndRejectsHigherValues(@Autowired JdbcTemplate jdbc) {
+        assertThat(jdbc.queryForList("SELECT max_stores FROM user_preference ORDER BY max_stores", Integer.class))
+                .containsExactly(1, 2, 5, 5, 5);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO user_preference(max_stores) VALUES (6)"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

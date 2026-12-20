@@ -19,6 +19,6 @@ import java.util.Set;
 public record PreferencesRequest(
         @NotNull Set<@NotNull Cuisine> cuisines,
         @Min(1) @Max(6) int mealsPerDay,
-        @Min(1) @Max(10) int maxStores,
+        @Min(1) @Max(UserPlanningProfile.STORE_LIMIT) int maxStores,
         @NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal visitPenaltyEur
 ) {}

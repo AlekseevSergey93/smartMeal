@@ -16,6 +16,8 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 
 Приложение использует расписания из `application.yml`. В Compose можно переопределить `SMARTMEAL_WOLT_SCHEDULING_ENABLED` и `SMARTMEAL_PRICING_CRON`. При отключённой очереди предупреждение о пропущенной ночи ожидаемо. Перед запуском на сервере задайте собственный `SMARTMEAL_JWT_SECRET` и проверьте настройки доступа к БД. Базовый Compose ориентирован на разработку.
 
+Во время [недельного пилота Wolt](wolt-analysis.md#запуск-и-проверка) приложение на основной БД использует дополнительный файл `monitoring/compose.analysis.yml`. Учитывайте его при пересоздании контейнера, чтобы сохранить выбранную сборку, порт и сверку карточек. [Сбор статистики по контейнерам](wolt-analysis.md#нагрузка-и-хранение) выполняется на хосте.
+
 ### Доступ и инфраструктура
 
 - В обычном режиме `bootRun` Actuator слушает `127.0.0.1:9091`. При необходимости поменяйте `SMARTMEAL_MANAGEMENT_PORT`. В Compose Prometheus обращается к `application:9091/actuator/prometheus` каждые 15 секунд. Наружу порт 9091 не публикуется. Разрешены только health и prometheus. Prometheus также доступен только в сети Compose.

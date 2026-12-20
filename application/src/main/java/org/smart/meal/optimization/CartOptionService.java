@@ -1,5 +1,6 @@
 package org.smart.meal.optimization;
 
+import com.google.ortools.Loader;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.identity.UserPlanningProfile;
 import org.smart.meal.identity.UserPlanningQuery;
@@ -32,6 +33,8 @@ public class CartOptionService {
 
     public CartOptionService(ShoppingListService shoppingLists, StoreOfferQuery storeOffers,
                              UserPlanningQuery users) {
+        // Extract and load native libraries at startup, outside the user's first cart request.
+        Loader.loadNativeLibraries();
         this.shoppingLists = shoppingLists;
         this.storeOffers = storeOffers;
         this.users = users;
@@ -48,7 +51,8 @@ public class CartOptionService {
         CartPlan plan = CartOptimizer.optimize(items, offers, user.maxStores(), user.visitPenaltyEur());
         return new CartOptionsResponse(listId, user.maxStores(),
                 plan.options().stream().map(CartOptionService::option).toList(),
-                plan.missing().stream().map(i -> new MissingItemResponse(i.itemId(), i.name())).toList());
+                plan.missing().stream().map(i -> new MissingItemResponse(i.itemId(), i.name())).toList(),
+                plan.searchLimited());
     }
 
     private static CartOptionResponse option(CartOption option) {

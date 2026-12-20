@@ -20,4 +20,10 @@ public record CartOption(List<StoreCart> stores, BigDecimal goods, BigDecimal st
     public boolean singleStore() {
         return stores.size() == 1;
     }
+
+    static CartOption of(List<StoreCart> stores) {
+        BigDecimal goods = stores.stream().map(StoreCart::goods).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal costs = stores.stream().map(StoreCart::storeCost).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new CartOption(stores, goods, costs, goods.add(costs), null);
+    }
 }

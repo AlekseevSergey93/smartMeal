@@ -72,7 +72,7 @@ sequenceDiagram
     U->>OPT: GetCartOptions(список)
     OPT->>SH: позиции к покупке
     OPT->>PR: магазины и товары (эффективные цены, фасовка)
-    OPT-->>U: 2–3 варианта корзины
+    OPT-->>U: до трёх вариантов корзины
     Note over PR: по cron: ScrapeCompleted → PricesUpdated → пересчёт оценок стоимости блюд
 ```
 
@@ -115,10 +115,11 @@ sequenceDiagram
 ### ADR-5. Синхронизация цен: snapshot + set-based diff + история
 Скраперы применяют `ProductImportFilter` при обходе каталога. Синхронизация повторяет проверку перед удалением дублей по `external_id` внутри магазина. В `store_product_snapshot` остаётся только допущенный ассортимент. Затем в одной транзакции проходят проверка полноты, вставка новых и восстановление вернувшихся товаров, пометка пропавших `is_deleted` и обновление изменившихся цен с записью в `price_history`. При переходе со старого каталога [очистка](domain/pricing.md#переход-на-продуктовый-каталог) выполняется отдельно до синхронизации, порог защиты сохраняется.
 
-### ADR-6. Оптимизация корзины точным перебором подмножеств магазинов
-Магазинов в Лимасоле 5–10, поэтому перебор 2^N подмножеств (не больше 1024) точен и быстр. Фиксированная стоимость магазина (доставка или штраф за поход) естественно исключает «заказ ради одной специи».
+### ADR-6. Выбор магазинов и распределение покупок
 
-Варианты считаются **по запросу** (`GET /api/v1/shopping-lists/{id}/cart-options`), а не по событию `ShoppingListBuilt` с сохранённой read-model: цены меняются ежедневно, пользователь включает и исключает позиции, сохранённый результат быстро устаревал бы, а пересчёт укладывается в миллисекунды. Оптимизатор (`CartOptimizer`) — чистый код без БД и Spring, как генератор меню. Подробности — [docs/domain/shopping.md](domain/shopping.md).
+Пользователь выбирает до пяти магазинов на одну закупку, по умолчанию два. При 54 источниках остаётся до 3 505 050 наборов. `CartOptimizer` отдельно проверяет одиночные корзины для расчёта экономии. `StoreSetSearch` сравнивает наборы по покрытию и стоимости, а Google OR-Tools CP-SAT перераспределяет позиции при ограничениях минимального заказа или порогах бесплатной доставки. Поиск ограничен по времени, о досрочной остановке сообщает `searchLimited`.
+
+Варианты считаются по запросу `GET /api/v1/shopping-lists/{id}/cart-options`. Бэкенд получает текущие предложения по включённым позициям из PostgreSQL. Промежуточные комбинации существуют только во время поиска. Подробности в [описании корзин](domain/shopping.md).
 
 ### ADR-7. Генерация меню — рандомизированный подбор с оценкой
 Строится K случайных дней из допустимых рецептов, каждый оценивается (КБЖУ, бюджет, разнообразие), выбираются 3 лучших непохожих. Генератор реализует стратегию `MenuGenerator` и может быть заменён (ILP, LLM) без изменения API.
@@ -198,7 +199,7 @@ org.smart.meal
 
 planning: domain (агрегат MealPlan, репозиторий), generator (MenuGenerator и оценка дня), infrastructure (PlanningProperties, порт MealCostEstimator), web.
 shopping: domain (агрегат ShoppingList, агрегация ShoppingListAggregator, ConvenientQuantity), infrastructure (слушатель MealPlanSelected), web.
-optimization: domain (CartOptimizer — перебор наборов магазинов, PackSelector — подбор упаковок, CartOption, StoreCart), web.
+optimization: domain (CartOptimizer, StoreSetSearch и CpSatCartSearch — поиск вариантов закупки, PackSelector — подбор упаковок, CartOption, StoreCart), web.
 pricing: domain (Store, StoreProduct, ScrapeRun, Pack, PackParser, EffectivePrice), scraper (StoreScraper, METRO, Wolt, HTTP-клиент), sync (StoreSyncService, SQL-шаги, SanityCheck, StoreSyncJob, WoltSyncJob, WoltQueue, ShedLock, PricingProperties), matching (ProductMatcher, ProductEnrichmentService, заглушка ProductClassifier), cost (расчёт цены ингредиента и стоимости порции, кэш в Redis, пересчёт по PricesUpdated), web (модерация сопоставлений).
 ```
 

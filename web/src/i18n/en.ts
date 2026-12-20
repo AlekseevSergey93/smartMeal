@@ -184,6 +184,7 @@ const en = {
     include: 'Buy',
     cartOptions: 'Where to buy',
     findCart: 'Find the cheapest purchase',
+    searchLimited: 'The search reached its time limit. Other options may cost less or cover more items.',
     noOptions: 'No cart could be built. Check the included items, store limit and minimum orders.',
     partial: 'The cart covers {{included}} of {{total}} items. The total only includes those items. Store limit is {{maxStores}}.',
     option: 'Option {{n}}',

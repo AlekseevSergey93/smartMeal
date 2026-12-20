@@ -285,6 +285,24 @@ class MeControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void purchaseStoreLimitIsOneThroughFive() throws Exception {
+        String body = """
+                {"cuisines": [], "mealsPerDay": 5, "maxStores": %d, "visitPenaltyEur": 3}
+                """;
+        for (int limit : new int[]{1, 5}) {
+            mockMvc.perform(authorized(put("/api/v1/me/preferences")).content(body.formatted(limit)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.maxStores").value(limit));
+        }
+        for (int limit : new int[]{0, 6, 10}) {
+            mockMvc.perform(authorized(put("/api/v1/me/preferences")).content(body.formatted(limit)))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(authorized(get("/api/v1/me/preferences")))
+                .andExpect(jsonPath("$.maxStores").value(5));
+    }
+
     // --- helpers --------------------------------------------------------------------------------
 
     private MockHttpServletRequestBuilder authorized(MockHttpServletRequestBuilder request) {

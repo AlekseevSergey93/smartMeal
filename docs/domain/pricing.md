@@ -74,6 +74,10 @@
 
 Состав указан в [фазе 14](../../task.md#фаза-14--пилотная-выгрузка-12-магазинов-wolt). Это строки 1–11 и 13 [среза Лимасола](../wolt-limassol-grocery.md). Для The Fresh Market MAS Germasogeia используется `the-fresh-market-mas`, для Dasoudi — `the-fresh-market-mas-germasogeia`. Каталоги обоих METRO Express отделены друг от друга и от прямого источника METRO. Суммарно 50 015 позиций на дату среза служат ориентиром.
 
+[Результаты первой ночи 17–18 декабря 2026 года](../wolt-pilot.md) перенесены в основную БД. Отдельный стенд удалён. Для следующих ночей используйте [основной мониторинг](../monitoring.md) и команду проверки ниже.
+
+[Фаза 15](../wolt-analysis.md) описывает проверку семи последовательных дат, сверку с ответами той же попытки, оценку влияния фильтра и прогноз расширения. Для неё предусмотрен [запуск приложения на основной БД](../wolt-analysis.md#запуск-и-проверка).
+
 ### Отдельный локальный стенд
 
 В проекте Compose `smartmeal-wolt-pilot` собственные тома PostgreSQL, Redis, Grafana и Prometheus. Данные основной БД не копируются. Пилот проверяет каталоги и цены. Для оценки нагрузки пересчёта рецептов понадобится репрезентативный набор рецептов. Оставьте компьютер и Docker включёнными на ночь. На время пилота отключите автоматическую очередь у других экземпляров с отдельной БД через `SMARTMEAL_WOLT_SCHEDULING_ENABLED=false`, поскольку у них собственные блокировки и лимиты Wolt.
@@ -92,10 +96,10 @@ docker compose -p smartmeal-wolt-pilot -f docker-compose.yml -f docker-compose.m
 
 ### Проверка первого импорта
 
-После 06:30 по Кипру выполните отчёт по последней ночи. Он читает данные без изменений. Прямой METRO учитывается отдельно по его плановому запуску в 04:00.
+После 06:30 по Кипру выполните [отчёт](../../application/src/main/resources/db/maintenance/wolt_pilot.sql) на основной БД до следующей синхронизации. Он читает данные последней ночи без изменений. Прямой METRO учитывается отдельно по плановому запуску за ту же местную дату.
 
 ```bash
-docker compose -p smartmeal-wolt-pilot -f docker-compose.yml -f docker-compose.monitoring.yml -f monitoring/compose.pilot.yml exec -T postgres psql -X -U smart_meal -v ON_ERROR_STOP=1 -f - < application/src/main/resources/db/maintenance/wolt_pilot.sql
+docker compose exec -T postgres psql -X -U smart_meal -v ON_ERROR_STOP=1 -f - < application/src/main/resources/db/maintenance/wolt_pilot.sql
 ```
 
 - До первого запуска ожидается `WAITING`. До фиксации итогов успешные витрины имеют `PENDING_SUMMARY`. `NOT_PLANNED` и `NO_ATTEMPT` требуют проверки расписания и очереди. `SUPERSEDED` означает, что каталог уже обновлён более поздним успешным запуском.

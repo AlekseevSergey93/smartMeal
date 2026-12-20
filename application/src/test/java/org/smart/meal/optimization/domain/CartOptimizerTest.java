@@ -1,5 +1,6 @@
 package org.smart.meal.optimization.domain;
 
+import com.google.ortools.Loader;
 import org.junit.jupiter.api.Test;
 import org.smart.meal.pricing.PurchaseStore;
 import org.smart.meal.pricing.StoreOffer;
@@ -7,6 +8,7 @@ import org.smart.meal.pricing.StoreOffers;
 import org.smart.meal.shopping.PurchaseItem;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +28,95 @@ class CartOptimizerTest {
 
     private final PurchaseStore a = offline("A");
     private final PurchaseStore b = offline("B");
+
+    @Test
+    void movesAnItemToReachTheMinimumOrder() {
+        PurchaseStore shop = online("A", "0", null, "10.00");
+        List<PurchaseItem> items = List.of(item(chicken, "1000"), item(rice, "500"), item(spice, "20"));
+        StoreOffers offers = new StoreOffers(List.of(shop, b), List.of(
+                offer(shop, chicken, "1000", "6"), offer(shop, rice, "500", "4"),
+                offer(b, rice, "500", "3"), offer(b, spice, "20", "7")));
+
+        CartPlan plan = CartOptimizer.optimize(items, offers, 5, BigDecimal.ZERO);
+
+        assertThat(plan.searchLimited()).isFalse();
+        assertThat(plan.missing()).isEmpty();
+        assertThat(plan.options()).singleElement().satisfies(option -> {
+            assertThat(option.total()).isEqualByComparingTo("17.00");
+            assertThat(option.savings()).isNull();
+            assertThat(option.stores().getFirst().goods()).isEqualByComparingTo("10.00");
+        });
+    }
+
+    @Test
+    void reallocatesForFreeDeliveryWithoutListingTheSameStoresTwice() {
+        PurchaseStore shop = online("A", "4.00", "10.00", null);
+        List<PurchaseItem> items = List.of(item(chicken, "1000"), item(rice, "500"), item(spice, "20"));
+        StoreOffers offers = new StoreOffers(List.of(shop, b), List.of(
+                offer(shop, chicken, "1000", "6"), offer(shop, rice, "500", "4"),
+                offer(b, rice, "500", "3"), offer(b, spice, "20", "7")));
+
+        CartPlan plan = CartOptimizer.optimize(items, offers, 2, BigDecimal.ZERO);
+
+        assertThat(plan.options()).singleElement().satisfies(option -> {
+            assertThat(option.total()).isEqualByComparingTo("17");
+            assertThat(option.storeCosts()).isEqualByComparingTo("0");
+        });
+    }
+
+    @Test
+    void comparesTheSameHundredItemsWithTheCheapestSingleStore() {
+        PurchaseStore metro = offline("METRO");
+        PurchaseStore sklavenitis = offline("SKLAVENITIS");
+        PurchaseStore fresh = offline("FRESH");
+        List<PurchaseItem> items = new ArrayList<>();
+        List<StoreOffer> offers = new ArrayList<>();
+        for (int i = 0; i < 97; i++) {
+            UUID id = UUID.randomUUID();
+            items.add(item(id, "100"));
+            offers.add(offer(metro, id, "100", "1"));
+            offers.add(offer(sklavenitis, id, "100", "1"));
+        }
+        items.addAll(List.of(item(chicken, "100"), item(rice, "100"), item(spice, "100")));
+        offers.addAll(List.of(
+                offer(metro, chicken, "100", "10"), offer(metro, rice, "100", "30"), offer(metro, spice, "100", "63"),
+                offer(sklavenitis, chicken, "100", "25"), offer(sklavenitis, rice, "100", "20"),
+                offer(sklavenitis, spice, "100", "63"), offer(fresh, spice, "100", "53")));
+        StoreOffers input = new StoreOffers(List.of(metro, sklavenitis, fresh), offers);
+        CartPlan singles = CartOptimizer.optimize(items, input, 1, BigDecimal.ZERO);
+        assertThat(singles.options()).extracting(o -> o.total().toPlainString()).containsExactly("200.00", "205.00");
+
+        CartPlan plan = CartOptimizer.optimize(items, input, 5, BigDecimal.ZERO);
+        assertThat(plan.missing()).isEmpty();
+        assertThat(plan.options()).extracting(o -> o.total().toPlainString(), o -> o.savings().toPlainString())
+                .containsExactly(tuple("180.00", "20.00"), tuple("190.00", "10.00"), tuple("200.00", "0.00"));
+        assertThat(stores(plan.options().getFirst())).containsExactly("FRESH", "METRO", "SKLAVENITIS");
+        assertThat(stores(plan.options().getLast())).containsExactly("METRO");
+
+        CartPlan limited = CartOptimizer.optimize(items, input, 5, BigDecimal.ZERO, Duration.ZERO);
+        assertThat(limited.searchLimited()).isTrue();
+        assertThat(limited.options()).isEqualTo(singles.options());
+    }
+
+    @Test
+    void fiveStoreLimitDoesNotHideTheSixthStoresMissingItem() {
+        List<PurchaseStore> stores = IntStream.range(0, 6).mapToObj(i -> offline("S" + i)).toList();
+        List<PurchaseItem> items = new ArrayList<>();
+        List<StoreOffer> offers = new ArrayList<>();
+        for (int i = 0; i < stores.size(); i++) {
+            UUID id = UUID.randomUUID();
+            items.add(item(id, "100"));
+            offers.add(offer(stores.get(i), id, "100", String.valueOf(i + 1)));
+        }
+
+        CartPlan plan = CartOptimizer.optimize(items, new StoreOffers(stores, offers), 5, BigDecimal.ZERO);
+        assertThat(plan.options()).singleElement().satisfies(option -> {
+            assertThat(option.stores()).hasSize(5);
+            assertThat(option.total()).isEqualByComparingTo("15");
+            assertThat(option.savings()).isNull();
+        });
+        assertThat(plan.missing()).containsExactly(items.getLast());
+    }
 
     @Test
     void cheapSpiceDoesNotMakeASeparateOrder() {
@@ -99,6 +190,8 @@ class CartOptimizerTest {
         assertThat(plan.options()).allMatch(CartOption::singleStore);
         assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[B]", "[A]");
         assertThatThrownBy(() -> CartOptimizer.optimize(items, offers, 0, PENALTY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> CartOptimizer.optimize(items, offers, 6, PENALTY))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -256,7 +349,8 @@ class CartOptimizerTest {
     }
 
     @Test
-    void tenStoresAndAllSetsAreFast() {
+    void tenStoresWithFiveStoreLimitAreFast() {
+        Loader.loadNativeLibraries(); // The application does this during service startup.
         List<PurchaseStore> stores = IntStream.range(0, 10).mapToObj(i -> offline("S" + i)).toList();
         List<PurchaseItem> items = new ArrayList<>();
         List<StoreOffer> offers = new ArrayList<>();
@@ -272,7 +366,7 @@ class CartOptimizerTest {
         }
 
         long started = System.nanoTime();
-        CartPlan plan = CartOptimizer.optimize(items, new StoreOffers(stores, offers), 10, PENALTY);
+        CartPlan plan = CartOptimizer.optimize(items, new StoreOffers(stores, offers), 5, PENALTY);
         long millis = (System.nanoTime() - started) / 1_000_000;
 
         assertThat(plan.options()).isNotEmpty().hasSizeLessThanOrEqualTo(3);

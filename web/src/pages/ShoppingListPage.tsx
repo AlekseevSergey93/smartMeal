@@ -112,6 +112,7 @@ function CartOptions({ cart }: { cart: CartOptionsResponse }) {
   const included = cart.options[0]?.stores.reduce((n, store) => n + store.lines.length, 0) ?? 0;
   return (
     <div className="stack">
+      {cart.searchLimited && <p className="warning">{t('shopping.searchLimited')}</p>}
       {included > 0 && cart.missing.length > 0 && (
         <p className="warning">{t('shopping.partial', {
           included, total: included + cart.missing.length, maxStores: cart.maxStores,

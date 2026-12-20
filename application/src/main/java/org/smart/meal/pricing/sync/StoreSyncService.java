@@ -16,6 +16,7 @@ import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.smart.meal.pricing.scraper.ScraperException;
 import org.smart.meal.pricing.scraper.StoreScraper;
 import org.smart.meal.pricing.scraper.StoreScraperRegistry;
+import org.smart.meal.pricing.scraper.WoltCardAudit;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
@@ -55,11 +56,13 @@ public class StoreSyncService {
     private final Clock clock;
     private final RunStatistics statistics;
     private final MeterRegistry meters;
+    private final WoltCardAudit audit;
 
     public StoreSyncService(StoreScraperRegistry scrapers, StoreRepository stores, ScrapeRunRepository runs,
                             SyncSteps steps, PricingProperties properties, TransactionTemplate transactions,
                             ApplicationEventPublisher events, ProductImportFilter filter, Clock clock,
-                            RunStatistics statistics, MeterRegistry meters) {
+                            RunStatistics statistics, MeterRegistry meters, WoltCardAudit audit) {
+        this.audit = audit;
         this.statistics = statistics;
         this.meters = meters;
         this.clock = clock;
@@ -109,7 +112,8 @@ public class StoreSyncService {
         UUID runId = runToStart.getId();
         log.info("Sync of store {} started, run {}", store.getCode(), runId);
 
-        var stats = new AttemptStats(meters, store.getWoltSlug() != null);
+        var stats = new AttemptStats(meters, store.getWoltSlug() != null, attempt == null
+                ? WoltCardAudit.Sample.NONE : audit.forNight(attempt.night(), store.getWoltSlug(), runId));
         StoreScraper.Catalogue catalogue;
         List<ScrapedProduct> products;
         try {

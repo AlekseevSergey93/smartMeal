@@ -119,6 +119,7 @@ class CartOptionControllerTest {
 
         assertThat(cart.get("shoppingListId").asText()).isEqualTo(listId);
         assertThat(cart.get("maxStores").asInt()).isEqualTo(2);
+        assertThat(cart.required("searchLimited").asBoolean()).isFalse();
         // the unmatched line is sold nowhere
         assertThat(cart.get("missing")).extracting(m -> m.get("name").asText()).containsExactly("соус понзу");
 

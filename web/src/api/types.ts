@@ -304,6 +304,7 @@ export interface CartOptionResponse {
 export interface CartOptionsResponse {
   shoppingListId: string;
   maxStores: number;
+  searchLimited: boolean;
   options: CartOptionResponse[];
   missing: { shoppingItemId: string; name: string }[];
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
@@ -67,6 +67,29 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Meal plans' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Moderation' })).toBeInTheDocument();
+  });
+
+  it('offers one to five stores and saves the chosen maximum as a number', async () => {
+    const calls = mockFetch({
+      ...plansPage,
+      'POST /api/v1/auth/refresh': { accessToken: jwt(['USER']), tokenType: 'Bearer', expiresInSeconds: 900 },
+      'GET /api/v1/me': { ...user, locale: 'en' },
+      'GET /api/v1/me/profile': () => ({ status: 404 }),
+      'GET /api/v1/me/allergies': { allergens: [] },
+      'GET /api/v1/me/excluded-ingredient-categories': { categories: [] },
+      'GET /api/v1/me/excluded-ingredients': [],
+      'PUT /api/v1/me/preferences': ({ body }) => ({ body }),
+    });
+    renderApp('/profile');
+
+    const select = await screen.findByRole('combobox', { name: 'Max stores per purchase' });
+    expect(select).toHaveValue('2');
+    expect(within(select).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['1', '2', '3', '4', '5']);
+    await userEvent.selectOptions(select, '5');
+    await userEvent.click(within(select.closest('form')!).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.url === '/api/v1/me/preferences')?.body)
+      .toMatchObject({ maxStores: 5 }));
   });
 
   it('signs out on the server and returns to the guest view', async () => {
