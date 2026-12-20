@@ -3,6 +3,7 @@ package org.smart.meal.catalog.importer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.catalog.Allergen;
 import org.smart.meal.catalog.domain.Ingredient;
@@ -20,10 +21,10 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary of migrations V3 and V18
+ * Regression tests of {@link IngredientMatcher} on the real dictionary of migrations V3, V18 and V21
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
- * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 are checked on
- * whole eda.ru lines: parsing, matching and conversion to grams.
+ * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
+ * on whole eda.ru lines: parsing, matching and conversion to grams.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -42,7 +43,7 @@ class IngredientDictionaryTest {
 
     @Test
     void everyNameAndAliasMatchesItsOwnIngredient() {
-        assertThat(ingredients).as("V3 and V18 are applied").hasSizeGreaterThan(300);
+        assertThat(ingredients).as("V3, V18 and V21 are applied").hasSizeGreaterThan(340);
         List<String> conflicts = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             List<IngredientAlias> terms = new ArrayList<>(ingredient.getAliases());
@@ -74,6 +75,28 @@ class IngredientDictionaryTest {
             Ликер «Амаретто»,               amaretto
             Кокосовое масло,                coconut_oil
             Манго,                          mango
+            Масло канолы,                   vegetable_oil
+            Цикорий,                        lettuce
+            Сухой вермут,                   fortified_wine
+            Кокос,                          coconut
+            Соевые бобы,                    soybeans
+            Бобы фава,                      fava_beans
+            Ростки бамбука,                 bamboo_shoots
+            Личи,                           lychee
+            Халва,                          halva
+            Конфеты,                        candy
+            Миндальная эссенция,            flavoring
+            Итальянская салатная заправка,  salad_dressing
+            Ньокки,                         gnocchi
+            Соус болоньезе,                 pasta_sauce
+            Соус маринара,                  pasta_sauce
+            Апельсиновый маринад,           jam
+            Лимонник,                       lemongrass
+            Порошок пекин,                  pectin
+            Соус донгу,                     soy_sauce
+            Мясо,                           beef
+            Жир,                            lard
+            Копчености,                     bacon
             """)
     void matchesNewAliases(String name, String expectedCode) {
         assertThat(code(name)).isEqualTo(expectedCode);
@@ -95,6 +118,22 @@ class IngredientDictionaryTest {
             Масло для фритюра,              vegetable_oil
             Карбонат аммония,               baking_powder
             Карбонад,                       pork
+            Хала,                           bread
+            Глазной мускул,                 beef
+            Свиная котлета на кости,        pork
+            Молотый цикорий,                instant_coffee
+            Пиментон,                       paprika
+            Корень кинзы (кориандра),       cilantro
+            Консервированный перец халапеньо, chili_pepper
+            Сироп со вкусом пряника,        sugar_syrup
+            Мясо ягненка,                   lamb
+            Маринад для мяса,               water
+            Рыбий жир,                      white_fish
+            Жир почечный,                   tallow
+            Лимонный сироп,                 sugar_syrup
+            Лимонный мармелад,              jam
+            Лимонно-перечная смесь,         ground_spices
+            Кроличья печень,                chicken_liver
             """)
     void doesNotConfuseSimilarWordForms(String name, String expectedCode) {
         assertThat(code(name)).isEqualTo(expectedCode);
@@ -125,6 +164,14 @@ class IngredientDictionaryTest {
             Молоко,                         milk
             Сгущённое молоко,               condensed_milk
             Миндальное молоко,              almond_milk
+            Листья тмина,                   fresh_herbs
+            Персиковый нектар,              fruit_juice
+            Сушеные бананы,                 dried_fruit
+            Очищенные жареные семечки тыквы, pumpkin_seeds
+            Маслины в оливковом масле,      olives
+            Ростки фасоли,                  bean_sprouts
+            Маринованный перец,             bell_pepper
+            Соевый фарш,                    soy_meat
             """)
     void tellsDriedAndProcessedFromFreshForms(String name, String expectedCode) {
         assertThat(code(name)).isEqualTo(expectedCode);
@@ -147,9 +194,10 @@ class IngredientDictionaryTest {
         assertThat(code(name)).isEqualTo(expectedCode);
     }
 
-    @Test
-    void genericWordsStayUnmatched() {
-        assertThat(matcher.match("Мясо", AppLocale.RU)).as("too generic to be an ingredient").isEmpty();
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Фрукты", "Шашлык", "Маринад", "Мясные продукты"})
+    void genericWordsStayUnmatched(String name) {
+        assertThat(matcher.match(name, AppLocale.RU)).as("too generic to be an ingredient").isEmpty();
     }
 
     @Test
@@ -165,6 +213,10 @@ class IngredientDictionaryTest {
         assertThat(allergens("Миндальное молоко")).contains(Allergen.NUTS).doesNotContain(Allergen.LACTOSE);
         assertThat(allergens("Печень трески")).contains(Allergen.FISH);
         assertThat(allergens("Ликер «Амаретто»")).contains(Allergen.NUTS);
+        assertThat(allergens("Соевые бобы")).contains(Allergen.SOY);
+        assertThat(allergens("Халва")).contains(Allergen.SESAME);
+        assertThat(allergens("Ньокки")).contains(Allergen.GLUTEN);
+        assertThat(allergens("Рыбий жир")).contains(Allergen.FISH);
     }
 
     @ParameterizedTest(name = "{0} -> {1}, {2} g")
@@ -186,6 +238,18 @@ class IngredientDictionaryTest {
             Тертый сыр, 2 столовые ложки               | cheese_hard   | 12
             Рубленая петрушка, 1 столовая ложка        | parsley       | 3.75
             Сливочное масло, 1 кусок                   | butter        | 20
+            Мякоть арбуза, 1 стакан                    | watermelon    | 126
+            Консервированные абрикосы, 1 банка         | apricot       | 240
+            Цедра грейпфрута, 1 столовая ложка         | grapefruit    | 6
+            Темное пиво, 1 банка                       | beer          | 500
+            Шафран, 2 стебля                           | saffron       | 0.1
+            Личи, 12 штук                              | lychee        | 120
+            Говяжьи почки, 2 штуки                     | beef_offal    | 1000
+            Консервированные ростки бамбука, 12 штук   | bamboo_shoots | 300
+            Кроличья печень, 1 штука                   | chicken_liver | 40
+            Вишневый компот, 1 банка                   | fruit_juice   | 1000
+            Куриный бульон, 2 штуки                    | broth         | 20
+            Детское сливочное пюре, 1 банка            | apple         | 100
             """)
     void convertsEdaRuUnitsToGrams(String line, String expectedCode, String expectedGrams) {
         ParsedIngredientLine parsed = new IngredientLineParser().parse(line, AppLocale.RU);
@@ -207,6 +271,16 @@ class IngredientDictionaryTest {
         assertThat(tvorog.nutrientsEditableByImport()).isFalse();
         assertThat(tvorog.nutritionPer100g()).hasValueSatisfying(
                 facts -> assertThat(facts.kcal()).isEqualByComparingTo("121"));
+    }
+
+    @Test
+    void labelNutrientsAreManualAndCheckedFdcRecordsArePinned() {
+        Ingredient gnocchi = byCode("gnocchi");
+        assertThat(gnocchi.nutrientsEditableByImport()).isFalse();
+        assertThat(gnocchi.nutritionPer100g()).hasValueSatisfying(
+                facts -> assertThat(facts.kcal()).isEqualByComparingTo("159"));
+        assertThat(byCode("pasta_sauce").nutrientsEditableByImport()).isFalse();
+        assertThat(byCode("salad_dressing").getFdcId()).as("not the 'without salt' variant").isEqualTo("171412");
     }
 
     private static Ingredient byCode(String code) {
