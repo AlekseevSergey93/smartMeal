@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,7 +27,7 @@ public class RecipeCandidateQuery {
             FROM recipe r
             WHERE r.status = 'ACTIVE'
               AND r.duplicate_of IS NULL
-              AND r.meal_category IS NOT NULL
+              AND r.meal_category IN (:categories)
               AND r.kcal_portion > 0
               AND r.protein_portion IS NOT NULL AND r.fat_portion IS NOT NULL AND r.carbs_portion IS NOT NULL
             """;
@@ -39,7 +40,14 @@ public class RecipeCandidateQuery {
 
     public List<RecipeCandidate> find(RecipeCandidateFilter filter) {
         StringBuilder sql = new StringBuilder(BASE_SQL);
-        MapSqlParameterSource params = new MapSqlParameterSource();
+        EnumSet<MealCategory> categories = EnumSet.copyOf(MealCategory.STANDALONE);
+        if (!filter.categories().isEmpty()) {
+            categories.retainAll(filter.categories());
+            if (categories.isEmpty()) {
+                return List.of();
+            }
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource("categories", names(categories));
 
         if (filter.minAvailability() != null) {
             sql.append(" AND (r.availability_score IS NULL OR r.availability_score >= :minAvailability)");
@@ -48,10 +56,6 @@ public class RecipeCandidateQuery {
         if (!filter.recipeIds().isEmpty()) {
             sql.append(" AND r.id IN (:recipeIds)");
             params.addValue("recipeIds", List.copyOf(filter.recipeIds()));
-        }
-        if (!filter.categories().isEmpty()) {
-            sql.append(" AND r.meal_category IN (:categories)");
-            params.addValue("categories", names(filter.categories()));
         }
         if (!filter.cuisines().isEmpty()) {
             sql.append(" AND r.cuisine_code IN (:cuisines)");

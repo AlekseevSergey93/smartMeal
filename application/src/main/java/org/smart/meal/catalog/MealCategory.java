@@ -1,11 +1,19 @@
 package org.smart.meal.catalog;
 
-/** Type of dish; defines which day slots a recipe can fill (see docs/domain/category.md). */
+import java.util.Set;
+
+/** A recipe can appear in the catalog without being a standalone meal. */
 public enum MealCategory {
     BREAKFAST,
     SOUP,
     MAIN,
     SALAD,
     SNACK,
-    DESSERT
+    DESSERT,
+    DRINK,
+    SAUCE,
+    MARINADE,
+    PRESERVE;
+
+    public static final Set<MealCategory> STANDALONE = Set.of(BREAKFAST, SOUP, MAIN, SALAD, SNACK, DESSERT);
 }

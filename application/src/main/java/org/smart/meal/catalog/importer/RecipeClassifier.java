@@ -38,6 +38,26 @@ public final class RecipeClassifier {
             "помидор", "томат", "капуст", "лечо", "гриб", "грузд", "баклажан", "кабачк", "перец", "перц", "свекл",
             "морков", "чеснок", "овощ", "сыр", "закуск", "хумус", "паштет", "сало", "pickle", "cheese", "spread");
 
+    // Restrict title overrides to the head noun. "Шашлык в соевом соусе" remains a meal.
+    private static final String ADJECTIVES = "^(?:[а-я-]+(?:ый|ой|ий|ая|яя|ое|ее) ){0,3}";
+    private static final Pattern MARINADE = pattern(ADJECTIVES + "(?:соус-)?маринад\\b",
+            "^шашлык на коньяке$", "^мясо в лимонном маринаде$",
+            "^свиной шашлык, маринованный", "^маринованная свинина в гранатовом соке$");
+    private static final Pattern CONDIMENT = pattern(ADJECTIVES
+            + "(?:соус|заправка|майонез|кетчуп|песто|аджика|ткемали|чатни|сальса|дип|хреновина)\\b");
+    private static final Pattern BEVERAGE = pattern(ADJECTIVES + "(?:компот|сок)\\b");
+    private static final Pattern DRINK_BASE = pattern(ADJECTIVES + "(?:сироп|смесь для горячего шоколада)\\b",
+            "^калиновое варенье$", "^крем фреш$", "^лед со свежей мятой$", "^клюквенный лед с черникой$",
+            "^ледяные кубики", "^фруктовый лед$", "^кордиал$", "^замороженный чай с ");
+    private static final Pattern SAUCE_SECTION_SNACK = pattern("^(?:домашний |творожный )*сыр\\b",
+            "^плавленный сыр ", "^кабачковая икра ", "^паштет из ", "^грибной паштет ", "^хумус ");
+    private static final Pattern NON_MEAL_PRESERVE = pattern("^соленая карамель", "^соль ", "^зелень ",
+            "сушеная$", "мороженая тыква", "^целые листья ", "для салата", "^маринованный лук для");
+    private static final Pattern PREPARATION = pattern("маринован", "малосольн", "^солен", "квашен", "мочен",
+            "^крем-сыр", "^томатное пюре", "^томат-пюре", "^помидоры с чесноком",
+            "^нутовая мука$", "^топленое масло", "^пареная брусника", "^замороженное томатное пюре",
+            "^грибы на зиму", "^маринование ", "^свекла на зиму", "^томатная паста");
+
     static {
         CUISINE_KEYWORDS.put(Cuisine.RUSSIAN, List.of("русск", "советск", "украинск", "белорусск", "russian", "ukrainian"));
         CUISINE_KEYWORDS.put(Cuisine.GREEK, List.of("греческ", "кипрск", "greek", "cypriot"));
@@ -83,16 +103,59 @@ public final class RecipeClassifier {
         return Cuisine.OTHER;
     }
 
-    /**
-     * Meal category by the source category; preserves and sauces that are dishes by their title (vegetable caviar,
-     * pickled vegetables, homemade cheese) become {@link MealCategory#SNACK} or {@link MealCategory#SALAD}.
-     * {@code null} when the category is unknown or not a meal (drinks, jam, sauces): such a recipe never becomes
-     * ACTIVE (docs/domain/category.md).
-     */
     public static MealCategory mealCategory(Collection<String> sourceValues, String title) {
+        return mealCategory(sourceValues, title, List.of(), List.of());
+    }
+
+    /** Catalog-only categories never fill a meal slot, even if the source calls a sauce a snack. */
+    public static MealCategory mealCategory(Collection<String> sourceValues, String title,
+                                            Collection<String> ingredients, Collection<String> steps) {
         String text = joined(sourceValues);
-        if (text.isBlank()) {
+        String name = title == null ? "" : title.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        boolean drinks = text.equals("напитки");
+        boolean sauces = text.equals("соусы и маринады");
+        boolean preserves = text.equals("заготовки");
+        boolean specialSection = drinks || sauces || preserves;
+        if (specialSection && DRINK_BASE.matcher(name).find()) {
+            return MealCategory.PRESERVE;
+        }
+        boolean beverage = drinks || (specialSection && BEVERAGE.matcher(name).find());
+        if (specialSection && name.startsWith("вино из ")) {
             return null;
+        }
+        if (beverage && DrinkClassifier.excluded(name, ingredients, steps)) {
+            return null;
+        }
+        if (sourceValues != null && sourceValues.size() == 1) {
+            MealCategory meal = ReviewedMeals.find(sourceValues.iterator().next(), title, ingredients);
+            if (meal != null) {
+                return meal;
+            }
+        }
+        if (beverage) {
+            return MealCategory.DRINK;
+        }
+        if (MARINADE.matcher(name).find()) {
+            return MealCategory.MARINADE;
+        }
+        if (CONDIMENT.matcher(name).find()) {
+            return MealCategory.SAUCE;
+        }
+        if (sauces || preserves) {
+            if (name.endsWith("горчица") || name.endsWith("аджики") || name.startsWith("луковая приправа")) {
+                return MealCategory.SAUCE;
+            }
+            if (sauces) {
+                if (name.startsWith("салат ")) {
+                    return MealCategory.SALAD;
+                }
+                if (SAUCE_SECTION_SNACK.matcher(name).find()) {
+                    return MealCategory.SNACK;
+                }
+                return PREPARATION.matcher(name).find() ? MealCategory.PRESERVE : MealCategory.SAUCE;
+            }
+            MealCategory dish = dishByTitle(name);
+            return dish == null || NON_MEAL_PRESERVE.matcher(name).find() ? MealCategory.PRESERVE : dish;
         }
         for (Map.Entry<MealCategory, List<String>> entry : CATEGORY_KEYWORDS.entrySet()) {
             if (entry.getValue().stream().anyMatch(text::contains)) {
@@ -100,7 +163,7 @@ public final class RecipeClassifier {
             }
         }
         if (PRESERVE_OR_SAUCE_CATEGORIES.stream().anyMatch(text::contains)) {
-            return dishByTitle(title == null ? "" : title.toLowerCase(Locale.ROOT).replace('ё', 'е'));
+            return dishByTitle(name);
         }
         return null;
     }
@@ -139,7 +202,7 @@ public final class RecipeClassifier {
     }
 
     private static Pattern pattern(String... alternatives) {
-        return Pattern.compile(String.join("|", alternatives), Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
+        return Pattern.compile(String.join("|", alternatives), Pattern.UNICODE_CHARACTER_CLASS | Pattern.CASE_INSENSITIVE);
     }
 
     private static String joined(Collection<String> values) {

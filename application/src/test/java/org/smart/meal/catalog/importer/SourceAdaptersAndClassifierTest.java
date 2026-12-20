@@ -54,25 +54,58 @@ class SourceAdaptersAndClassifierTest {
             Заготовки        | Яблоки на зиму маринованные            | SNACK
             Заготовки        | Сладкий перец на зиму в маринаде       | SNACK
             Заготовки        | Салат из баклажанов на зиму            | SALAD
-            Заготовки        | Варенье из сливы с миндалем            | NULL
+            Заготовки        | Варенье из сливы с миндалем            | PRESERVE
             Заготовки        | Компот из желтой сливы и яблок на зиму | NULL
-            Заготовки        | Ткемали из желтой сливы                | NULL
-            Заготовки        | Персики в сиропе                       | NULL
-            Заготовки        | Вяленая слива на зиму                  | NULL
+            Заготовки        | Ткемали из желтой сливы                | SAUCE
+            Заготовки        | Персики в сиропе                       | PRESERVE
+            Заготовки        | Вяленая слива на зиму                  | PRESERVE
             Соусы и маринады | Домашний сыр из кефира                 | SNACK
-            Соусы и маринады | Соус из греческого йогурта с огурцом   | NULL
-            Соусы и маринады | Томатный соус к мясу                   | NULL
-            Соусы и маринады | Маринад для селедки                    | NULL
-            Соусы и маринады | Заправка с орехами для салата «Цезарь» | NULL
+            Соусы и маринады | Соус из греческого йогурта с огурцом   | SAUCE
+            Соусы и маринады | Томатный соус к мясу                   | SAUCE
+            Соусы и маринады | Маринад для селедки                    | MARINADE
+            Соусы и маринады | Заправка с орехами для салата «Цезарь» | SAUCE
             Напитки          | Освежающий напиток с огурцом и мятой   | NULL
             """)
-    void preservesAndSaucesAreDishesOnlyByTitle(String category, String title, MealCategory expected) {
+    void classifiesPreservesAndSaucesWithoutIngredientDetails(String category, String title, MealCategory expected) {
         assertThat(RecipeClassifier.mealCategory(List.of(category), title)).isEqualTo(expected);
     }
 
     @Test
-    void sourceMealCategoryWinsOverTitle() {
-        assertThat(RecipeClassifier.mealCategory(List.of("Закуски"), "Соус к мясу")).isEqualTo(MealCategory.SNACK);
+    void standaloneSauceIsNeverASnack() {
+        assertThat(RecipeClassifier.mealCategory(List.of("Закуски"), "Соус к мясу")).isEqualTo(MealCategory.SAUCE);
+        assertThat(RecipeClassifier.mealCategory(List.of("Основные блюда"), "Лимонный маринад с перцем"))
+                .isEqualTo(MealCategory.MARINADE);
+        assertThat(RecipeClassifier.mealCategory(List.of("Основные блюда"), "Рыба с лимонным соусом"))
+                .isEqualTo(MealCategory.MAIN);
+    }
+
+    @Test
+    void checksDrinkIngredientsAndStepsForAlcohol() {
+        var section = List.of("Напитки");
+        assertThat(RecipeClassifier.mealCategory(section, "Коктейль", List.of("Безалкогольный биттер", "Лед"),
+                List.of("Смешать"))).isEqualTo(MealCategory.DRINK);
+        assertThat(RecipeClassifier.mealCategory(section, "Безалкогольный пунш", List.of("Сок", "Ром"), List.of()))
+                .isNull();
+        assertThat(RecipeClassifier.mealCategory(section, "Пунш", List.of("Чай", "Сахар"),
+                List.of("Добавить 30 мл водки"))).isNull();
+        assertThat(RecipeClassifier.mealCategory(section, "Сок", List.of("Смородина", "Мед"),
+                List.of("Оставить смесь бродить"))).isNull();
+        assertThat(RecipeClassifier.mealCategory(List.of("Заготовки"), "Компот из слив", List.of("Сливы"), List.of()))
+                .isEqualTo(MealCategory.DRINK);
+    }
+
+    @Test
+    void reviewedMealsRequireTheSectionTitleAndBothIngredients() {
+        var section = List.of("Соусы и маринады");
+        String title = "Лимонный суп с креветками";
+        var ingredients = List.of("Куриный бульон", "Лимонный сок", "Очищенные креветки");
+        assertThat(RecipeClassifier.mealCategory(section, title, ingredients, List.of())).isEqualTo(MealCategory.SOUP);
+        assertThat(RecipeClassifier.mealCategory(section, title, List.of("Куриный бульон"), List.of()))
+                .isEqualTo(MealCategory.SAUCE);
+        assertThat(RecipeClassifier.mealCategory(section, "Тартар с каперсами", ingredients, List.of()))
+                .isEqualTo(MealCategory.SAUCE);
+        assertThat(RecipeClassifier.mealCategory(section, "Соус из креветок к пасте",
+                List.of("Креветки", "Паста казаречче"), List.of())).isEqualTo(MealCategory.MAIN);
     }
 
     @Test

@@ -56,6 +56,21 @@ class RecipeCandidateQueryTest {
     }
 
     @Test
+    void catalogOnlyRecipesCannotBePlannedEvenByIdOrExplicitCategory() {
+        TestRecipes recipes = new TestRecipes(jdbc);
+        Set<MealCategory> excluded = Set.of(MealCategory.SAUCE, MealCategory.MARINADE,
+                MealCategory.PRESERVE, MealCategory.DRINK);
+        Set<UUID> catalog = excluded.stream().map(c -> recipes.recipe(c.name(), 150).insert())
+                .collect(java.util.stream.Collectors.toSet());
+        assertThat(ids(new RecipeCandidateFilter(null, null, null, null, null, null, catalog))).isEmpty();
+        assertThat(ids(new RecipeCandidateFilter(excluded, null, null, null, null, null, catalog))).isEmpty();
+        UUID snack = recipes.recipe("SNACK", 150).insert();
+        catalog.add(snack);
+        assertThat(ids(new RecipeCandidateFilter(Set.of(MealCategory.SNACK, MealCategory.SAUCE), null,
+                null, null, null, null, catalog))).containsExactly(snack);
+    }
+
+    @Test
     void candidateCarriesCategoryCuisineAndPortionNutrition() {
         UUID id = new TestRecipes(jdbc).recipe("BREAKFAST", 400).insert();
 

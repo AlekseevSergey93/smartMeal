@@ -110,7 +110,7 @@ class CatalogImportPipelineIT {
         assertThat(count("cuisine")).isEqualTo(10);
         assertThat(count("tag_i18n")).isEqualTo(16);
         assertThat(count("equipment_i18n")).isEqualTo(14);
-        assertThat(count("meal_category_i18n")).isEqualTo(12);
+        assertThat(count("meal_category_i18n")).isEqualTo(20);
         assertThat(count("ingredient")).isGreaterThan(100);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ingredient i WHERE NOT EXISTS "
                 + "(SELECT 1 FROM ingredient_i18n t WHERE t.ingredient_id = i.id AND t.locale = 'ru')", Integer.class))

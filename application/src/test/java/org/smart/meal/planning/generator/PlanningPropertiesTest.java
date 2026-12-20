@@ -1,12 +1,14 @@
 package org.smart.meal.planning.generator;
 
 import org.junit.jupiter.api.Test;
+import org.smart.meal.catalog.MealCategory;
 import org.smart.meal.planning.MealSlot;
 import org.smart.meal.planning.infrastructure.PlanningProperties;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,6 +25,19 @@ class PlanningPropertiesTest {
                     .isEqualByComparingTo("1");
         }
         assertThat(properties.slotCategories()).containsOnlyKeys(MealSlot.values());
+    }
+
+    @Test
+    void sixthMealIsASnackAndCannotBeConfiguredAsASauce() {
+        PlanningProperties defaults = TestPlanning.properties();
+        var last = defaults.slotsFor(6).getLast();
+        assertThat(last.slot()).isEqualTo(MealSlot.SNACK);
+        assertThat(last.share().multiply(BigDecimal.valueOf(1500))).isEqualByComparingTo("150");
+        assertThat(defaults.slotCategories().get(last.slot()))
+                .containsExactlyInAnyOrder(MealCategory.SNACK, MealCategory.SALAD, MealCategory.DESSERT);
+        assertThatThrownBy(() -> new PlanningProperties(null, Map.of(MealSlot.SNACK, Set.of(MealCategory.SAUCE)),
+                defaults.tolerance(), defaults.portion(), defaults.weights(), 10, 3, 1, 3, BigDecimal.ONE, 10))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

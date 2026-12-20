@@ -7,7 +7,7 @@
 | id | UUID | |
 | code | string | EN-код, уникальный (`chicken_teriyaki`) |
 | cuisine_code | FK, nullable | см. [cuisine.md](cuisine.md) |
-| meal_category | FK, nullable | см. [category.md](category.md); `NULL` — не определена (напитки, соусы), рецепт не активируется |
+| meal_category | FK, nullable | см. [category.md](category.md); `NULL` — не определена или напиток исключён из-за возможного алкоголя, рецепт не активируется |
 | servings | int | порций в исходном рецепте |
 | cook_time_min | int | общее время |
 | difficulty | enum | `EASY`, `MEDIUM`, `HARD`; источники её не дают — оценивается по времени, числу шагов и ингредиентов |
@@ -35,7 +35,7 @@
 - `recipe_duplicate_candidate(recipe_id, candidate_id, title_similarity, ingredient_similarity)` — пограничные пары для ручной проверки
 
 ## Правила
-- В подборе меню участвуют только рецепты со статусом `ACTIVE`, `duplicate_of IS NULL`, с категорией и КБЖУ и `availability_score ≥ порог` (`smartmeal.planning.min-availability`). Пока оценка доступности не рассчитана (`NULL`, до фазы 5 pricing), рецепт фильтр проходит. Отбор — публичный `RecipeCandidateQuery` (вместе с ограничениями пользователя), см. [meal-planning.md](meal-planning.md).
+- В подборе меню участвуют только рецепты со статусом `ACTIVE`, `duplicate_of IS NULL`, с категорией из `MealCategory.STANDALONE` и КБЖУ и `availability_score ≥ порог` (`smartmeal.planning.min-availability`). Пока оценка доступности не рассчитана (`NULL`, до фазы 5 pricing), рецепт фильтр проходит. Отбор — публичный `RecipeCandidateQuery` (вместе с ограничениями пользователя), см. [meal-planning.md](meal-planning.md).
 - КБЖУ пересчитываются при изменении состава. КБЖУ считается, только если у всех строк с весом есть сопоставленный ингредиент с нутриентами; частичная сумма занизила бы калории, поэтому иначе КБЖУ пусты.
 - Статус вычисляется автоматически (кроме `HIDDEN`, который ставится вручную и не меняется):
   - `IMPORTED` — данные неполные: есть несопоставленные строки, КБЖУ не посчитаны или не определена категория;

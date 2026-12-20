@@ -83,8 +83,8 @@ public record PlanningProperties(
             slotCategories.forEach((slot, categories) -> mergedCategories.put(slot, Set.copyOf(categories)));
         }
         mergedCategories.forEach((slot, categories) -> {
-            if (categories.isEmpty()) {
-                throw new IllegalArgumentException("smartmeal.planning.slot-categories." + slot + " is empty");
+            if (categories.isEmpty() || !MealCategory.STANDALONE.containsAll(categories)) {
+                throw new IllegalArgumentException("smartmeal.planning.slot-categories." + slot + " must contain only standalone meals");
             }
         });
         slotCategories = Map.copyOf(mergedCategories);
