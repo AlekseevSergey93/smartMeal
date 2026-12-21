@@ -82,12 +82,15 @@ public class RecipeRules {
     }
 
     /**
-     * ACTIVE when data is complete and kcal agree with the source; NEEDS_REVIEW when the calculated
-     * kcal differ from the source by more than the threshold; IMPORTED when data is incomplete.
+     * Completeness comes first. The source may have calculated kcal from the same mistaken units,
+     * so a close match alone cannot validate a suspicious amount.
      */
     public RecipeStatus status(Recipe recipe, boolean allLinesMatched, NutritionFacts portion) {
         if (!allLinesMatched || portion == null || recipe.getMealCategory() == null) {
             return RecipeStatus.IMPORTED;
+        }
+        if (recipe.getIngredients().stream().anyMatch(RecipeRules::needsQuantityReview)) {
+            return RecipeStatus.NEEDS_REVIEW;
         }
         BigDecimal source = recipe.getSourceKcal();
         if (source != null && source.signum() > 0) {
@@ -97,6 +100,27 @@ public class RecipeRules {
             }
         }
         return RecipeStatus.ACTIVE;
+    }
+
+    /** Keep source amounts for shopping. Never infer a replacement unit or a fraction of oil absorbed. */
+    private static boolean needsQuantityReview(RecipeIngredient line) {
+        if ("Масло для фритюра".equalsIgnoreCase(line.getName())) {
+            return true;
+        }
+        BigDecimal quantity = line.getQuantity();
+        BigDecimal grams = line.getGramsPerPortion();
+        if (quantity == null || grams == null || line.getUnit() == null) {
+            return false;
+        }
+        // Check both the batch and one serving to allow large batches with reasonable portions.
+        return switch (line.getUnit()) {
+            case KG, L -> quantity.compareTo(BigDecimal.TEN) >= 0 && grams.compareTo(BigDecimal.valueOf(2000)) >= 0;
+            case CAN, GLASS -> quantity.compareTo(BigDecimal.valueOf(30)) >= 0
+                    && grams.compareTo(BigDecimal.valueOf(1000)) >= 0;
+            case PIECE, HEAD, SLICE, TBSP -> quantity.compareTo(BigDecimal.valueOf(100)) >= 0
+                    && grams.compareTo(BigDecimal.valueOf(1000)) >= 0;
+            default -> false;
+        };
     }
 
     public static boolean allLinesMatched(List<RecipeIngredient> lines) {

@@ -33,6 +33,15 @@ class IngredientMatcherTest {
             ingredient("chicken", "Chicken", "Курица", "курица", "chicken"),
             ingredient("minced_beef", "Ground beef", "Говяжий фарш", "фарш", "ground beef")));
 
+    @Test
+    void equalMatchesAreIndependentOfDictionaryOrder() {
+        Ingredient kiwi = ingredient("kiwi", "Kiwi", "Киви", "киви", "kiwi");
+        Ingredient jelly = ingredient("jelly_mix", "Jelly", "Желе", "желе", "jelly");
+        for (var order : List.of(List.of(kiwi, jelly), List.of(jelly, kiwi))) {
+            assertThat(new IngredientMatcher(order).match("Желе из киви", AppLocale.RU)).contains(jelly);
+        }
+    }
+
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource(textBlock = """
             Огурцы,                                      cucumber

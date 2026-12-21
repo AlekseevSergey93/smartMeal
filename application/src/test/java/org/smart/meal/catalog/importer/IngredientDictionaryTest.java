@@ -21,7 +21,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary of migrations V3, V18 and V21
+ * Regression tests of {@link IngredientMatcher} on the real dictionary through V24
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
  * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
  * on whole eda.ru lines: parsing, matching and conversion to grams.
@@ -43,7 +43,7 @@ class IngredientDictionaryTest {
 
     @Test
     void everyNameAndAliasMatchesItsOwnIngredient() {
-        assertThat(ingredients).as("V3, V18 and V21 are applied").hasSizeGreaterThan(340);
+        assertThat(ingredients).as("dictionary through V24").hasSizeGreaterThanOrEqualTo(357);
         List<String> conflicts = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             List<IngredientAlias> terms = new ArrayList<>(ingredient.getAliases());
@@ -109,6 +109,33 @@ class IngredientDictionaryTest {
             Вода,                           water
             Сливы,                          plum
             Сливки,                         cream
+            Сливки 10%-ные,                 cream_10
+            Сливки 20%-ные,                 cream_20
+            Сливки 33%-ные,                 cream
+            Сливки 35%-ные,                 cream
+            Сыр рикотта,                    ricotta
+            Сливочный сыр,                  cream_cheese
+            Желатин в пластинах,            gelatin
+            Желе для торта,                 jelly_mix
+            Желе из киви,                   jelly_mix
+            Корень фенхеля с зеленью,       fennel
+            Чатни из манго,                 jam
+            Джем из чили,                   jam
+            Соус Calve «Сырный Цезарь»,     caesar_dressing
+            Соус из жёлтой фасоли,          soy_sauce
+            Острый соевый соус,             soy_sauce
+            Сухарики со вкусом копченого лосося, breadcrumbs
+            Смесь специй для аджики,        ground_spices
+            Кешью-паста,                    almonds
+            Перец черри,                    bell_pepper
+            Красные помидоры черри,         cherry_tomato
+            Говяжий фарш,                   minced_beef
+            Куриный фарш,                   minced_chicken
+            Бараний фарш,                   minced_lamb
+            Телячий фарш,                   minced_veal
+            Фарш из индейки,                minced_turkey
+            Фарш из трески,                 white_fish
+            Утиные ножки,                   duck
             Сало,                           lard
             Салат,                          lettuce
             Карп,                           white_fish
@@ -201,6 +228,12 @@ class IngredientDictionaryTest {
     }
 
     @Test
+    void ravioliAreNotClassifiedAsTheirFilling() {
+        assertThat(matcher.match("Равиоли «Pasta Fresca» с белыми грибами и рикоттой", AppLocale.RU)).isEmpty();
+        assertThat(matcher.match("Ravioli with ricotta", AppLocale.EN)).isEmpty();
+    }
+
+    @Test
     void englishAliasMovedToTheSpecificIngredient() {
         assertThat(matcher.match("coconut oil", AppLocale.EN)).map(Ingredient::getCode).contains("coconut_oil");
         assertThat(matcher.match("vegetable oil", AppLocale.EN)).map(Ingredient::getCode).contains("vegetable_oil");
@@ -217,6 +250,11 @@ class IngredientDictionaryTest {
         assertThat(allergens("Халва")).contains(Allergen.SESAME);
         assertThat(allergens("Ньокки")).contains(Allergen.GLUTEN);
         assertThat(allergens("Рыбий жир")).contains(Allergen.FISH);
+        assertThat(allergens("Фарш палтуса")).contains(Allergen.FISH);
+        assertThat(allergens("Перепелиное яйцо")).contains(Allergen.EGGS);
+        assertThat(allergens("Сливки 10%-ные")).contains(Allergen.LACTOSE);
+        assertThat(allergens("Сливки 20%-ные")).contains(Allergen.LACTOSE);
+        assertThat(allergens("Сыр рикотта")).contains(Allergen.LACTOSE);
     }
 
     @ParameterizedTest(name = "{0} -> {1}, {2} g")
@@ -250,6 +288,19 @@ class IngredientDictionaryTest {
             Вишневый компот, 1 банка                   | fruit_juice   | 1000
             Куриный бульон, 2 штуки                    | broth         | 20
             Детское сливочное пюре, 1 банка            | apple         | 100
+            Перепелиное яйцо, 6 штук                   | quail_egg     | 54
+            Куриное яйцо, 2 штуки                      | egg           | 100
+            Помидоры черри, 10 штук                    | cherry_tomato | 170
+            Помидоры, 2 штуки                          | tomato        | 240
+            Куриные крылья, 4 штуки                    | chicken_wing  | 196
+            Куриные ножки, 2 штуки                     | chicken_drumstick | 146
+            Куриная голень, 2 штуки                    | chicken_drumstick | 146
+            Куриные окорочка, 2 штуки                  | chicken_leg   | 334
+            Курица, 1 штука                            | chicken       | 1500
+            Желатин, 2 столовые ложки                  | gelatin       | 14
+            Желатин в пластинах, 2 штуки               | gelatin       | 5
+            Томатная паста, 2 столовые ложки           | tomato_paste  | 32
+            Сыр рикотта, 1 стакан                      | ricotta       | 205
             """)
     void convertsEdaRuUnitsToGrams(String line, String expectedCode, String expectedGrams) {
         ParsedIngredientLine parsed = new IngredientLineParser().parse(line, AppLocale.RU);
@@ -281,7 +332,29 @@ class IngredientDictionaryTest {
         assertThat(gnocchi.nutritionPer100g()).hasValueSatisfying(
                 facts -> assertThat(facts.kcal()).isEqualByComparingTo("159"));
         assertThat(byCode("pasta_sauce").nutrientsEditableByImport()).isFalse();
-        assertThat(byCode("salad_dressing").getFdcId()).as("not the 'without salt' variant").isEqualTo("171412");
+        assertThat(byCode("salad_dressing").getFdcId()).as("Italian dressing, regular").isEqualTo("171019");
+        assertThat(byCode("salad_dressing").nutrientsEditableByImport()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            minced_beef,  171796, 215
+            sweet_potato, 168482, 86
+            tomato_paste, 170459, 82
+            gelatin,      169599, 335
+            jelly_mix,    168775, 381
+            quail_egg,    172191, 158
+            ricotta,      170851, 150
+            cream_10,           , 118
+            cream_20,           , 203
+            halloumi,           , 325
+            """)
+    void correctedProfilesAreAvailableWithoutCallingFdc(String code, String fdcId, String kcal) {
+        Ingredient ingredient = byCode(code);
+        assertThat(ingredient.getFdcId()).isEqualTo(fdcId);
+        assertThat(ingredient.nutrientsEditableByImport()).isEqualTo(fdcId != null);
+        assertThat(ingredient.nutritionPer100g()).hasValueSatisfying(
+                facts -> assertThat(facts.kcal()).isEqualByComparingTo(kcal));
     }
 
     private static Ingredient byCode(String code) {

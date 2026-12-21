@@ -97,7 +97,8 @@ public class RecipeDeduplicator {
                 row.titles.put(AppLocale.fromCode(rs.getString("locale")), rs.getString("title"));
             }
         });
-        // ingredients ordered so that the first meat/fish line with the most grams becomes the main ingredient
+        // Prefer meat/fish, then weight. Equal weights must pick the same code after a restore
+        // or a reordering of the ingredient lines, otherwise the comparison blocks change.
         jdbc.query("""
                 SELECT ri.recipe_id, i.code, i.category, ri.grams_per_portion
                 FROM recipe_ingredient ri
@@ -106,7 +107,7 @@ public class RecipeDeduplicator {
                 WHERE r.duplicate_of IS NULL AND r.status <> 'HIDDEN'
                 ORDER BY ri.recipe_id,
                          CASE WHEN i.category IN ('MEAT', 'FISH') THEN 0 ELSE 1 END,
-                         ri.grams_per_portion DESC NULLS LAST
+                         ri.grams_per_portion DESC NULLS LAST, i.code
                 """, rs -> {
             Row row = rows.get(rs.getObject("recipe_id", UUID.class));
             if (row != null) {

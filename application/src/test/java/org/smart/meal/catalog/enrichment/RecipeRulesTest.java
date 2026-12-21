@@ -1,6 +1,8 @@
 package org.smart.meal.catalog.enrichment;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.smart.meal.catalog.Allergen;
 import org.smart.meal.catalog.Cuisine;
 import org.smart.meal.catalog.Difficulty;
@@ -103,6 +105,39 @@ class RecipeRulesTest {
         assertThat(rules.status(recipe(MealCategory.MAIN, 30, bd(300), null), false, portion)).isEqualTo(RecipeStatus.IMPORTED);
         assertThat(rules.status(recipe(MealCategory.MAIN, 30, bd(300), null), true, null)).isEqualTo(RecipeStatus.IMPORTED);
         assertThat(rules.status(recipe(null, 30, bd(300), null), true, portion)).isEqualTo(RecipeStatus.IMPORTED);
+    }
+
+    @Test
+    void deepFryingOilNeedsReviewEvenWhenTheAmountIsToTaste() {
+        Recipe recipe = recipe(MealCategory.MAIN, 30, null, null);
+        RecipeIngredient oil = new RecipeIngredient(UUID.randomUUID(), "Масло для фритюра", null, null,
+                BigDecimal.ZERO, true, "Масло для фритюра, по вкусу");
+        recipe.replaceIngredients(List.of(line(egg, "100"), oil));
+
+        assertThat(rules.status(recipe, true, facts(143, 12.6, 9.5, 0.7))).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        assertThat(rules.status(recipe, true, null)).isEqualTo(RecipeStatus.IMPORTED);
+        recipe.replaceIngredients(List.of(line(egg, "100"), toTaste(salt)));
+        assertThat(rules.status(recipe, true, facts(143, 12.6, 9.5, 0.7))).isEqualTo(RecipeStatus.ACTIVE);
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            KG,       800, 200000, NEEDS_REVIEW
+            L,         10,   2000, NEEDS_REVIEW
+            PIECE,    300,   1275, NEEDS_REVIEW
+            TBSP,     100,   1000, NEEDS_REVIEW
+            CAN,       30,   1000, NEEDS_REVIEW
+            PIECE,    300,    170, ACTIVE
+            KG,        10,   1999, ACTIVE
+            GLASS,     29,   1100, ACTIVE
+            G,       1000,   1000, ACTIVE
+            """)
+    void checksBothBatchQuantityAndPortionWeightEvenWhenKcalAgree(
+            MeasureUnit unit, int quantity, int grams, RecipeStatus expected) {
+        Recipe recipe = recipe(MealCategory.MAIN, 30, bd(450), null);
+        recipe.replaceIngredients(List.of(new RecipeIngredient(tomato.getId(), "Помидоры", bd(quantity), unit,
+                bd(grams), false, "Помидоры, " + quantity + " " + unit)));
+        assertThat(rules.status(recipe, true, facts(450, 15, 20, 45))).isEqualTo(expected);
     }
 
     @Test

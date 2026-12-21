@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartMeal · Проверка калорийности</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 3%;max-width:1530px;background:#f6f7f4;color:#19352f;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.flex,nav,summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;color:#46605b}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.04em;margin:24px 0 0}
+h2{font-size:18px;margin:0 0 12px}p{margin:8px 0}a{color:#006955;text-underline-offset:3px}
+main{display:grid;grid-template-columns:310px minmax(0,1fr);gap:26px;margin-top:24px}
+aside,article,.metrics{background:white;border:1px solid #dce5df;border-radius:16px;padding:18px}
+aside{align-self:start}button,input,select{font:inherit;border:1px solid #c9d6d1;color:inherit;background:white;padding:8px 11px;border-radius:8px;max-width:100%}
+button,select,summary{cursor:pointer}button:disabled{opacity:.42;cursor:default}
+button:hover:not(:disabled),button[aria-pressed=true]{background:#e2f2eb;color:#005947}
+button:focus-visible,summary:focus-visible{outline:2px solid #126756}
+.metrics{margin-top:22px;gap:4%;justify-content:space-around}strong{font-size:26px;display:block}
+#groups button{display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;gap:8px;border:0;border-bottom:1px solid #edf2ee;font-size:14px;padding:11px 6px}
+#groups b{white-space:nowrap}input{flex:1;min-width:190px}
+#note{margin:14px 0;padding:14px;background:#edf5ee;border-radius:10px}
+nav{justify-content:space-between;margin:16px 0}article{padding:0 17px}
+summary{display:grid;grid-template-columns:minmax(0,1fr) 92px 96px 108px;gap:10px;list-style:none;padding:14px 0}
+summary::-webkit-details-marker{display:none}summary>span:not(:first-child){text-align:right}
+small,summary small,footer{color:#556d65;font-size:13px;display:block;margin-top:3px}
+summary b:before{content:'▸ ';color:#05765d}details[open] summary b:before{content:'▾ '}
+details{border-top:1px solid #e0e7e2;overflow-wrap:anywhere}details[open]{background:#f8fbf8}
+section{padding:0 15px 20px;max-width:90ch}.up{color:#9e3f12}.down{color:#135d91}footer{margin-top:16px}
+@media(max-width:980px){main{grid-template-columns:1fr}#groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px}}
+@media(max-width:620px){summary{grid-template-columns:repeat(3,1fr);font-size:14px}summary span:first-child{grid-column:1/-1}summary>span:not(:first-child){text-align:left}.metrics>div{width:45%}article{padding:0 9px}body{padding:16px 3%}}
+</style>
+<header><b>SmartMeal &nbsp; / &nbsp; Каталог &nbsp; / &nbsp; NEEDS_REVIEW</b><span id="date"></span></header>
+<h1>Проверка калорийности и количества ингредиентов</h1>
+<p>Калории указаны на порцию. Знак «+» означает, что SmartMeal насчитал больше, чем указано у «Еды». В карточке указана причина статуса.</p>
+<div class="metrics flex" id="metrics"></div>
+<main>
+<aside><h2>Что проверить</h2><div id="groups"></div>
+<footer>У каждого рецепта одна основная группа. Причины предварительные. Для подтверждения нужны исходный вес, вид продукта и его КБЖУ.</footer></aside>
+<div>
+<div class="flex">
+<input id="search" type="search" aria-label="Поиск" placeholder="Рецепт, ингредиент, код или ID">
+<select id="direction" aria-label="Направление"><option value="">Оба направления</option><option value="up">Расчёт выше</option><option value="down">Расчёт ниже</option></select>
+<select id="subset" aria-label="Выборка"><option value="">Все рецепты</option><option value="meal">Блюда без дублей</option><option value="amount">В допуске, проверить количество</option><option value="test">В допуске по сценарию</option><option value="fdc">Заметки по USDA</option><option value="duplicate">Дубли</option></select>
+<select id="sort" aria-label="Сортировка"><option value="name">По названию</option><option value="kcal">По разнице в ккал</option><option value="pct">По разнице в %</option></select>
+<button id="reset">Сбросить</button>
+</div>
+<p id="note"></p>
+<nav><b id="found" aria-live="polite"></b><div class="flex"><button id="back">Назад</button><button id="next">Далее</button></div></nav>
+<article id="results"></article>
+<footer>Раскройте рецепт для просмотра расчёта и исходных строк. Отчёт отражает состояние каталога на указанную дату.</footer>
+</div>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const {date,columns,values,groups}=JSON.parse(document.getElementById('data').textContent)
+const el=id=>document.getElementById(id)
+function add(parent,tag,text){
+  const node=document.createElement(tag)
+  if(text!==undefined) node.textContent=text
+  parent.appendChild(node)
+  return node
+}
+const norm=value=>value.toLowerCase().replaceAll('ё','е')
+const num=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2})
+const rows=values.map(v=>Object.fromEntries(columns.map((c,i)=>[c,v[i]])))
+for(const r of rows) r.index=norm([r['Название'],r['Все строки'],r.ID,r['Ссылка'],r['Код продукта'],r['Дополнительно'],r['Причина статуса']].join(' '))
+rows.sort((a,b)=>a['Название'].localeCompare(b['Название'],'ru'))
+const amount=r=>!r['Причина статуса'].includes('Расхождение свыше 25%')
+const inRange=rows.filter(amount).length
+const eligible=r=>r['Самостоятельная категория без дубля']==='Да'
+el('date').textContent=date
+for(const [v,label] of [[rows.length,'на проверке'],[rows.length-inRange,'вне допуска 25%'],[inRange,'в допуске, проверить количество'],[rows.filter(eligible).length,'блюд без дублей']]){
+  const metric=add(el('metrics'),'div')
+  add(metric,'strong',num(v))
+  add(metric,'span',label)
+}
+let chosen='',page=0
+const size=25
+const filters={meal:eligible,amount,test:r=>r['Статус в сценарии']==='ACTIVE',fdc:r=>r['Дополнительно'].includes('FDC '),duplicate:r=>!!r['Дубль рецепта']}
+for(const option of Array.from(el('subset').options)){
+  if(option.value && !rows.some(filters[option.value])) option.remove()
+}
+for(const [group,count] of [['',rows.length],...groups.map(g=>[g['Группа'],g['Всего']])]){
+  const button=add(el('groups'),'button')
+  button.dataset.group=group
+  add(button,'span',group||'Все группы')
+  add(button,'b',num(count))
+  button.onclick=()=>{chosen=group;refresh()}
+}
+function show(r){
+  const card=add(el('results'),'details'),line=add(card,'summary'),first=add(line,'span')
+  add(first,'b',r['Название'])
+  add(first,'small',r['Строка для проверки']+' · '+r['Группа'])
+  for(const key of ['Еда, ккал','SmartMeal, ккал']){
+    add(add(line,'span',num(r[key])),'small',key.split(',')[0])
+  }
+  const up=r['Разница, ккал']>0
+  const difference=add(line,'span',r['Разница, %']===''?'—':(up?'+':'')+num(r['Разница, %'])+'%')
+  difference.className=up?'up':'down'
+  add(difference,'small',(up?'+':'')+num(r['Разница, ккал'])+' ккал')
+  const box=add(card,'section')
+  add(box,'b',r['Причина статуса'])
+  add(box,'small',[r['Категория'],r['Основание'],'Порций — '+r['Порций'],r['Дубль рецепта']?'Дубль '+r['Дубль рецепта']:''].filter(Boolean).join(' · '))
+  add(box,'p',r['Строка для проверки']+' → '+r['Продукт']+' ('+r['Код продукта']+'). '+r['Расчёт строки'])
+  add(box,'p',r['Почему проверить']+' Других рецептов с той же мерой в сравнении — '+num(r['Других рецептов с такой строкой'])+'.')
+  add(box,'b',r['Как проверить'])
+  if(r['Дополнительно']) add(box,'p',r['Дополнительно'])
+  if(r['Статус в сценарии']) add(box,'p','Сценарий для «'+r['Сценарий, продукты']+'» — '+num(r['Сценарий, ккал'])+' ккал, '+r['Статус в сценарии'])
+  add(box,'p','Б/Ж/У в граммах у «Еды» — '+r['Б/Ж/У Еды, г']+'. В SmartMeal — '+r['Б/Ж/У SmartMeal, г']+'.')
+  add(box,'small','Строки рецепта')
+  add(box,'p',r['Все строки'])
+  add(box,'small','Основные источники калорий в SmartMeal')
+  add(box,'p',r['Крупнейшие вклады SmartMeal, ккал'])
+  const effects=r['Вклады по модели, Еда минус SmartMeal, ккал']
+  if(effects){
+    add(box,'small','Оценка по другим рецептам, ккал «Еды» минус расчёт SmartMeal')
+    add(box,'p',effects)
+  }
+  if(r['Ссылка'].startsWith('https://eda.rambler.ru/')){
+    const link=add(box,'a','Открыть рецепт на «Еде» ↗')
+    link.href=r['Ссылка'];link.target='_blank';link.rel='noopener noreferrer'
+  }
+  add(box,'small',r.ID)
+}
+function render(){
+  const direction=el('direction').value, test=filters[el('subset').value], q=norm(el('search').value.trim())
+  const filtered=rows.filter(r=>(!chosen||r['Группа']===chosen)&&(!q||r.index.includes(q))&&(!test||test(r))
+    &&(!direction||(r['Разница, ккал']>0?'up':'down')===direction))
+  const sort=el('sort').value,key=sort==='kcal'?'Разница, ккал':'Разница, %'
+  if(sort!=='name') filtered.sort((a,b)=>Math.abs(b[key])-Math.abs(a[key]))
+  const start=page*size,end=Math.min(start+size,filtered.length)
+  el('found').textContent=filtered.length?num(start+1)+'–'+num(end)+' из '+num(filtered.length):'Нет совпадений'
+  el('next').disabled=end>=filtered.length;el('back').disabled=page===0
+  el('note').textContent=chosen?groups.find(g=>g['Группа']===chosen)['Как проверить']:'Выберите группу или найдите рецепт. В каждой карточке есть расчёт, гипотеза и ссылка на источник.'
+  for(const b of el('groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===chosen))
+  el('results').replaceChildren()
+  filtered.slice(start,end).forEach(show)
+}
+function refresh(){page=0;render()}
+for(const node of document.querySelectorAll('input,select')) node.oninput=refresh
+el('back').onclick=()=>{page--;render()}
+el('next').onclick=()=>{page++;render()}
+el('reset').onclick=()=>{for(const n of document.querySelectorAll('input,select'))n.value=n.id==='sort'?'name':'';chosen='';refresh()}
+render()
+</script>
+</html>

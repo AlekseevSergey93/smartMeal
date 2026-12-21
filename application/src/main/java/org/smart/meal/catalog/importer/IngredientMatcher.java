@@ -7,6 +7,7 @@ import org.smart.meal.i18n.AppLocale;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -35,7 +36,8 @@ public class IngredientMatcher {
     private final Map<String, Ingredient> exact = new HashMap<>();
 
     public IngredientMatcher(Collection<Ingredient> ingredients) {
-        for (Ingredient ingredient : ingredients) {
+        // The first tied term wins. UUIDs and repository iteration order vary across installations.
+        for (Ingredient ingredient : ingredients.stream().sorted(Comparator.comparing(Ingredient::getCode)).toList()) {
             ingredient.getNames().forEach((locale, name) -> add(ingredient, locale, name));
             for (IngredientAlias alias : ingredient.getAliases()) {
                 add(ingredient, alias.getLocale(), alias.getAlias());
@@ -79,8 +81,11 @@ public class IngredientMatcher {
     private Optional<TermMatch> bestTerm(List<String> lineWords, AppLocale locale) {
         Term best = null;
         int bestExact = -1;
+        // A filling alone cannot represent filled pasta. Matching only "ricotta" would hide the dough.
+        String first = lineWords.getFirst();
+        boolean ravioli = first.equals("равиоли") || first.equals("ravioli");
         for (Term term : termsByLocale.getOrDefault(locale.code(), List.of())) {
-            if (term.words.size() > lineWords.size()) {
+            if (term.words.size() > lineWords.size() || (ravioli && !term.words.contains(first))) {
                 continue;
             }
             int exactWords = matchTerm(term.words, lineWords);
