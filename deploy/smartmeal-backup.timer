@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily SmartMeal database dump
+
+[Timer]
+Unit=smartmeal@backup.service
+OnCalendar=*-*-* 08:15:00 Asia/Nicosia
+Persistent=true
+
+[Install]
+WantedBy=timers.target

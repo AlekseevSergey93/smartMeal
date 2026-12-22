@@ -64,6 +64,10 @@ docker compose up -d
 ./gradlew :application:bootRun
 ```
 
+## Сервер и автоматическое обновление
+
+[Инструкция для smartmeal.io](docs/vps.md) описывает подготовку Ubuntu, вход по SSH-ключу, перенос PostgreSQL и обложек, DNS и HTTPS, ночные задания и восстановление. Для VPS используется [отдельный Compose](compose.vps.yml). [GitHub Actions](.github/workflows/smartmeal.yml) проверяет сборки и публикует образы из `main`. После настройки таймера сервер сам получает проверенный выпуск. Первое переключение с Mac выполняется вручную, чтобы не запустить две ночные очереди.
+
 ## Мониторинг
 
 [Запуск мониторинга и настройка Telegram](docs/monitoring.md) описывают Compose с приложением, PostgreSQL, Redis, Prometheus, Node Exporter и Grafana. Для локального запуска через Gradle порт Actuator по умолчанию равен `127.0.0.1:9091`. Критические уведомления включаются после задания `SMARTMEAL_TELEGRAM_CHAT_ID`. Секреты хранятся локально.

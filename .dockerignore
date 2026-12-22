@@ -1,0 +1,4 @@
+**
+!application/build/libs/*-SNAPSHOT.jar
+!web/dist/**
+!deploy/nginx.conf

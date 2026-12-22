@@ -1,0 +1,16 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$SMARTMEAL_DOMAIN} {
+	encode zstd gzip
+	header -Server
+	@private path /api/v1/admin* /actuator*
+	respond @private 404
+	reverse_proxy web:8080 {
+		header_up X-SmartMeal-IP {remote_host}
+	}
+}

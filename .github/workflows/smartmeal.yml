@@ -1,0 +1,86 @@
+name: SmartMeal
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartmeal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: sh gradlew --no-daemon :application:build
+      - working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - run: |
+          python3 -m unittest discover -s tools/recipe-review
+          python3 -m unittest discover -s monitoring
+      - name: Test production images on a disposable database
+        env:
+          SMARTMEAL_RELEASE: ${{ github.sha }}
+          SMARTMEAL_REGISTRY: local/smartmeal
+        run: |
+          bash deploy/build.sh
+          bash deploy/smoke.sh
+      - name: Export tested images
+        if: github.event_name == 'push'
+        run: docker save -o release.tar "local/smartmeal-app:$GITHUB_SHA" "local/smartmeal-web:$GITHUB_SHA"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'push'
+        with:
+          name: release
+          path: release.tar
+          retention-days: 1
+          compression-level: 1
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release
+      - name: Publish both revisions before promoting main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker load -i release.tar
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for part in app web; do
+            docker tag "local/smartmeal-$part:$GITHUB_SHA" "$registry-$part:$GITHUB_SHA"
+            docker push "$registry-$part:$GITHUB_SHA"
+          done
+          # Never promote a re-run of an older commit over the current branch.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          docker tag "$registry-app:$GITHUB_SHA" "$registry-app:main"
+          docker push "$registry-app:main"
