@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Start only disposable volumes and use different credentials from the host.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${SMARTMEAL_RELEASE:?Expected local release tag}"
+: "${SMARTMEAL_REGISTRY:?Expected local image prefix}"
+sandbox=$(mktemp -d)
+cp -R compose.vps.yml docker-compose.monitoring.yml deploy monitoring "$sandbox/"
+cd "$sandbox"
+project="smartmeal-ci-$(openssl rand -hex 6)"
+export COMPOSE_PROJECT_NAME=$project SMARTMEAL_DOMAIN=localhost
+cat > local-https.yml <<'EOF'
+services:
+  caddy:
+    ports: !override ["127.0.0.1::443"]
+EOF
+compose() {
+    docker compose -p "$project" -f compose.vps.yml -f local-https.yml --profile public "$@"
+}
+cleanup() {
+    compose down -v --remove-orphans
+    cd /
+    rm -rf -- "$sandbox"
+}
+bash deploy/init.sh
+trap cleanup EXIT
+export SMARTMEAL_WEB_PORT=0 SMARTMEAL_GRAFANA_PORT=0
+export SMARTMEAL_ADMIN_EMAILS='' SMARTMEAL_TELEGRAM_CHAT_ID=''
+export SMARTMEAL_WOLT_SCHEDULING_ENABLED=false SMARTMEAL_PRICING_CRON=- SMARTMEAL_PRICING_CLEANUPCRON=-
+echo 'smoke-test' > data/images/check.txt
+chmod 755 data/images
+chmod 644 data/images/check.txt
+# Only in the private mktemp tree. The CI runner and Java have different UIDs.
+chmod 733 data/reports
+docker compose -f compose.vps.yml --profile jobs --profile public config --format json | jq -e '
+    ([.services.caddy.ports[].target] | sort) == [80,443] and
+    [.services | del(.caddy) | to_entries[] | .key as $name | .value.ports[]? |
+        select(.host_ip != "127.0.0.1" or ($name != "web" and $name != "grafana"))] == []
+' >/dev/null
+compose up -d --wait postgres redis
+if ! bash deploy/sm.sh deploy "$SMARTMEAL_RELEASE"; then
+    compose logs --tail 60 application web postgres
+    exit 1
+fi
+[[ $(<data/release) = "$SMARTMEAL_RELEASE" ]]
+compose up -d --no-deps caddy
+port=$(compose port web 8080)
+[[ $(curl -fsS "http://$port/media/check.txt") = smoke-test ]]
+tls=$(compose port caddy 443)
+curl -kfsS --retry 10 --retry-all-errors --retry-delay 1 "https://localhost:${tls##*:}/" >/dev/null
+compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > local.crt
+curl -fsS --cacert local.crt "https://localhost:${tls##*:}/api/v1/recipes?size=1" | jq -e '.totalElements == 0'
+[[ $(curl -sS --cacert local.crt -o /dev/null -w '%{http_code}' "https://localhost:${tls##*:}/api/v1/admin/test") = 404 ]]
+[[ $(compose exec -T postgres psql -XAt -U smart_meal -c 'SHOW is_superuser') = off ]]
+compose up -d node-exporter grafana
+grafana=$(compose port grafana 3000)
+curl -fsS --retry 20 --retry-delay 2 --retry-all-errors "http://$grafana/api/health" | jq -e '.database == "ok"'
+bash deploy/sm.sh import MATCHING_REPORT
+grep -q '^name,lines,recipes,example' data/reports/unmatched-ingredients-*.csv
+
+# Simulate a failed post-deployment check without changing the host checkout.
+echo 'exit 1' > deploy/check.sh
+if bash deploy/sm.sh deploy "$SMARTMEAL_RELEASE"; then exit 1; fi
+[[ -s data/deploy.pending && $(<data/release) = "$SMARTMEAL_RELEASE" ]]
