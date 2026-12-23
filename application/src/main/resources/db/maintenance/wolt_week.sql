@@ -8,24 +8,23 @@ SELECT current_date - CASE WHEN localtime >= time '06:30' THEN 6 ELSE 7 END AS f
 \endif
 SELECT :'first_night'::date + 6 AS last_night \gset
 
--- Freeze the phase 14 cohort, regardless of store.enabled at the time of the report.
-SELECT array_agg(slug) AS pilot_slugs FROM (VALUES
-    ('the-fresh-market-mas'), ('metro-express-agias-fylaxeos'), ('metro-express-mouttagiaka'),
-    ('alion-and-more-limassol'), ('wolt-market-limassol-west1'), ('wolt-market-agios-athanasios'),
-    ('froutaria-loizos'), ('4-ways-market'), ('the-fresh-market-mas-germasogeia'),
-    ('sklavenitis-ypsonas'), ('wolt-market-limassol-central'), ('sklavenitis-katholiki')
-) AS pilot(slug) \gset
+-- The cohort is the roster of the latest planned night in the week, regardless of store.enabled
+-- at the time of the report. A week that spans a roster change stays INCOMPLETE.
+SELECT coalesce((
+    SELECT array_agg(store_id ORDER BY store_id)::text FROM wolt_queue WHERE night = (
+        SELECT max(night) FROM wolt_queue WHERE night BETWEEN :'first_night' AND :'last_night')
+), '{}') AS cohort \gset
 
 WITH calendar AS (
     SELECT :'first_night'::date + i AS night FROM generate_series(0,6) AS i
 ), queue AS (
     SELECT q.night, count(*) AS planned,
-           count(*) FILTER (WHERE s.wolt_slug = ANY(:'pilot_slugs'::text[])) AS pilot,
+           array_agg(q.store_id ORDER BY q.store_id) AS roster,
            count(*) FILTER (WHERE q.final_status = 'SUCCESS') AS succeeded,
            count(*) FILTER (WHERE q.final_status = 'FAILED') AS failed,
            count(*) FILTER (WHERE q.final_status = 'UNFINISHED') AS unfinished,
            bool_and((q.final_status = 'SUCCESS') = coalesce(r.status = 'SUCCESS', false)) AS consistent
-    FROM wolt_queue q JOIN store s ON s.id = q.store_id
+    FROM wolt_queue q
     LEFT JOIN LATERAL (
         SELECT status FROM scrape_run WHERE (wolt_night, store_id) = (q.night, q.store_id)
         ORDER BY wolt_attempt DESC LIMIT 1
@@ -38,7 +37,7 @@ WITH calendar AS (
            CASE WHEN c.night > current_date THEN 'FUTURE'
                 WHEN n.night IS NULL AND now() >= c.night + time '06:30' THEN 'NO_PLAN'
                 WHEN n.finished_at IS NULL THEN 'PENDING'
-                WHEN q.pilot IS DISTINCT FROM 12 OR q.planned <> 12 THEN 'ROSTER'
+                WHEN q.roster IS DISTINCT FROM :'cohort'::uuid[] THEN 'ROSTER'
                 WHEN (q.planned, q.succeeded, q.failed, q.unfinished)
                      IS DISTINCT FROM (n.planned, n.succeeded, n.failed, n.unfinished)
                      OR q.consistent IS NOT TRUE THEN 'CHECK'
@@ -48,7 +47,8 @@ WITH calendar AS (
 SELECT *, CASE WHEN NOT bool_and(state = 'FINAL') OVER () THEN 'INCOMPLETE'
                WHEN sum(succeeded) OVER () * 100 >= 98 * sum(planned) OVER () THEN 'PASS'
                ELSE 'FAIL' END AS weekly_success,
-       sum(succeeded) FILTER (WHERE state = 'FINAL') OVER () AS successes_of_84
+       cardinality(:'cohort'::uuid[]) AS cohort_stores,
+       sum(succeeded) FILTER (WHERE state = 'FINAL') OVER () AS final_successes
 FROM days ORDER BY night;
 
 -- Work includes all attempts. Unknown measurements stay visible. A pause is a scheduled cooldown.
@@ -103,24 +103,27 @@ SELECT *, CASE WHEN saved > 0 AND saved = items_found AND pending = 0 AND known_
 FROM inspected ORDER BY night, code;
 
 -- A normal main window. Exclude nights with retries, missing runs or incomplete measurements.
--- New eligible leaves by cohort are from docs/wolt-leaves-20261219.csv. Refresh after changing the filter.
+-- New eligible leaves between rollout cohorts are from docs/wolt-leaves-20261219.csv (ranks 1–11 and 13,
+-- then 1–25, then 1–53). Refresh after changing the filter.
 WITH cycles AS (
-    SELECT r.wolt_night, sum(r.requests) AS requests, sum(r.categories) AS leaves,
+    SELECT r.wolt_night, n.planned AS cohort_stores, sum(r.requests) AS requests, sum(r.categories) AS leaves,
            sum(r.pages - r.categories) AS continuations, sum(r.http_ms) AS http_ms,
            extract(epoch FROM max(r.finished_at) - min(r.started_at)) AS seconds
-    FROM scrape_run r JOIN store s ON s.id = r.store_id JOIN wolt_night n ON n.night = r.wolt_night
+    FROM scrape_run r JOIN wolt_night n ON n.night = r.wolt_night
     WHERE n.night BETWEEN :'first_night' AND :'last_night' AND n.finished_at IS NOT NULL
-      AND n.planned = 12 AND n.succeeded = 12 AND s.wolt_slug = ANY(:'pilot_slugs'::text[])
+      AND n.planned = cardinality(:'cohort'::uuid[]) AND n.succeeded = n.planned
+      AND r.store_id = ANY(:'cohort'::uuid[])
       AND r.status = 'SUCCESS' AND r.wolt_attempt = 1 AND r.wolt_window = 'MAIN'
       AND r.categories > 0 AND r.pages >= r.categories AND r.requests > 0 AND r.http_ms IS NOT NULL
-    GROUP BY r.wolt_night HAVING count(*) = 12
+    GROUP BY r.wolt_night, n.planned HAVING count(*) = n.planned
 ), forecast AS (
     SELECT stores, count(*) AS measured_nights, sum(http_ms) / sum(requests) AS mean_http_ms,
            sum(seconds) / sum(requests) AS seconds_per_request,
-           ceil(avg(requests) + stores - 12 + extra_leaves *
+           ceil(avg(requests) + stores - cohort_stores + extra_leaves *
                 (1 + sum(continuations) / sum(leaves))) AS estimated_requests
-    FROM cycles CROSS JOIN (VALUES (25,2186), (53,4499)) AS rollout(stores, extra_leaves)
-    GROUP BY stores, extra_leaves
+    FROM cycles JOIN (VALUES (12,25,2186), (12,53,4499), (25,53,2313))
+        AS rollout(cohort_stores, stores, extra_leaves) USING (cohort_stores)
+    GROUP BY cohort_stores, stores, extra_leaves
 )
 SELECT stores, measured_nights, round(mean_http_ms, 1) AS mean_http_ms, estimated_requests,
        round(estimated_requests * seconds_per_request / 60, 2) AS estimated_minutes,

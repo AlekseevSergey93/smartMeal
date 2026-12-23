@@ -28,12 +28,17 @@ class SmartMealApplicationTests {
                   AND type = 'ONLINE' AND locale = 'en' AND fees_excluded""", Integer.class))
                 .isEqualTo(51);
         assertThat(runner.storeCodes()).containsExactlyInAnyOrderElementsOf(stores);
-        assertThat(stores).filteredOn(runner::canSync).hasSize(13).contains("METRO");
+        assertThat(stores).filteredOn(runner::canSync).hasSize(26).contains("METRO");
         assertThat(jdbc.queryForList("SELECT wolt_slug FROM store WHERE enabled AND wolt_slug IS NOT NULL", String.class))
                 .containsExactlyInAnyOrder("the-fresh-market-mas", "metro-express-agias-fylaxeos",
                         "metro-express-mouttagiaka", "alion-and-more-limassol", "wolt-market-limassol-west1",
                         "wolt-market-agios-athanasios", "froutaria-loizos", "4-ways-market",
                         "the-fresh-market-mas-germasogeia", "sklavenitis-ypsonas",
-                        "wolt-market-limassol-central", "sklavenitis-katholiki");
+                        "wolt-market-limassol-central", "plus-discount-shop-havouza", "sklavenitis-katholiki",
+                        "plus-discount-shop-germasogeia", "plus-discount-shop-misiaouli", "all-organic-kolonakiou",
+                        "berezka-retail-germasogeia", "fresh-market-limassol",
+                        "berezka-cuisine-store-modestou-panteli", "alpha-sigma-supermarket",
+                        "berezka-store-four-seasons", "berezka-pafou-retail", "kamboh-mini-market",
+                        "freska-supermaket", "damn-mini-market");
     }
 }

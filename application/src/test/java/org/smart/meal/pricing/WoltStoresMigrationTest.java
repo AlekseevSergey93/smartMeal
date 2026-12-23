@@ -68,6 +68,13 @@ class WoltStoresMigrationTest {
             assertThat(jdbc.queryForObject("""
                     SELECT missed = ((now() AT TIME ZONE 'Asia/Nicosia')::time >= time '00:05')::int
                     FROM monitoring.alerts""", Boolean.class)).isTrue();
+
+            Flyway.configure().dataSource(dataSource).target("25").load().migrate();
+            // V25 adds ranks 12 and 14–25 and keeps direct METRO and existing catalogues untouched.
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM store WHERE enabled AND wolt_slug IS NOT NULL",
+                    Integer.class)).isEqualTo(25);
+            assertThat(jdbc.queryForObject("SELECT enabled FROM store WHERE code = 'METRO'", Boolean.class)).isFalse();
+            assertThat(jdbc.queryForList(history)).isEqualTo(before);
         }
     }
 }
