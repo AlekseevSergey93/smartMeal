@@ -53,11 +53,20 @@ class SourceHttpClient {
     }
 
     HttpFetcher.Response fetch(RecipeSource source, URI uri) throws IOException {
+        return fetch(source, uri, transport, false);
+    }
+
+    HttpFetcher.Response fetchImage(RecipeSource source, URI uri, boolean deferOnThrottle) throws IOException {
+        return fetch(source, uri, transport::fetchImage, deferOnThrottle);
+    }
+
+    private HttpFetcher.Response fetch(RecipeSource source, URI uri, HttpFetcher fetcher, boolean deferOnThrottle)
+            throws IOException {
         Slot slot = slots.computeIfAbsent(source, this::restore);
         try {
             slot.lock.lockInterruptibly();
             try {
-                return request(source, slot, uri);
+                return request(source, slot, uri, fetcher, deferOnThrottle);
             } finally {
                 slot.lock.unlock();
             }
@@ -67,18 +76,21 @@ class SourceHttpClient {
         }
     }
 
-    private HttpFetcher.Response request(RecipeSource source, Slot slot, URI uri)
-            throws IOException, InterruptedException {
+    private HttpFetcher.Response request(RecipeSource source, Slot slot, URI uri, HttpFetcher fetcher,
+                                         boolean deferOnThrottle) throws IOException, InterruptedException {
         int attempts = 0;
         int redirects = 0;
         while (true) {
             Duration wait = Duration.between(clock.instant(), slot.next);
+            if (deferOnThrottle && slot.consecutive > 0 && wait.isPositive()) {
+                throw new SourceStoppedException(uri, 429);
+            }
             if (wait.isPositive()) {
                 sleeper.sleep(wait);
             }
             HttpFetcher.Response response;
             try {
-                response = transport.fetch(uri);
+                response = fetcher.fetch(uri);
                 slot.responses.merge(Integer.toString(response.status()), 1, Integer::sum);
             } catch (IOException e) {
                 slot.responses.merge("I/O", 1, Integer::sum);
@@ -94,7 +106,7 @@ class SourceHttpClient {
             int status = response.status();
             if (status == 429) {
                 pause(source, slot, response.retryAfter());
-                if (slot.consecutive >= 3) {
+                if (deferOnThrottle || slot.consecutive >= 3) {
                     throw new SourceStoppedException(uri, status);
                 }
                 continue;

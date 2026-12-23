@@ -7,8 +7,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Flow;
 
 @Component
 class JdkHttpFetcher implements HttpFetcher {
@@ -25,6 +29,18 @@ class JdkHttpFetcher implements HttpFetcher {
 
     @Override
     public Response fetch(URI uri) throws IOException {
+        return fetch(uri, HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    @Override
+    public Response fetchImage(URI uri) throws IOException {
+        if (EdaRuParser.isPlaceholder(uri.getPath())) {
+            return new Response(404, new byte[0], null);
+        }
+        return fetch(uri, boundedBody(WebpCodec.MAX_BYTES));
+    }
+
+    private Response fetch(URI uri, HttpResponse.BodyHandler<byte[]> body) throws IOException {
         String host = uri.getHost() == null ? null : uri.getHost().toLowerCase(Locale.ROOT);
         if (!"https".equals(uri.getScheme()) || host == null || uri.getRawUserInfo() != null
                 || (uri.getPort() != -1 && uri.getPort() != 443)
@@ -37,7 +53,7 @@ class JdkHttpFetcher implements HttpFetcher {
                 .GET()
                 .build();
         try {
-            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<byte[]> response = client.send(request, body);
             return new Response(response.statusCode(), response.body(),
                     response.headers().firstValue("Content-Type").orElse(null),
                     response.headers().firstValue("Retry-After").orElse(null),
@@ -45,6 +61,47 @@ class JdkHttpFetcher implements HttpFetcher {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while fetching " + uri, e);
+        }
+    }
+
+    /** Bound chunked responses too, without losing HttpRequest's timeout during body transfer. */
+    static HttpResponse.BodyHandler<byte[]> boundedBody(int limit) {
+        return info -> {
+            if (info.statusCode() < 200 || info.statusCode() >= 300) {
+                return HttpResponse.BodySubscribers.replacing(new byte[0]);
+            }
+            return new LimitedBody(limit);
+        };
+    }
+
+    private static final class LimitedBody implements HttpResponse.BodySubscriber<byte[]> {
+        private final HttpResponse.BodySubscriber<byte[]> delegate = HttpResponse.BodySubscribers.ofByteArray();
+        private Flow.Subscription subscription;
+        private int remaining;
+
+        LimitedBody(int limit) {
+            remaining = limit;
+        }
+
+        public CompletionStage<byte[]> getBody() { return delegate.getBody(); }
+        public void onComplete() { delegate.onComplete(); }
+        public void onError(Throwable error) { delegate.onError(error); }
+
+        public void onSubscribe(Flow.Subscription flow) {
+            subscription = flow;
+            delegate.onSubscribe(flow);
+        }
+
+        public void onNext(List<ByteBuffer> buffers) {
+            for (ByteBuffer buffer : buffers) {
+                if (buffer.remaining() > remaining) {
+                    subscription.cancel();
+                    delegate.onError(new IOException("Image exceeds byte limit"));
+                    return;
+                }
+                remaining -= buffer.remaining();
+            }
+            delegate.onNext(buffers);
         }
     }
 }

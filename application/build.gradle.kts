@@ -44,6 +44,8 @@ dependencies {
 
     // HTML / sitemap parsing for the recipe import
     implementation("org.jsoup:jsoup:1.18.3")
+    // Bind to the system libwebp, using the same JNA as OR-Tools.
+    implementation("net.java.dev.jna:jna:5.14.0")
 
     // Pricing: cache of meal costs (docs/domain/pricing.md) and scheduled store sync without parallel runs (NFR-04)
     implementation("org.springframework.boot:spring-boot-starter-data-redis")

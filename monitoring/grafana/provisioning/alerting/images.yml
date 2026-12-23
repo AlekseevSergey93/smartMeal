@@ -1,0 +1,135 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Covers
+    folder: SmartMeal
+    interval: 1m
+    rules:
+      - uid: sm-images-stop
+        title: "Обложки рецептов · ошибка обработки или блокировка источника"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Обложки рецептов · ошибка обработки или блокировка источника"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT count(*)::double precision AS value FROM monitoring.image_progress WHERE source='EDA_RU' AND state IN ('FAILED','BLOCKED')"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-images-stall
+        title: "Обложки рецептов · нет прогресса 15 минут"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Обложки рецептов · нет прогресса 15 минут"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT count(*)::double precision AS value FROM monitoring.image_progress WHERE source='EDA_RU' AND stalled"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-images-pause
+        title: "Обложки рецептов · источник вернул HTTP 429"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: "Обложки рецептов · источник вернул HTTP 429"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT count(*)::double precision AS value FROM monitoring.image_progress WHERE source='EDA_RU' AND cooldown > now() AND state='WAITING'"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+      - uid: sm-images-done
+        title: "Очередь обложек завершена. Итоги и пропуски доступны в Grafana."
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: completed}
+        annotations:
+          summary: "Очередь обложек завершена. Итоги и пропуски доступны в Grafana."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: smartmeal-db
+            model:
+              refId: A
+              datasource: {type: grafana-postgresql-datasource, uid: smartmeal-db}
+              rawSql: "SELECT count(*)::double precision AS value FROM monitoring.image_progress WHERE source='EDA_RU' AND state='DONE' AND last_batch > now() - interval '10 minutes'"
+              format: table
+              rawQuery: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - type: query
+                  evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}

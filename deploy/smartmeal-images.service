@@ -1,0 +1,13 @@
+[Unit]
+Description=SmartMeal recipe cover batch
+Wants=network-online.target
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/smartmeal
+ExecStart=/bin/bash deploy/images.sh run
+TimeoutStartSec=infinity
+TimeoutStopSec=60s
+UMask=0077

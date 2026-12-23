@@ -78,6 +78,32 @@ curl -fsS -H "Authorization: Bearer $token" "$api/meal-plans" \
     --json '{"days":7,"mealsPerDay":4,"target":{"kcal":2000,"protein":120,"fat":67,"carbs":230}}' |
     jq -e '(.dayPlans | length) == 7 and all(.dayPlans[]; [.variants[] | select(.selected) | .meals | length] == [4])'
 
+# Run the real batch script on a tiny PNG and 101 copies of its URL. No external HTTP or host timers.
+# Keep ownership of the disposable directories on the CI runner so cleanup can unlink UID 10001's files.
+mkdir -p data/images/recipes/smoke_SOUP data/images/recipes/photo_{1..101} bin
+chmod 755 data/images/recipes
+chmod 733 data/images/recipes/*
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' |
+    openssl base64 -d -A > data/images/recipes/smoke_SOUP/main.png
+chmod 644 data/images/recipes/smoke_SOUP/main.png
+printf '%s\n' '#!/bin/sh' 'test "$1" = disable' > bin/systemctl
+chmod 755 bin/systemctl
+sql() { compose exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U smart_meal "$@"; }
+sql <<'SQL'
+INSERT INTO catalog_image_run(source) VALUES ('EDA_RU');
+UPDATE recipe SET image_path='recipes/smoke_SOUP/main.png', source_image_url='https://example.invalid/a'
+WHERE code='smoke_SOUP';
+INSERT INTO recipe(id, code, servings, source, source_url, source_locale,
+                   status, created_at, updated_at, source_image_url)
+SELECT gen_random_uuid(), 'photo_'||n, 1, 'EDA_RU', 'https://example.invalid/'||n, 'en',
+       'IMPORTED', now(), now(), 'https://example.invalid/a' FROM generate_series(1,101) n;
+SQL
+for expected in 'PILOT|WAITING|1|1' 'BULK|WAITING|101|101' 'BULK|DONE|102|101'; do
+    PATH="$PWD/bin:$PATH" bash deploy/images.sh run
+    [[ $(sql -c 'SELECT phase,state,ready,checked FROM monitoring.image_progress') = "$expected" ]]
+done
+[[ ! -e data/images/recipes/smoke_SOUP/main.png && $(find data/images -name '*.webp' | wc -l) -eq 102 ]]
+
 # Simulate a failed post-deployment check without changing the host checkout.
 echo 'exit 1' > deploy/check.sh
 if bash deploy/sm.sh deploy "$SMARTMEAL_RELEASE"; then exit 1; fi

@@ -43,9 +43,9 @@ def ready():
         targets = json.load(response)["data"]["activeTargets"]
     assert {t["labels"]["job"] for t in targets if t["health"] == "up"} == {"node", "smartmeal", "prometheus"}
     rules = [r for g in api("/api/prometheus/grafana/api/v1/rules")["data"]["groups"] for r in g["rules"]]
-    assert len(rules) == 14 and all(r.get("health") == "ok" for r in rules), [
+    assert len(rules) == 18 and all(r.get("health") == "ok" for r in rules), [
         (r["name"], r.get("lastError")) for r in rules if r.get("health") != "ok"]
-    assert len(api("/api/search?type=dash-db")) == 5
+    assert len(api("/api/search?type=dash-db")) == 6
 
 
 def query(targets):
@@ -79,7 +79,7 @@ assert all(route["receiver"] != "smartmeal-telegram"
            for route in api("/api/v1/provisioning/policies")["routes"])
 for uid in ("smartmeal-db", "smartmeal-prom"):
     assert api("/api/datasources/uid/" + uid + "/health")["status"] == "OK"
-for uid in ("night", "stores", "prices", "errors", "server"):
+for uid in ("night", "stores", "prices", "errors", "server", "images"):
     dashboard = api("/api/dashboards/uid/sm-" + uid)["dashboard"]
     for panel in dashboard["panels"]:
         query(panel["targets"])
@@ -98,4 +98,4 @@ BEGIN
  END IF;
 END $$;
 """)
-print("14 rules, 3 scrape targets, private endpoints and database grants OK")
+print("18 rules, 3 scrape targets, private endpoints and database grants OK")

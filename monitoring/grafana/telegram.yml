@@ -14,3 +14,15 @@ contactPoints:
             SmartMeal · {{ if eq .Status "firing" }}Критическое событие{{ else }}Проблема устранена{{ end }}
             {{ range .Alerts }}{{ or .Annotations.summary .Labels.alertname }}
             {{ end }}
+  - orgId: 1
+    name: smartmeal-completed
+    receivers:
+      - uid: sm-completed
+        type: telegram
+        disableResolveMessage: true
+        settings:
+          bottoken: $TELEGRAM_TOKEN
+          chatid: "$SMARTMEAL_TELEGRAM_CHAT_ID"
+          parse_mode: None
+          message: |
+            SmartMeal · {{ range .Alerts }}{{ .Annotations.summary }}{{ end }}

@@ -156,7 +156,7 @@ class CatalogImportRunner implements ApplicationRunner, ExitCodeGenerator {
                 }
                 return null;
             });
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             stopped.add(source);
             log.error("{} stopped during {}", source, stage, e);
         }
