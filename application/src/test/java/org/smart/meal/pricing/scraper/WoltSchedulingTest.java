@@ -73,18 +73,18 @@ class WoltSchedulingTest {
                   AND trigger_type = 'WOLT_NIGHT' AND source = 'WOLT' AND status = 'SUCCESS'
                   AND categories_pending = 0 AND pages = 2 AND duplicates = 1
                   AND items_found = 3 AND new_products = 3 AND catalog_size = 3 AND unavailable = 1""", String.class))
-                .hasSize(12).doesNotHaveDuplicates().doesNotContain("METRO"));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM wolt_queue", Integer.class)).isEqualTo(12);
+                .hasSize(25).doesNotHaveDuplicates().doesNotContain("METRO"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM wolt_queue", Integer.class)).isEqualTo(25);
         assertThat(jdbc.queryForObject("""
                 SELECT count(DISTINCT s.id) FROM store_product p JOIN store s ON p.store_id = s.id
                 WHERE p.external_id = 'eb671ad2d3611eda2ded17e8' AND p.available AND p.regular_price = 2.65
-                  AND p.url = s.base_url || '/item-itemid-' || p.external_id""", Integer.class)).isEqualTo(12);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM price_history", Integer.class)).isEqualTo(36);
+                  AND p.url = s.base_url || '/item-itemid-' || p.external_id""", Integer.class)).isEqualTo(25);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM price_history", Integer.class)).isEqualTo(75);
 
         String report = new ClassPathResource("db/maintenance/wolt_pilot.sql").getContentAsString(StandardCharsets.UTF_8);
         var results = jdbc.queryForList(report);
-        assertThat(results).hasSize(13).filteredOn(row -> !"METRO".equals(row.get("code")))
-                .hasSize(12).allSatisfy(row -> assertThat(row)
+        assertThat(results).hasSize(26).filteredOn(row -> !"METRO".equals(row.get("code")))
+                .hasSize(25).allSatisfy(row -> assertThat(row)
                         .containsEntry("verification", "PENDING_SUMMARY")
                         .containsEntry("available", 2L).containsEntry("mismatches", 0L));
     }
