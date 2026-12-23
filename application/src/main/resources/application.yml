@@ -176,10 +176,12 @@ smartmeal:
     min-availability: 0.8
     alternatives-limit: 10
   pricing:
-    wolt-scheduling-enabled: ${SMARTMEAL_WOLT_SCHEDULING_ENABLED:true}
+    # Opt in on the production server only. Local copies have independent database locks.
+    wolt-scheduling-enabled: ${SMARTMEAL_WOLT_SCHEDULING_ENABLED:false}
+    cleanup-cron: "${SMARTMEAL_PRICING_CLEANUPCRON:-}"
     # Store synchronization (docs/domain/pricing.md, ADR-5). Cron "-" disables a schedule.
     sync:
-      cron: ${SMARTMEAL_PRICING_CRON:0 0 4 * * *}
+      cron: "${SMARTMEAL_PRICING_CRON:-}"
       # a run is aborted without changes when more than this share of active products disappeared (NFR-03)
       max-disappear-ratio: 0.2
       snapshot-retention: 14d
