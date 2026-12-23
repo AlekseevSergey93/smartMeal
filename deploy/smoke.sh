@@ -79,8 +79,10 @@ curl -fsS -H "Authorization: Bearer $token" "$api/meal-plans" \
     jq -e '(.dayPlans | length) == 7 and all(.dayPlans[]; [.variants[] | select(.selected) | .meals | length] == [4])'
 
 # Run the real batch script on a tiny PNG and 101 copies of its URL. No external HTTP or host timers.
-mkdir -p data/images/recipes/smoke_SOUP bin
-chmod 777 data/images/recipes{,/smoke_SOUP}
+# Keep ownership of the disposable directories on the CI runner so cleanup can unlink UID 10001's files.
+mkdir -p data/images/recipes/smoke_SOUP data/images/recipes/photo_{1..101} bin
+chmod 755 data/images/recipes
+chmod 733 data/images/recipes/*
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' |
     openssl base64 -d -A > data/images/recipes/smoke_SOUP/main.png
 chmod 644 data/images/recipes/smoke_SOUP/main.png
