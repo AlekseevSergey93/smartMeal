@@ -17,7 +17,11 @@ COUNTERS = ("rx", "tx", "read", "write")
 
 
 def size(text):
-    number, unit, binary = re.fullmatch(r"([0-9.]+)([kKMGT]?)(i?)B", text.strip()).groups()
+    # Docker can round the counter just below 1 GB to "1e+03MB".
+    match = re.fullmatch(r"(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)([kKMGT]?)(i?)B", text.strip())
+    if not match:
+        raise ValueError(f"Unknown Docker size: {text!r}")
+    number, unit, binary = match.groups()
     power = "KMGT".index(unit.upper()) + 1 if unit else 0
     return round(float(number) * (1024 if binary else 1000) ** power)
 
@@ -33,9 +37,13 @@ def sample(path):
             writer.writerow(["time", "container", "id", "cpu_pct", "memory", *COUNTERS])
         for line in raw.splitlines():
             row = json.loads(line)
-            writer.writerow([timestamp, row["Name"], row["ID"], float(row["CPUPerc"].rstrip("%")),
-                             size(row["MemUsage"].split("/")[0]),
-                             *map(size, row["NetIO"].split("/")), *map(size, row["BlockIO"].split("/"))])
+            try:
+                rx, tx = map(size, row["NetIO"].split("/"))
+                read, write = map(size, row["BlockIO"].split("/"))
+                writer.writerow([timestamp, row["Name"], row["ID"], float(row["CPUPerc"].rstrip("%")),
+                                 size(row["MemUsage"].split("/")[0]), rx, tx, read, write])
+            except (ValueError, KeyError, OverflowError) as error:
+                print(timestamp, "skipping invalid stats for", row.get("Name"), error)
 
 
 def peaks(path):

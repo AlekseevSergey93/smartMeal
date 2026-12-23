@@ -12,6 +12,3 @@ services:
           create_host_path: false
       - ./data/wolt-analysis/cards:/audit
     ports: !override ["127.0.0.1:${SMARTMEAL_PILOT_PORT:-8082}:8080"]
-    environment:
-      SMARTMEAL_WOLT_SCHEDULING_ENABLED: "true"
-      SMARTMEAL_PRICING_CRON: "0 0 4 * * *"

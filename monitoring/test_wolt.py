@@ -42,6 +42,20 @@ class CardTests(unittest.TestCase):
 
 
 class MetricTests(unittest.TestCase):
+    def test_scientific_notation_and_missing_counter_do_not_break_collection(self):
+        row = dict(Name="prometheus", ID="a", CPUPerc="1.5%", MemUsage="130MiB / 8GiB",
+                   NetIO="1e+03MB / 2kB", BlockIO="0B / 12MB")
+        raw = "\n".join(map(json.dumps, [row | dict(Name="invalid", NetIO="-- / --"), row]))
+        with TemporaryDirectory() as tmp, patch.object(wolt_measure, "command", return_value=raw):
+            path = Path(tmp) / "samples.csv"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                wolt_measure.sample(path)
+            self.assertIn("skipping invalid stats for invalid", out.getvalue())
+            header, recorded = path.read_text().splitlines()
+            self.assertEqual(len(header.split(",")), len(recorded.split(",")))
+            self.assertTrue(recorded.endswith(",prometheus,a,1.5,136314880,1000000000,2000,0,12000000"))
+
     def test_binary_memory_decimal_io_and_restart(self):
         self.assertEqual(wolt_measure.size(" 1.5MiB"), 1572864)
         self.assertEqual(wolt_measure.size("1.5MB"), 1500000)

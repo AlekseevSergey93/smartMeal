@@ -52,15 +52,17 @@ flowchart TD
 ## Запуск (локально)
 
 ```bash
-docker compose up -d     # PostgreSQL + Redis
+docker compose up -d --wait     # PostgreSQL + Redis
 ./gradlew :application:bootRun
 ```
 
-Порты по умолчанию: PostgreSQL 5432, Redis 6379, приложение 8080. Если порты заняты другими проектами, их можно переопределить переменными окружения. Одни и те же переменные читают и `docker-compose.yml`, и `application.yml`:
+PostgreSQL и Redis доступны с хоста по адресам `127.0.0.1:5432` и `127.0.0.1:6379`. После перезапуска Docker оба сервиса поднимутся автоматически. Если вы остановили их вручную, запустите их снова командой `docker compose up -d --wait`. Так работает [политика Docker `unless-stopped`](https://docs.docker.com/engine/containers/start-containers-automatically/).
+
+Приложение по умолчанию слушает порт 8080. Если порты заняты другими проектами, переопределите их переменными окружения. Одни и те же переменные читают `docker-compose.yml` и `application.yml`.
 
 ```bash
 export SMARTMEAL_DB_PORT=5442 SMARTMEAL_REDIS_PORT=6389 SMARTMEAL_PORT=8081
-docker compose up -d
+docker compose up -d --wait
 ./gradlew :application:bootRun
 ```
 
@@ -132,7 +134,7 @@ curl localhost:8080/api/v1/shopping-lists/$LIST_ID/cart-options -H "Authorizatio
 
 В реестре есть прямой источник METRO и [53 витрины Wolt](docs/wolt-limassol-grocery.md). На новой БД включены METRO и [12 витрин пилота](docs/domain/pricing.md#пилот-12-витрин-wolt). Остальные 41 витрина отключены до следующих этапов. У каждого магазина свой каталог и история цен. Оба METRO Express работают отдельно от прямого METRO.
 
-Прямой METRO обновляется независимо в 04:00 по Кипру. Все 12 витрин пилота по умолчанию входят в [ночную очередь Wolt](docs/domain/pricing.md#ночная-очередь-wolt). Основная выгрузка идёт с 00:00 до 05:00, повторы с 06:00 до 06:30 (`Asia/Nicosia`). При старте в пределах окна приложение продолжит работу автоматически. Для ручного режима задайте `SMARTMEAL_WOLT_SCHEDULING_ENABLED=false` или `smartmeal.pricing.wolt-scheduling-enabled: false`. Администратор может запустить синхронизацию вручную в любое время суток.
+На [VDS после переключения](docs/vps.md#7-переключение-ночных-задач-и-cicd) прямой METRO обновляется в 04:00 по Кипру. Основная выгрузка [12 витрин Wolt](docs/domain/pricing.md#ночная-очередь-wolt) идёт с 00:00 до 05:00, повторы с 06:00 до 06:30, очистка статистики в 06:45 (`Asia/Nicosia`). При старте в пределах окна приложение продолжит работу автоматически. При локальном запуске через Gradle или Compose все три расписания по умолчанию отключены. Администратор может запустить синхронизацию вручную.
 
 Все витрины Wolt делят лимит запросов и паузы после 429. HTTP 401/403 останавливает источник до [ручной разблокировки администратором](docs/domain/pricing.md#нагрузка-и-остановка-wolt).
 
