@@ -58,6 +58,26 @@ curl -fsS --retry 20 --retry-delay 2 --retry-all-errors "http://$grafana/api/hea
 bash deploy/sm.sh import MATCHING_REPORT
 grep -q '^name,lines,recipes,example' data/reports/unmatched-ingredients-*.csv
 
+# Exercise planning on the runtime JRE, which has fewer modules than the build JDK.
+compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U smart_meal <<'SQL'
+WITH meals AS (
+    INSERT INTO recipe (id, code, meal_category, servings, source, source_url, source_locale,
+                        kcal_portion, protein_portion, fat_portion, carbs_portion, status, created_at, updated_at)
+    SELECT gen_random_uuid(), 'smoke_' || category, category, 1, 'EDA_RU', 'https://example.com/' || category,
+           'en', kcal, kcal * 0.06, kcal / 30.0, kcal * 0.115, 'ACTIVE', now(), now()
+    FROM (VALUES ('BREAKFAST', 500), ('SNACK', 200), ('SOUP', 700), ('MAIN', 600)) AS slots(category, kcal)
+    RETURNING id, code
+)
+INSERT INTO recipe_i18n (recipe_id, locale, title) SELECT id, 'en', code FROM meals;
+SQL
+api="http://$port/api/v1"
+credentials='{"email":"planner@example.com","password":"smoke-test-only"}'
+curl -fsS --json "$credentials" "$api/users" >/dev/null
+token=$(curl -fsS --json "$credentials" "$api/auth/login" | jq -er '.accessToken')
+curl -fsS -H "Authorization: Bearer $token" "$api/meal-plans" \
+    --json '{"days":7,"mealsPerDay":4,"target":{"kcal":2000,"protein":120,"fat":67,"carbs":230}}' |
+    jq -e '(.dayPlans | length) == 7 and all(.dayPlans[]; [.variants[] | select(.selected) | .meals | length] == [4])'
+
 # Simulate a failed post-deployment check without changing the host checkout.
 echo 'exit 1' > deploy/check.sh
 if bash deploy/sm.sh deploy "$SMARTMEAL_RELEASE"; then exit 1; fi

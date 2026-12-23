@@ -47,9 +47,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -122,10 +122,11 @@ public class MealPlanService {
                 Macros.of(c.nutrition()), toDouble(portionCosts.get(c.id())))).toList();
         Double dayBudget = request.budgetEur() == null ? null : request.budgetEur().doubleValue() / request.days();
 
+        // The runtime image omits jdk.random, which provides the Java 21 default generator.
         List<GeneratedDay> generated = generator.generate(new GenerationInput(startDate, request.days(), meals,
                 Macros.of(target), dayBudget, plannerRecipes,
                 confirmedUses(userId, startDate, startDate.plusDays(request.days() - 1L)),
-                RandomGenerator.getDefault()));
+                new SplittableRandom()));
 
         MealPlan plan = MealPlan.draft(userId, startDate, request.days(), mealsPerDay, target, request.budgetEur(),
                 cuisines);
