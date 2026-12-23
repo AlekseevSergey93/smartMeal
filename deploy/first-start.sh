@@ -106,11 +106,11 @@ curl --retry 40 --retry-all-errors --retry-delay 3 --max-time 10 -fs "$grafana/a
     jq -e '.database == "ok"' >/dev/null
 [[ $(status "$grafana/api/search") = 401 ]]
 grafana_api org/users | jq -e 'length == 1 and .[0].login == "admin" and .[0].role == "Admin"' >/dev/null
-grafana_api 'search?type=dash-db' | jq -e 'length == 5' >/dev/null
+grafana_api 'search?type=dash-db' | jq -e 'length == 6' >/dev/null
 for uid in smartmeal-db smartmeal-prom; do
     grafana_api "datasources/uid/$uid/health" | jq -e '.status == "OK"' >/dev/null
 done
-echo "Grafana verified: private, one admin, five dashboards, both data sources OK."
+echo "Grafana verified: private, one admin, six dashboards, both data sources OK."
 
 stage=schedules
 sed -i -e 's/^SMARTMEAL_WOLT_SCHEDULING_ENABLED=.*/SMARTMEAL_WOLT_SCHEDULING_ENABLED=true/' \
@@ -127,13 +127,13 @@ for attempt in {1..30}; do
     if compose exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/targets |
         jq -e '[.data.activeTargets[] | select(.health=="up") | .labels.job] | sort == ["node","prometheus","smartmeal"]' >/dev/null &&
         grafana_api prometheus/grafana/api/v1/rules |
-        jq -e '[.data.groups[].rules[]] | length == 14 and all(.health == "ok")' >/dev/null; then
+        jq -e '[.data.groups[].rules[]] | length == 18 and all(.health == "ok")' >/dev/null; then
         break
     fi
     [[ $attempt -lt 30 ]]
     sleep 4
 done
-echo "Wolt, METRO, cleanup enabled. Three targets and 14 rules OK."
+echo "Wolt, METRO, cleanup enabled. Three targets and 18 rules OK."
 
 stage=backup
 install -m 644 deploy/smartmeal@.service deploy/smartmeal-*.timer /etc/systemd/system/

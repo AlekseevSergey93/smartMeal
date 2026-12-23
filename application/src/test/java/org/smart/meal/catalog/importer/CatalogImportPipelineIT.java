@@ -232,7 +232,10 @@ class CatalogImportPipelineIT {
         runner.run(ImportStage.IMAGES);
 
         Recipe omelet = recipe(OMELET);
-        assertThat(omelet.getImagePath()).isEqualTo("recipes/omlet_s_pomidorami_i_syrom_100001/main.jpg");
+        assertThat(omelet.getImagePath()).startsWith("recipes/omlet_s_pomidorami_i_syrom_100001/main-")
+                .endsWith(".webp");
+        assertThat(WebpCodec.verify(Files.readAllBytes(IMAGES_DIR.resolve(omelet.getImagePath()))))
+                .isEqualTo(new WebpCodec.Size(3, 3));
         assertThat(IMAGES_DIR.resolve(omelet.getImagePath())).exists();
         assertThat(IMAGES_DIR.resolve("recipes/omlet_s_pomidorami_i_syrom_100001/step-3.jpg")).doesNotExist();
         assertThat(IMAGES_DIR.resolve(recipe(SOUP).getImagePath())).hasSameBinaryContentAs(
@@ -319,7 +322,7 @@ class CatalogImportPipelineIT {
                 .andExpect(jsonPath("$.sourceKcal").value(300))
                 .andExpect(jsonPath("$.allergens").value(containsInAnyOrder("EGGS", "LACTOSE")))
                 .andExpect(jsonPath("$.equipment[*].name").value(containsInAnyOrder("Knife", "Frying pan")))
-                .andExpect(jsonPath("$.imageUrl").value("/media/recipes/omlet_s_pomidorami_i_syrom_100001/main.jpg"))
+                .andExpect(jsonPath("$.imageUrl").value("/media/" + recipe(OMELET).getImagePath()))
                 .andExpect(jsonPath("$.ingredients[0].ingredientCode").value("egg"))
                 .andExpect(jsonPath("$.ingredients[0].quantity").value(2))   // 4 eggs for 2 portions
                 .andExpect(jsonPath("$.ingredients[0].unit").value("PIECE"))
@@ -362,6 +365,14 @@ class CatalogImportPipelineIT {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/v1/recipes").param("category", "BRUNCH"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Order(14)
+    void reparsePreservesConvertedCover() {
+        String path = recipe(OMELET).getImagePath();
+        runner.run(ImportStage.REPARSE);
+        assertThat(recipe(OMELET).getImagePath()).isEqualTo(path);
     }
 
     private Recipe recipe(String sourceUrl) {

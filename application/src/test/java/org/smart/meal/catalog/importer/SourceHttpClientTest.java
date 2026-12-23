@@ -107,9 +107,9 @@ class SourceHttpClientTest {
 
     @Test
     void rejectsHtmlAndInvalidImages() {
-        assertThatThrownBy(() -> RecipeImageDownloader.extension("<html>login</html>".getBytes()))
+        assertThatThrownBy(() -> WebpCodec.convert("<html>login</html>".getBytes()))
                 .isInstanceOf(IOException.class);
-        assertThatThrownBy(() -> RecipeImageDownloader.extension(new byte[] {(byte) 0xff, (byte) 0xd8, 0}))
+        assertThatThrownBy(() -> WebpCodec.convert(new byte[] {(byte) 0xff, (byte) 0xd8, 0}))
                 .isInstanceOf(IOException.class);
         assertThat(EdaRuParser.isPlaceholder("https://img02.rl0.ru/special/no_img.jpg?size=1")).isTrue();
     }

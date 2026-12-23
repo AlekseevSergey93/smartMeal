@@ -1,7 +1,6 @@
 package org.smart.meal.catalog.domain;
 
 import org.smart.meal.catalog.RecipeSource;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -27,20 +26,4 @@ public interface RecipeRepository extends JpaRepository<Recipe, UUID>, JpaSpecif
             order by r.createdAt, r.id
             """)
     List<Recipe> findDedupCandidates();
-
-    @Query("""
-            select r.id from Recipe r where r.source = :source and (
-                (:main = true and r.imagePath is null and r.sourceImageUrl is not null
-                    and r.sourceImageUrl not like '%/no_img.jpg')
-                or (:steps = true and exists (select s.id from RecipeStep s where s.recipe = r
-                    and s.sourceImageUrl is not null and s.imagePath is null)))
-            order by r.createdAt, r.id
-            """)
-    List<UUID> findIdsWithMissingImages(RecipeSource source, boolean main, boolean steps, Pageable pageable);
-
-    @Query("""
-            select r.imagePath from Recipe r where r.source = :source
-                and r.sourceImageUrl = :url and r.imagePath is not null
-            """)
-    List<String> findStoredCovers(RecipeSource source, String url);
 }

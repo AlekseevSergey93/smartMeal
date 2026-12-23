@@ -1,3 +1,6 @@
       - receiver: smartmeal-telegram
         object_matchers:
           - [severity, "=", critical]
+      - receiver: smartmeal-completed
+        object_matchers:
+          - [severity, "=", completed]

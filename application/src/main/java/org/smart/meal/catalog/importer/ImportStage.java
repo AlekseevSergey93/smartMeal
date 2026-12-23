@@ -24,6 +24,6 @@ public enum ImportStage {
     DEDUP,
     /** Translate recipes into the other supported locales. */
     TRANSLATE,
-    /** Download missing recipe covers (step photos are opt-in). */
+    /** Convert local covers and download missing ones as WebP (step photos are opt-in). */
     IMAGES
 }

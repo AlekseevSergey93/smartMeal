@@ -3,194 +3,222 @@ package org.smart.meal.catalog.importer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.smart.meal.catalog.RecipeSource;
-import org.smart.meal.catalog.domain.Recipe;
-import org.smart.meal.catalog.domain.RecipeRepository;
-import org.smart.meal.catalog.domain.RecipeStep;
-import org.springframework.data.domain.PageRequest;
+import org.smart.meal.catalog.importer.ImageQueue.Batch;
+import org.smart.meal.catalog.importer.ImageQueue.Job;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.imageio.ImageIO;
-import javax.imageio.stream.MemoryCacheImageInputStream;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
-/** Downloads outside of transactions. A missing step image does not select a recipe in cover-only mode. */
+/** The source lock covers one batch. Never hold a transaction during HTTP, decoding or filesystem I/O. */
 @Component
 public class RecipeImageDownloader {
     private static final Logger log = LoggerFactory.getLogger(RecipeImageDownloader.class);
-    private static final int MAIN_IMAGE = 0;
 
-    private final RecipeRepository recipes;
+    private final ImageQueue queue;
     private final SourceHttpClient http;
     private final Path root;
     private final CatalogImportProperties.Images images;
-    private final TransactionTemplate transactions;
+    private final Batch batch;
+    private final URI media;
+    private final HttpClient verifier = HttpClient.newHttpClient();
 
-    RecipeImageDownloader(RecipeRepository recipes, SourceHttpClient http, ImageStorageProperties storage,
-                          CatalogImportProperties properties, TransactionTemplate transactions) {
-        this.recipes = recipes;
+    RecipeImageDownloader(ImageQueue queue, SourceHttpClient http, ImageStorageProperties storage,
+                          CatalogImportProperties properties,
+                          @Value("${smartmeal.catalog.import.images.batch:DEFAULT}") Batch batch,
+                          @Value("${smartmeal.catalog.import.images.media-base:http://web:8080/media/}") URI media) {
+        this.queue = queue;
         this.http = http;
         this.root = storage.dir().toAbsolutePath().normalize();
         this.images = properties.images();
-        this.transactions = transactions;
+        this.batch = batch;
+        this.media = media;
     }
 
-    public Report downloadMissing(RecipeSource source, int maxRecipes) throws IOException {
-        List<UUID> ids = recipes.findIdsWithMissingImages(source, images.main(), images.steps(),
-                PageRequest.of(0, maxRecipes));
-        int downloaded = 0;
-        int reused = 0;
+    public void downloadMissing(RecipeSource source, int limit) throws IOException {
+        List<Job> jobs = new ArrayList<>();
+        if (images.main()) {
+            cleanup();
+            queue.synchronize(source, batch);
+            jobs.addAll(queue.next(source, batch, limit));
+        }
+        if (images.steps() && batch == Batch.DEFAULT && jobs.size() < limit) {
+            jobs.addAll(queue.steps(source, limit - jobs.size()));
+        }
+        log.info("{} images {}: {} jobs", source, batch, jobs.size());
+        int completed = 0;
         int failed = 0;
-        long bytes = 0;
-        long start = System.nanoTime();
-        log.info("{}: {} recipes with missing images", source, ids.size());
-        for (UUID id : ids) {
-            List<ImageTask> tasks = transactions.execute(tx -> missingImages(recipes.findById(id).orElseThrow()));
-            for (ImageTask task : tasks) {
-                Stored file;
-                try {
-                    file = download(source, task);
-                } catch (SourceStoppedException e) {
-                    throw e;
-                } catch (IOException | IllegalArgumentException e) {
-                    if (Thread.currentThread().isInterrupted()) {
-                        throw new IOException("Image import interrupted", e);
-                    }
-                    log.warn("{} image for {} failed: {}", source, task.code(), e.getMessage());
-                    failed++;
-                    continue;
+        int consecutiveFailures = 0;
+        for (Job job : jobs) {
+            if (job.cover()) {
+                queue.start(job);
+            }
+            Stored file;
+            try {
+                file = prepare(source, job);
+            } catch (SourceStoppedException e) {
+                if (job.cover()) {
+                    queue.defer(job, e.status(), batch != Batch.DEFAULT);
                 }
-                transactions.executeWithoutResult(tx -> {
-                    Recipe recipe = recipes.findById(id).orElseThrow();
-                    if (task.number() == MAIN_IMAGE) {
-                        if (task.url().equals(recipe.getSourceImageUrl())) {
-                            recipe.setImagePath(file.path());
-                        }
-                    } else {
-                        recipe.getSteps().stream().filter(s -> s.getNumber() == task.number()
-                                        && task.url().equals(s.getSourceImageUrl()))
-                                .findFirst().ifPresent(s -> s.setImagePath(file.path()));
-                    }
-                });
-                if (file.reused()) {
-                    reused++;
-                } else {
-                    downloaded++;
-                    bytes += file.size();
+                throw e;
+            } catch (InvalidPhoto e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new IOException("Image import interrupted", e);
                 }
-                if ((downloaded + reused) % 25 == 0) {
-                    log.info("{} images: downloaded={}, reused={}, failed={}", source, downloaded, reused, failed);
+                if (job.cover()) {
+                    queue.fail(job, e.getMessage(), e.retryable);
                 }
+                log.warn("{} image for {} failed: {}", source, job.code(), e.getMessage());
+                failed++;
+                if (++consecutiveFailures >= 10 && batch != Batch.DEFAULT) {
+                    throw new IOException("10 consecutive image failures");
+                }
+                continue;
+            }
+            boolean verify = batch == Batch.LOCAL || batch == Batch.PILOT;
+            if (verify) {
+                checkMedia(file);
+            }
+            queue.complete(job, file.path(), file.input(), file.bytes().length, verify);
+            completed++;
+            consecutiveFailures = 0;
+            if (completed % 25 == 0) {
+                log.info("{} images {}: completed={}, failed={}", source, batch, completed, failed);
             }
         }
-        Report report = new Report(ids.size(), downloaded, reused, failed, bytes);
-        log.info("{} images finished in {} s: {}", source, (System.nanoTime() - start) / 1_000_000_000, report);
-        return report;
+        if (images.main()) {
+            cleanup();
+        }
+        log.info("{} images {} finished: completed={}, failed={}", source, batch, completed, failed);
     }
 
-    private List<ImageTask> missingImages(Recipe recipe) {
-        List<ImageTask> tasks = new ArrayList<>();
-        if (images.main() && recipe.getImagePath() == null && recipe.getSourceImageUrl() != null
-                && !EdaRuParser.isPlaceholder(recipe.getSourceImageUrl())) {
-            tasks.add(new ImageTask(recipe.getCode(), MAIN_IMAGE, "main", recipe.getSourceImageUrl()));
+    private Stored prepare(RecipeSource source, Job job) throws IOException {
+        // URL-specific output also recovers a successful rename followed by a crash before DB commit.
+        String identity = job.url() == null ? job.path() : job.url();
+        String name = job.cover() ? "main" : "step-" + job.step();
+        String path = "recipes/" + job.code() + "/" + name + "-"
+                + UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)) + ".webp";
+        Path target = resolve(path);
+        Path temp = resolve(path + ".part");
+        Files.deleteIfExists(temp); // a previous worker may have died before the rename
+        if (Files.isRegularFile(target)) {
+            byte[] data = read(target);
+            WebpCodec.verify(data);
+            return new Stored(path, data, job.path() == null ? null : Files.size(resolve(job.path())));
         }
-        if (images.steps()) {
-            for (RecipeStep step : recipe.getSteps()) {
-                if (step.getImagePath() == null && step.getSourceImageUrl() != null) {
-                    tasks.add(new ImageTask(recipe.getCode(), step.getNumber(), "step-" + step.getNumber(),
-                            step.getSourceImageUrl()));
-                }
-            }
-        }
-        return tasks;
-    }
-
-    private Stored download(RecipeSource source, ImageTask task) throws IOException {
-        if (task.number() == MAIN_IMAGE) {
-            for (String relative : recipes.findStoredCovers(source, task.url())) {
-                Path cached = root.resolve(relative).normalize();
-                if (cached.startsWith(root) && Files.isRegularFile(cached)) {
-                    // Keep independent recipe paths so that replacing one cover cannot change another.
-                    return store(task, Files.readAllBytes(cached), true);
-                }
-            }
-        }
-        var response = http.fetch(source, URI.create(task.url()));
-        if (!response.ok()) {
-            throw new IOException("HTTP " + response.status());
-        }
-        return store(task, response.body(), false);
-    }
-
-    private Stored store(ImageTask task, byte[] bytes, boolean reused) throws IOException {
-        String relative = "recipes/" + task.code() + "/" + task.name() + extension(bytes);
-        Path target = root.resolve(relative).normalize();
-        if (!target.startsWith(root)) {
-            throw new IOException("Image path outside storage");
-        }
-        Files.createDirectories(target.getParent());
-        Path temp = Files.createTempFile(target.getParent(), "image-", ".part");
+        byte[] raw = input(source, job);
+        WebpCodec.Photo photo;
         try {
-            Files.write(temp, bytes);
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            photo = WebpCodec.convert(raw);
+        } catch (IOException | IllegalArgumentException e) {
+            throw new InvalidPhoto(e.getMessage(), false);
+        }
+        if (job.path() != null && job.path().endsWith(".webp") && raw == photo.bytes()) {
+            return new Stored(job.path(), raw, (long) raw.length);
+        }
+
+        Files.createDirectories(target.getParent());
+        try {
+            Files.write(temp, photo.bytes());
+            byte[] stored = read(temp);
+            if (!WebpCodec.verify(stored).equals(photo.size()) || !Arrays.equals(stored, photo.bytes())) {
+                throw new IOException("WebP verification failed: " + path);
+            }
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            return new Stored(path, stored, (long) raw.length);
         } finally {
             Files.deleteIfExists(temp);
         }
-        return new Stored(relative, bytes.length, reused);
     }
 
-    /** Reject HTML responses and truncated files even when their Content-Type claims to be an image. */
-    static String extension(byte[] bytes) throws IOException {
-        if (bytes.length >= 30 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F') {
-            ByteBuffer data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-            if (data.getInt(4) == bytes.length - 8 && data.getInt(8) == 0x50424557 // WEBP
-                    && data.getInt(16) > 0 && data.getInt(16) <= bytes.length - 20
-                    && bytes[12] == 'V' && bytes[13] == 'P' && bytes[14] == '8') {
-                return ".webp";
+    private byte[] input(RecipeSource source, Job job) throws IOException {
+        if (job.path() != null) {
+            return read(resolve(job.path()));
+        }
+        for (String relative : queue.cached(source, job.url())) {
+            Path cached = resolve(relative);
+            if (Files.isRegularFile(cached)) {
+                return read(cached);
             }
         }
-        try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
-            var readers = ImageIO.getImageReaders(stream);
-            if (!readers.hasNext()) {
-                throw new IOException("Invalid image data");
+        HttpFetcher.Response response;
+        try {
+            response = http.fetchImage(source, URI.create(job.url()), batch != Batch.DEFAULT);
+        } catch (SourceStoppedException e) {
+            throw e;
+        } catch (IOException | IllegalArgumentException e) {
+            throw new InvalidPhoto("Download failed: " + e.getMessage(), e instanceof IOException);
+        }
+        if (!response.ok()) {
+            throw new InvalidPhoto("HTTP " + response.status(), response.status() >= 500 || response.status() == 408);
+        }
+        return response.body();
+    }
+
+    private void checkMedia(Stored file) throws IOException {
+        try {
+            // The Nginx API limit is 20 requests/s, including /media/.
+            Thread.sleep(60);
+            var request = HttpRequest.newBuilder(media.resolve(file.path())).timeout(Duration.ofSeconds(15)).build();
+            HttpResponse<byte[]> response = verifier.send(request, JdkHttpFetcher.boundedBody(WebpCodec.MAX_BYTES));
+            if (response.statusCode() != 200 || !Arrays.equals(response.body(), file.bytes())) {
+                throw new IOException("Media check failed: HTTP " + response.statusCode() + " for " + file.path());
             }
-            var reader = readers.next();
-            try {
-                String extension = switch (reader.getFormatName().toLowerCase(Locale.ROOT)) {
-                    case "jpeg", "jpg" -> ".jpg";
-                    case "png" -> ".png";
-                    case "gif" -> ".gif";
-                    default -> throw new IOException("Unsupported image format");
-                };
-                reader.setInput(stream);
-                if ((long) reader.getWidth(0) * reader.getHeight(0) > 40_000_000L) {
-                    throw new IOException("Image too large");
-                }
-                reader.read(0);
-                return extension;
-            } finally {
-                reader.dispose();
-            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Media check interrupted", e);
         }
     }
 
-    private record ImageTask(String code, int number, String name, String url) {
+    private Path resolve(String relative) throws IOException {
+        if (!relative.matches("recipes/[a-zA-Z0-9_-]+/(main|step-[0-9]+)(-[0-9a-f-]{36})?[.](jpg|jpeg|png|gif|webp)([.]part)?")) {
+            throw new IOException("Unexpected image path: " + relative);
+        }
+        Path path = root.resolve(relative);
+        for (Path part = path; !part.equals(root); part = part.getParent()) {
+            if (Files.isSymbolicLink(part)) {
+                throw new IOException("Symbolic link in image path");
+            }
+        }
+        return path;
     }
 
-    private record Stored(String path, long size, boolean reused) {
+    private byte[] read(Path path) throws IOException {
+        if (Files.size(path) > WebpCodec.MAX_BYTES) {
+            throw new InvalidPhoto("Image exceeds byte limit", false);
+        }
+        return Files.readAllBytes(path);
     }
 
-    public record Report(int recipes, int downloaded, int reused, int failed, long bytes) {
+    private void cleanup() throws IOException {
+        for (String path : queue.unreferenced()) {
+            Files.deleteIfExists(resolve(path));
+            queue.cleaned(path);
+        }
+    }
+
+    private record Stored(String path, byte[] bytes, Long input) {}
+
+    /** Only individual bad inputs consume attempts. Disk, media and database errors stop the batch. */
+    private static class InvalidPhoto extends IOException {
+        private final boolean retryable;
+
+        InvalidPhoto(String message, boolean retryable) {
+            super(message);
+            this.retryable = retryable;
+        }
     }
 }
