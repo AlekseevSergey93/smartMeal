@@ -1,0 +1,140 @@
+# Typo fixes of recipe source texts, applied by RecipeTextFixes on every PARSE/REPARSE and by
+# tools/manual-translation/translate.py (fixes-sql, bundle) to an existing database.
+# source_url<TAB>field (title|description|step:N)<TAB>old fragment<TAB>new fragment
+# A fragment is replaced only where it occurs exactly once. Escapes: \\ \t \n \r
+https://eda.rambler.ru/recepty/osnovnye-blyuda/baranya-noga-s-duhovke-s-vinogradom-193636	title	нога с духовке	нога в духовке
+https://eda.rambler.ru/recepty/osnovnye-blyuda/baranya-noga-s-duhovke-s-vinogradom-193636	description	нога с духовке	нога в духовке
+https://eda.rambler.ru/recepty/salaty/kapustnyy-salat-s-bolgarskim-percem-193521	step:9	и перемещать	и перемешать
+https://eda.rambler.ru/recepty/sendvichi/baget-s-vetchinoy-i-tvorozhnym-syrom-193392	step:2	вяляеные	вяленые
+https://eda.rambler.ru/recepty/zavtraki/shakshuka-s-kartofelnoy-kroshkoy-193039	step:2	дополупрозрачности	до полупрозрачности
+https://eda.rambler.ru/recepty/osnovnye-blyuda/perlovka-s-kuricey-192552	step:5	моркоь	морковь
+https://eda.rambler.ru/recepty/vypechka-deserty/pirog-s-vishnevym-zhele-na-sloenom-teste-192545	step:10	Поучившийся	Получившийся
+https://eda.rambler.ru/recepty/osnovnye-blyuda/lenivye-vareniki-s-kartoshkoy-192436	step:6	смю	см.
+https://eda.rambler.ru/recepty/zakuski/buterbrody-s-pomidorami-192428	description	Емли	Если
+https://eda.rambler.ru/recepty/osnovnye-blyuda/prostoy-bystryy-uzhin-kartoshka-s-kuricey-192407	step:1	обсущить	обсушить
+https://eda.rambler.ru/recepty/zavtraki/ovsyanoblin-s-pomidorom-i-fetoy-192365	step:8	переворчваете	переворачиваете
+https://eda.rambler.ru/recepty/zavtraki/ovsyanoblin-s-avokado-i-fetoy-192363	step:12	Сверух	Сверху
+https://eda.rambler.ru/recepty/vypechka-deserty/desert-bez-vypechki-iz-3-h-ingredientov-192358	step:7	какако	какао
+https://eda.rambler.ru/recepty/vypechka-deserty/bananovye-maffiny-s-shokoladom-192353	step:8	разрыхтелем	разрыхлителем
+https://eda.rambler.ru/recepty/vypechka-deserty/bananovyy-keks-s-shokoladom-192350	step:7	пееремешать	перемешать
+https://eda.rambler.ru/recepty/vypechka-deserty/bananovyy-keks-s-shokoladom-192350	step:9	смахать	смазать
+https://eda.rambler.ru/recepty/vypechka-deserty/bananovyy-keks-s-shokoladom-192350	step:11	30-35 мнут	30-35 минут
+https://eda.rambler.ru/recepty/vypechka-deserty/vatrushka-iz-sloyonogo-testa-s-tvorozhnym-flanom-i-klubnikoy-192330	step:9	резрезать	разрезать
+https://eda.rambler.ru/recepty/zavtraki/ovsyanoblin-recept-pp-s-bananom-192320	step:6	Положите смес на	Положите смесь на
+https://eda.rambler.ru/recepty/zavtraki/ovsyanoblin-recept-s-kivi-192318	step:2	объединть	объединить
+https://eda.rambler.ru/recepty/zavtraki/ovsyanoblin-recept-s-kivi-192318	step:7	кажду дольку	каждую дольку
+https://eda.rambler.ru/recepty/osnovnye-blyuda/pechenochnyy-tort-192154	step:9	хоодильнике	холодильнике
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:2	яйцa	яйца
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:2	caхapным	сахарным
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:2	дoбaвить	добавить
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:2	вaнильный	ванильный
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:2	paзpыхлитeль	разрыхлитель
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:3	вылoжить	выложить
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:4	дyхoвку	духовку
+https://eda.rambler.ru/recepty/vypechka-deserty/pirozhnoe-kartoshka-iz-zasohshego-kulicha-ili-bulki-192040	step:3	рязмягчите	размягчите
+https://eda.rambler.ru/recepty/zavtraki/mini-picca-s-chyornym-sousom-191665	step:4	лавашм	лавашом
+https://eda.rambler.ru/recepty/zavtraki/syrnye-oladi-s-vetchinoy-191650	step:3	посколько	поскольку
+https://eda.rambler.ru/recepty/vypechka-deserty/panettone-anny-chaykovskoy-191634	step:1	бутлированной	бутилированной
+https://eda.rambler.ru/recepty/vypechka-deserty/panettone-anny-chaykovskoy-191634	step:8	оcтавить	оставить
+https://eda.rambler.ru/recepty/vypechka-deserty/marmelad-brusnichnyy-191608	step:4	ага-агар и	агар-агар и
+https://eda.rambler.ru/recepty/vypechka-deserty/tort-molochnaya-devochka-s-malinovoy-prosloykoy-i-klubnikoy-191584	step:40	неоднороное	неоднородное
+https://eda.rambler.ru/recepty/vypechka-deserty/sloyki-s-yablokom-medom-i-koricey-191582	step:9	раскатйате	раскатайте
+https://eda.rambler.ru/recepty/vypechka-deserty/vafli-v-multipekare-191581	step:2	Взболтть	Взболтать
+https://eda.rambler.ru/recepty/osnovnye-blyuda/zalivnoy-pirog-s-ryboy-191565	step:10	разогоретой	разогретой
+https://eda.rambler.ru/recepty/vypechka-deserty/kartofelnoe-pechene-191563	step:9	Сфомируйте	Сформируйте
+https://eda.rambler.ru/recepty/osnovnye-blyuda/kotlety-v-duhovke-s-tomatnym-sousom-191372	step:4	неоходимости	необходимости
+https://eda.rambler.ru/recepty/vypechka-deserty/pirozhki-s-myasom-iz-sloenogo-testa-191358	step:1	Постаьте	Поставьте
+https://eda.rambler.ru/recepty/zakuski/nachinka-dlya-blinov-iz-pecheni-191336	step:5	добавлить	добавить
+https://eda.rambler.ru/recepty/osnovnye-blyuda/svinye-otbivnye-v-yayce-191292	step:5	синиину	свинину
+https://eda.rambler.ru/recepty/osnovnye-blyuda/svinye-otbivnye-v-yayce-191292	step:4	миски и и сверху	миски и сверху
+https://eda.rambler.ru/recepty/osnovnye-blyuda/kurica-s-pomidorami-i-ananasami-v-duhovke-191242	step:10	Добавиттсушеный	Добавить сушеный
+https://eda.rambler.ru/recepty/zavtraki/maminy-oladi-191211	step:3	венчиом	венчиком
+https://eda.rambler.ru/recepty/vypechka-deserty/zharenye-pirozhki-s-kartoshkoy-191210	step:8	картрфельное	картофельное
+https://eda.rambler.ru/recepty/vypechka-deserty/zhavoronki-s-shokoladom-i-bananom-191147	description	причиине	причине
+https://eda.rambler.ru/recepty/vypechka-deserty/ovsyanoe-pechene-191050	step:1	зысыпать	высыпать
+https://eda.rambler.ru/recepty/zakuski/kanape-s-marinovannoy-mocarelloy-i-kolbasoy-191020	step:6	нетереть	натереть
+https://eda.rambler.ru/recepty/vypechka-deserty/oladi-iz-chechevicy-191016	description	рпи	при
+https://eda.rambler.ru/recepty/vypechka-deserty/rulet-s-ayvoy-191009	step:2	расатать	раскатать
+https://eda.rambler.ru/recepty/osnovnye-blyuda/prostoy-uzhin-ris-s-kurinymi-nozhkami-190995	step:6	появиления	появления
+https://eda.rambler.ru/recepty/salaty/chernyy-olive-s-krabom-i-krasnoy-ikroy-190993	step:6	векунд	секунд
+https://eda.rambler.ru/recepty/salaty/olive-s-govyazhim-yazykom-i-sousom-tonnato-190978	description	реторана	ресторана
+https://eda.rambler.ru/recepty/vypechka-deserty/zakuska-iz-sloenogo-testa-s-cherri-i-mocarelloy-190968	step:4	разразать	разрезать
+https://eda.rambler.ru/recepty/supy/schi-iz-topora-190959	step:2	скорон	сторон
+https://eda.rambler.ru/recepty/osnovnye-blyuda/kurinye-kotlety-s-kabachkom-i-tvorozhnym-syrom-190954	step:10	Курины котлеты	Куриные котлеты
+https://eda.rambler.ru/recepty/sendvichi/goryachiy-buterbrod-s-tuncom-i-olivkami-191097	step:3	бутерброднцу	бутербродницу
+https://eda.rambler.ru/recepty/vypechka-deserty/hlebnye-vafli-s-bananom-190935	description	закрытый горчий бутерброд	закрытый горячий бутерброд
+https://eda.rambler.ru/recepty/salaty/vinegret-klassicheskiy-s-goroshkom-190918	description	вингегрета	винегрета
+https://eda.rambler.ru/recepty/osnovnye-blyuda/ryba-po-francuzski-s-pomidorami-190873	step:13	сметной	сметаной
+https://eda.rambler.ru/recepty/vypechka-deserty/morkovnyy-keks-190805	step:3	сливочник масло	сливочное масло
+https://eda.rambler.ru/recepty/vypechka-deserty/carstvennyy-pirog-s-gribami-190721	step:19	остудитть	остудить
+https://eda.rambler.ru/recepty/pasta-picca/zakrytaya-picca-kalcone-s-gribami-i-shpinatom-190701	step:6	грибам к листики	грибам листики
+https://eda.rambler.ru/recepty/zakuski/salat-iz-baklazhanov-i-pomidor-s-govyadinoy-190694	step:11	Добаивть	Добавить
+https://eda.rambler.ru/recepty/vypechka-deserty/tvorozhnyy-pirog-so-slivami-190642	step:19	очистить о косточек	очистить от косточек
+https://eda.rambler.ru/recepty/vypechka-deserty/chesnochnye-bulochki-190623	step:1	глубокую маску	глубокую миску
+https://eda.rambler.ru/recepty/osnovnye-blyuda/farshirovannye-percy-s-tomatnoy-pastoy-190606	step:5	очистить он семян	очистить от семян
+https://eda.rambler.ru/recepty/vypechka-deserty/bystryy-hachapuri-na-sloenom-teste-190612	step:13	Рскатать	Раскатать
+https://eda.rambler.ru/recepty/zagotovki/kapusta-kvashenaya-190616	step:7	поучившимся	получившимся
+https://eda.rambler.ru/recepty/zagotovki/kapusta-kvashenaya-prostaya-190615	step:3	Капуту	Капусту
+https://eda.rambler.ru/recepty/zagotovki/perec-chili-v-kislo-sladkoy-zalivke-190599	step:8	ножное	нужное
+https://eda.rambler.ru/recepty/osnovnye-blyuda/sup-pyure-iz-morkovi-190593	step:2	Натреть	Натереть
+https://eda.rambler.ru/recepty/vypechka-deserty/tykvennye-maffiny-190567	step:5	на на сухую	на сухую
+https://eda.rambler.ru/recepty/zagotovki/svekla-na-zimu-sushenaya-190548	step:11	Разметить	Разместить
+https://eda.rambler.ru/recepty/salaty/salat-s-ananasami-i-kuricey-190544	step:7	добавитьсоус	добавить соус
+https://eda.rambler.ru/recepty/osnovnye-blyuda/lenivye-golubcy-iz-indeyki-v-duhovke-190533	step:13	лук с морковь,	лук с морковью,
+https://eda.rambler.ru/recepty/zagotovki/perec-sladkiy-na-zimu-v-maslyanoy-zalivke-190462	step:1	дя перца	для перца
+https://eda.rambler.ru/recepty/zagotovki/marinovannnyy-luk-na-zimu-190455	title	Маринованнный	Маринованный
+https://eda.rambler.ru/recepty/zavtraki/lavash-s-tvorogom-yaycami-sardelkoy-i-ovoschami-na-zavtrak-190450	step:3	на на несколько	на несколько
+https://eda.rambler.ru/recepty/zagotovki/kvashenaya-kapusta-s-yablokom-i-lukom-190442	step:3	Натреть	Натереть
+https://eda.rambler.ru/recepty/osnovnye-blyuda/italyanskie-nokki-klassicheskiy-recept-190288	step:12	акуратно	аккуратно
+https://eda.rambler.ru/recepty/napitki/kokteyl-shaman-190282	step:6	ваккумном	вакуумном
+https://eda.rambler.ru/recepty/zagotovki/humus-s-sezonnoy-zelenyu-190292	step:7	шавель	щавель
+https://eda.rambler.ru/recepty/pasta-picca/myasnaya-lazanya-s-sousom-beshamel-i-cedroy-apelsina-190279	step:7	переодически	периодически
+https://eda.rambler.ru/recepty/zagotovki/lecho-iz-pomidorov-na-zimu-190270	step:1	помдиоров	помидоров
+https://eda.rambler.ru/recepty/zagotovki/chernichnyy-sok-na-zimu-190218	step:7	буталыкам	бутылкам
+https://eda.rambler.ru/recepty/zagotovki/prostoe-varene-grushevoe-na-zimu-s-koricey-190172	step:1	Подгтовить	Подготовить
+https://eda.rambler.ru/recepty/zagotovki/bystryy-kompot-iz-chereshni-na-zimu-190160	description	Рцепет	Рецепт
+https://eda.rambler.ru/recepty/zagotovki/slivy-naturalnye-polovinkami-konservirovannye-bez-sahara-190100	step:3	Вымыйте	Вымойте
+https://eda.rambler.ru/recepty/zagotovki/varene-iz-persikov-na-zimu-190054	step:2	долькамии	дольками
+https://eda.rambler.ru/recepty/vypechka-deserty/klubnichnaya-panna-kotta-190128	step:10	фомам	формам
+https://eda.rambler.ru/recepty/zagotovki/konfityur-iz-lavandy-s-inzhirom-na-zimu-190164	step:13	в прохладном прохладном месте	в прохладном месте
+https://eda.rambler.ru/recepty/zavtraki/zavtrak-iz-lavasha-so-sparzhevoy-fasolyu-189974	step:2	на на несколько	на несколько
+https://eda.rambler.ru/recepty/vypechka-deserty/pirog-s-inzhirom-189944	step:6	ингрединеты	ингредиенты
+https://eda.rambler.ru/recepty/zakuski/zapechenye-ovoschi-189936	description	воли и специй	соли и специй
+https://eda.rambler.ru/recepty/napitki/domashniy-mohito-s-arbuzom-189902	step:8	вводу	в воду
+https://eda.rambler.ru/recepty/vypechka-deserty/vafli-iz-kapusty-okonomiyafli-189858	step:9	майонежом	майонезом
+https://eda.rambler.ru/recepty/osnovnye-blyuda/kurinye-stripsy-189799	step:9	переодически	периодически
+https://eda.rambler.ru/recepty/osnovnye-blyuda/kartofelnoe-pyure-189797	step:7	картофлеь	картофель
+https://eda.rambler.ru/recepty/osnovnye-blyuda/bifshteks-s-perechnym-sousom-zaatarom-i-sezonnymi-gribami-189783	step:4	за золотистой	до золотистой
+https://eda.rambler.ru/recepty/salaty/salat-s-kozim-syrom-189753	step:7	инредиентам	ингредиентам
+https://eda.rambler.ru/recepty/salaty/salat-s-grudinkoy-i-bazilikom-189741	step:9	Лисья руколы	Листья руколы
+https://eda.rambler.ru/recepty/napitki/kokteyl-burbon-i-polaroid-189734	step:5	Вбзить	Взбить
+https://eda.rambler.ru/recepty/salaty/salat-s-utkoy-s-timyanom-189740	step:5	в фольга	в фольгу
+https://eda.rambler.ru/recepty/osnovnye-blyuda/krolik-v-slivochnom-souse-189739	step:4	помять	помыть
+https://eda.rambler.ru/recepty/supy/rassolnik-s-trepangami-189700	step:4	коца	конца
+https://eda.rambler.ru/recepty/supy/borsch-s-frikadelkami-iz-morskogo-grebeshka-189694	step:1	овоши	овощи
+https://eda.rambler.ru/recepty/osnovnye-blyuda/lodochki-iz-kabachkov-chetyre-syra-189598	step:4	нарететь	натереть
+https://eda.rambler.ru/recepty/osnovnye-blyuda/prostaya-zapekanka-s-gribami-iz-molodogo-kartofelya-189549	step:6	шампьноны	шампиньоны
+https://eda.rambler.ru/recepty/osnovnye-blyuda/mamalyga-s-kopchenym-suluguni-189445	step:11	глубоку тарелку	глубокую тарелку
+https://eda.rambler.ru/recepty/vypechka-deserty/pirogi-s-vishney-189444	step:14	пред подачей	перед подачей
+https://eda.rambler.ru/recepty/zakuski/samosy-s-ovoschamy-189407	step:9	5 минуть	5 минут
+https://eda.rambler.ru/recepty/zakuski/mimoza-s-lososem-i-yaichnym-kremom-189343	step:3	с ступке	в ступке
+https://eda.rambler.ru/recepty/zakuski/karpachcho-iz-grebeshka-s-tryufelnym-maslom-189313	step:9	трефелем	трюфелем
+https://eda.rambler.ru/recepty/supy/krem-sup-iz-zapechennoy-tykvy-190568	step:2	&#176;	°
+https://eda.rambler.ru/recepty/osnovnye-blyuda/grechotto-s-shampinonami-i-stryuchkovoy-fasolyu-193508	title	стрючковой	стручковой
+https://eda.rambler.ru/recepty/vypechka-deserty/pirog-so-slivoy-i-golubym-syrom-193240	step:2	cо	со
+https://eda.rambler.ru/recepty/zavtraki/yaichnica-s-bekonom-192367	step:1	зарки	жарки
+https://eda.rambler.ru/recepty/vypechka-deserty/tort-molochnaya-devochka-s-mangovoy-prosloykoy-192339	step:10	Еали	Если
+https://eda.rambler.ru/recepty/zavtraki/ovsyanoblin-s-avokado-i-salatom-192244	step:13	Осводить	Освободить
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:2	caхap	сахар
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:3	Гoтoвoe	Готовое
+https://eda.rambler.ru/recepty/vypechka-deserty/mannik-prostoy-na-kefire-192092	step:3	тecтo	тесто
+https://eda.rambler.ru/recepty/osnovnye-blyuda/chohohbili-iz-kuricy-s-bolgarskim-percem-191507	step:20	чохохбили	чахохбили
+https://eda.rambler.ru/recepty/vypechka-deserty/yablochnye-otkrytye-sloyki-iz-gotovogo-testa-191463	step:5	По покончании	По окончании
+https://eda.rambler.ru/recepty/napitki/bananovoe-kakao-s-marshmellou-vzbitymi-slivkami-i-shokoladom-191289	step:5	венчком	венчиком
+https://eda.rambler.ru/recepty/osnovnye-blyuda/grudka-indeyki-v-folge-191235	step:10	духову	духовку
+https://eda.rambler.ru/recepty/osnovnye-blyuda/govyazhi-scheki-v-duhovke-190672	step:1	говяжих	говяжьих
+https://eda.rambler.ru/recepty/vypechka-deserty/normandskiy-yablochnyy-pirog-s-mindalnym-kremom-190257	step:9	сердевину	сердцевину
+https://eda.rambler.ru/recepty/zagotovki/chernichnyy-sok-na-zimu-190218	step:5	еше	еще
+https://eda.rambler.ru/recepty/zagotovki/sok-iz-boyaryshnika-na-zimu-190210	step:4	протерть	протереть
+https://eda.rambler.ru/recepty/zagotovki/varene-na-zimu-iz-kabachkov-i-citrusov-190171	step:1	кожури	кожуры
+https://eda.rambler.ru/recepty/salaty/salat-s-kopchenoy-seledyu-189648	title	селедью	сельдью
