@@ -51,6 +51,19 @@ class CoverSourcesTest {
     }
 
     @Test
+    void reusesOnlyValidTermsAndKeepsDistinctiveSearchPrefixes() {
+        assertThat(CoverVision.Terms.restore("lassi / mango lassi"))
+                .isEqualTo(new CoverVision.Terms("lassi","mango lassi"));
+        for (String invalid : java.util.List.of("","lassi / ","a / b / c","a / b|namespace:1",
+                "long list of ingredients / salad")) {
+            assertThat(CoverVision.Terms.restore(invalid)).isNull();
+        }
+        assertThat(CoverSources.shorterPrefix("korean style chicken salad with mushrooms")).isEqualTo("chicken salad");
+        assertThat(CoverSources.shorterPrefix("seaweed salad")).isEmpty();
+        assertThat(CoverSources.shorterPrefix("salad")).isEmpty();
+    }
+
+    @Test
     void emptyTitlesCannotTurnIntoUnboundedSearches() {
         assertThat(CoverVision.searchWords("Lassi | namespace:6 # mango!!")).isEqualTo("Lassi namespace 6 mango");
         assertThat(CoverVision.searchWords("a".repeat(200))).hasSize(85);

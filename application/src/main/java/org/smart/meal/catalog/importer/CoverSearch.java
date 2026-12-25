@@ -65,10 +65,15 @@ public final class CoverSearch {
                         updated_at=now() WHERE state IN ('PENDING','APPROVED','PROCESSING','RETRY','REVIEW')
                         AND NOT EXISTS (SELECT FROM catalog_cover_input i WHERE i.id=c.recipe_id)
                     """);
+            // Mix one due retry with three new jobs. The time limit may cut a batch short,
+            // so ordering all untried recipes first would starve retries for the entire backlog.
             List<UUID> jobs = db.queryForList("""
                     SELECT c.recipe_id FROM catalog_cover_search c JOIN catalog_cover_input i ON i.id=c.recipe_id
                     WHERE state IN ('PENDING','APPROVED','PROCESSING') OR (state='RETRY' AND retry_at<=now())
-                    ORDER BY reviewed DESC, (state='PROCESSING') DESC, attempts, i.created_at DESC, c.recipe_id
+                    ORDER BY reviewed DESC, (state='PROCESSING') DESC,
+                        (row_number() OVER (PARTITION BY state,reviewed ORDER BY retry_at, i.created_at DESC, c.recipe_id)-1)
+                        * CASE WHEN state='RETRY' THEN 3 ELSE 1 END,
+                        (state='RETRY') DESC, c.recipe_id
                     LIMIT ?
                     """,UUID.class,limit);
             if (requests.paused("worker")) return;
@@ -106,17 +111,21 @@ public final class CoverSearch {
                 rs.getString(5),rs.getString(6)),id);
         if (recipes.isEmpty()) return;
         Recipe recipe = recipes.getFirst();
+        record Attempt(String candidate, String query) {}
         var rows = db.query("""
                 UPDATE catalog_cover_search SET state='PROCESSING', updated_at=now(), retry_at=NULL,
                   attempts=attempts+1, reason=NULL,
+                  query=CASE WHEN attempts>0 AND fingerprint=? THEN query END,
                   candidate=CASE WHEN fingerprint=? THEN candidate END,
                   reviewed=reviewed AND fingerprint=?, fingerprint=?
                 WHERE recipe_id=? AND state IN ('PENDING','APPROVED','PROCESSING','RETRY')
-                RETURNING candidate::text
-                """, (rs,n)->rs.getString(1),recipe.fingerprint(),recipe.fingerprint(),recipe.fingerprint(),id);
+                RETURNING candidate::text,query
+                """, (rs,n)->new Attempt(rs.getString(1),rs.getString(2)),
+                recipe.fingerprint(),recipe.fingerprint(),recipe.fingerprint(),recipe.fingerprint(),id);
         if (rows.isEmpty()) return;
-        if (rows.getFirst()!=null) {
-            var selected = JSON.readValue(rows.getFirst(), CoverSources.Photo.class);
+        var attempt = rows.getFirst();
+        if (attempt.candidate()!=null) {
+            var selected = JSON.readValue(attempt.candidate(), CoverSources.Photo.class);
             var current = sources.refresh(selected);
             if (current==null || !selected.licenseUrl().equals(current.licenseUrl())
                     || !selected.author().equals(current.author()) || !selected.page().equals(current.page())) {
@@ -134,8 +143,11 @@ public final class CoverSearch {
             finish(id,"NO_MATCH","Missing ingredients or instructions",null);
             return;
         }
-        var terms = vision.terms(recipe);
-        db.update("UPDATE catalog_cover_search SET query=? WHERE recipe_id=?",terms.dish()+" / "+terms.specific(),id);
+        var terms = Terms.restore(attempt.query());
+        if (terms == null) {
+            terms = vision.terms(recipe);
+            db.update("UPDATE catalog_cover_search SET query=? WHERE recipe_id=?",terms.dish()+" / "+terms.specific(),id);
+        }
         var candidates = sources.find(recipe.title(),terms);
         CoverSources.Photo review = null;
         String reason = candidates.isEmpty() ? "No suitable licensed file" : "No matching photo";
@@ -157,7 +169,7 @@ public final class CoverSearch {
             }
         }
         if (review==null && candidates.isEmpty() && requests.paused("cirrus")) {
-            // Retry degraded discovery after the first pass. Do not retry permanently unavailable services forever.
+            // Wait before retrying degraded discovery. Do not retry permanently unavailable services forever.
             db.update("""
                     UPDATE catalog_cover_search SET state=CASE WHEN attempts>=3 THEN 'FAILED' ELSE 'RETRY' END,
                     updated_at=now(), retry_at=now()+interval '2 hours',reason='Search temporarily unavailable'
