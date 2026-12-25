@@ -40,6 +40,7 @@ class CoverSearchIT {
     private boolean sourceChanged;
     private boolean invalid;
     private boolean noMatch;
+    private int generatedQueries;
 
     @BeforeAll
     static void start() throws Exception {
@@ -83,6 +84,10 @@ class CoverSearchIT {
     }
 
     private void run() throws IOException {
+        run(10);
+    }
+
+    private void run(int limit) throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         server.createContext("/media/commons/", exchange -> {
             try (exchange) {
@@ -109,11 +114,14 @@ class CoverSearchIT {
                 @Override Photo refresh(Photo selected) { return current; }
             };
             var vision = new CoverVision(null) {
-                @Override Terms terms(CoverSearch.Recipe r) { return new Terms("Lassi","mango lassi"); }
+                @Override Terms terms(CoverSearch.Recipe r) {
+                    generatedQueries++;
+                    return new Terms("Lassi","mango lassi");
+                }
                 @Override Verdict check(CoverSearch.Recipe r, Photo p, byte[] bytes) { return verdict; }
             };
             var storage = new CoverStorage(root, URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/media/"),requests);
-            new CoverSearch(db,sources,requests,vision,storage).run(10);
+            new CoverSearch(db,sources,requests,vision,storage).run(limit);
         } finally {
             server.stop(0);
         }
@@ -121,6 +129,46 @@ class CoverSearchIT {
 
     private String state(UUID id) {
         return db.queryForObject("SELECT state FROM catalog_cover_search WHERE recipe_id=?",String.class,id);
+    }
+
+    @Test
+    void interleavesDueRetriesWithNewRecipesAndReusesTheirQueries() throws Exception {
+        noMatch=true;
+        UUID first=recipe("a",null,null);
+        UUID second=recipe("b",null,null);
+        UUID future=recipe("c",null,null);
+        run();
+        assertThat(generatedQueries).isEqualTo(3);
+        db.update("UPDATE catalog_cover_search SET state='RETRY',retry_at=now()-interval '2 minutes'");
+        db.update("UPDATE catalog_cover_search SET retry_at=now()-interval '1 minute' WHERE recipe_id=?", second);
+        db.update("UPDATE catalog_cover_search SET retry_at=now()+interval '1 hour' WHERE recipe_id=?", future);
+        for (int i=0;i<10;i++) recipe("new"+i,null,null);
+        run(4);
+        assertThat(state(first)).isEqualTo("NO_MATCH");
+        assertThat(state(second)).isEqualTo("RETRY");
+        assertThat(generatedQueries).isEqualTo(6);
+        db.update("UPDATE recipe_i18n SET title='Другой рецепт' WHERE recipe_id=?",second);
+        run(1);
+        assertThat(state(second)).isEqualTo("NO_MATCH");
+        assertThat(generatedQueries).isEqualTo(7);
+        assertThat(state(future)).isEqualTo("RETRY");
+    }
+
+    @Test
+    void honoursSearchCooldownAndRecoversAfterTemporaryFailure() throws Exception {
+        UUID id=recipe("a",null,null);
+        noMatch=true;
+        new CoverRequests(db).pause("cirrus","cirrussearch-too-busy-error",120);
+        run();
+        assertThat(state(id)).isEqualTo("RETRY");
+        run();
+        assertThat(db.queryForObject("SELECT attempts FROM catalog_cover_search",Integer.class)).isOne();
+        db.update("UPDATE catalog_cover_search SET retry_at=now()");
+        db.update("UPDATE catalog_cover_limit SET resume_at=now()");
+        noMatch=false;
+        run();
+        assertThat(state(id)).isEqualTo("COMPLETED");
+        assertThat(generatedQueries).isOne();
     }
 
     @Test

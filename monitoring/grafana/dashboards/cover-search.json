@@ -67,14 +67,15 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "decimals": 2
         },
         "overrides": []
       }
     },
     {
       "id": 2,
-      "title": "Всего в очереди",
+      "title": "Ожидают запуска",
       "type": "stat",
       "gridPos": {
         "x": 4,
@@ -93,7 +94,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "smartmeal-db"
           },
-          "rawSql": "SELECT count(*) AS value FROM monitoring.cover_search WHERE true",
+          "rawSql": "SELECT count(*) AS value FROM monitoring.cover_search WHERE state IN ('PENDING','APPROVED')",
           "format": "table",
           "rawQuery": true
         }
@@ -111,12 +112,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -160,12 +162,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "green"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -209,12 +212,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "yellow"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -258,12 +262,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "orange"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -307,13 +312,48 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "red"
-          }
+          },
+          "decimals": 0
         },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "title": "Очередь подбора сейчас",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT count(*) AS \"Всего\", count(*) FILTER (WHERE state='PENDING') AS \"Новые\", count(*) FILTER (WHERE state='APPROVED') AS \"Одобрены\", count(*) FILTER (WHERE state='PROCESSING') AS \"В работе\", count(*) FILTER (WHERE state='RETRY') AS \"Ждут повтора\", count(*) FILTER (WHERE state='RETRY' AND retry_at<=now()) AS \"Из них пора повторить\", count(*) FILTER (WHERE state IN ('PENDING','APPROVED','PROCESSING','RETRY')) AS \"Всего осталось\", count(*) FILTER (WHERE state='COMPLETED' AND NOT reviewed) AS \"WebP автоматически\" FROM monitoring.cover_search",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
         "overrides": []
       }
     },
@@ -323,7 +363,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 8,
         "w": 16,
         "h": 4
       },
@@ -338,7 +378,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "smartmeal-db"
           },
-          "rawSql": "SELECT count(*) FILTER (WHERE state IN ('COMPLETED','NO_MATCH','REVIEW','FAILED','SKIPPED') AND updated_at > now() - interval '1 hour') AS \"Обработано за час\", count(*) FILTER (WHERE state='COMPLETED' AND updated_at > now() - interval '1 hour') AS \"WebP за час\",count(*) FILTER (WHERE state='RETRY') AS \"Ждут повтора\",max(updated_at) AS \"Последнее изменение\",round(count(*) FILTER (WHERE NOT state IN ('COMPLETED','NO_MATCH','REVIEW','FAILED','SKIPPED'))::numeric / nullif(count(*) FILTER (WHERE state IN ('COMPLETED','NO_MATCH','REVIEW','FAILED','SKIPPED') AND updated_at > now() - interval '1 hour'),0),1) AS \"Осталось часов\"  FROM monitoring.cover_search",
+          "rawSql": "WITH jobs AS (SELECT *, state IN ('COMPLETED','NO_MATCH','REVIEW','FAILED','SKIPPED') AS done, updated_at > now() - interval '1 hour' AS recent FROM monitoring.cover_search) SELECT count(*) FILTER (WHERE attempts>0 AND recent) AS \"Активных рецептов\", count(*) FILTER (WHERE done AND recent) AS \"Завершено\",count(*) FILTER (WHERE state='COMPLETED' AND recent) AS \"WebP\",max(updated_at) FILTER (WHERE attempts>0) AS \"Последнее изменение\", CASE WHEN min(updated_at)<=now()-interval '1 hour' THEN round(count(*) FILTER (WHERE NOT done)::numeric / nullif(count(*) FILTER (WHERE done AND recent),0),1) END AS \"Осталось часов\" FROM jobs",
           "format": "table",
           "rawQuery": true
         }
@@ -349,7 +389,8 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": []
-      }
+      },
+      "description": "Активные рецепты — уникальные карточки с попытками и изменением за последний час, включая повторы. Прогноз появляется при наличии часа наблюдений и завершённых заданий за этот час."
     },
     {
       "id": 8,
@@ -357,7 +398,7 @@
       "type": "table",
       "gridPos": {
         "x": 16,
-        "y": 4,
+        "y": 8,
         "w": 8,
         "h": 4
       },
@@ -391,7 +432,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 12,
         "w": 14,
         "h": 4
       },
@@ -406,7 +447,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "smartmeal-db"
           },
-          "rawSql": "SELECT updated_at AS \"Начало\", title AS \"Блюдо\", query AS \"Запрос\", attempts AS \"Попытка\"  FROM monitoring.cover_search WHERE state='PROCESSING' ORDER BY updated_at DESC LIMIT 10",
+          "rawSql": "SELECT updated_at AS \"Начало\", round(extract(epoch FROM now()-updated_at)/60,1) AS \"Минут\", title AS \"Блюдо\", query AS \"Запрос\", attempts AS \"Попытка\" FROM monitoring.cover_search WHERE state='PROCESSING' ORDER BY updated_at DESC LIMIT 10",
           "format": "table",
           "rawQuery": true
         }
@@ -425,7 +466,7 @@
       "type": "table",
       "gridPos": {
         "x": 14,
-        "y": 8,
+        "y": 12,
         "w": 10,
         "h": 4
       },
@@ -459,7 +500,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 16,
         "w": 24,
         "h": 7
       },
@@ -493,7 +534,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 23,
         "w": 24,
         "h": 7
       },
@@ -527,7 +568,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 30,
         "w": 24,
         "h": 7
       },
