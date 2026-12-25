@@ -25,8 +25,18 @@ services:
     command:
       - |
         ollama serve &
-        until ollama list >/dev/null 2>&1; do sleep 2; done
-        ollama pull qwen3-vl:2b-instruct
+        server=$$!
+        trap 'exit 143' TERM INT
+        tries=0
+        until ollama list >/dev/null 2>&1; do
+          kill -0 "$$server" || { echo "Ollama stopped before startup" >&2; exit 1; }
+          tries=$$((tries+1))
+          [ "$$tries" -le 30 ] || { echo "Ollama startup timeout" >&2; exit 1; }
+          sleep 2
+        done
+        if ! ollama list | grep -qE '^qwen3-vl:2b-instruct[[:space:]]+afc393e3572c'; then
+          ollama pull qwen3-vl:2b-instruct
+        fi
         ollama list | grep -E '^qwen3-vl:2b-instruct[[:space:]]+afc393e3572c'
 
   cover-vision:

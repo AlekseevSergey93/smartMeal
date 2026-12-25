@@ -34,8 +34,26 @@ docker build --build-arg "APP=$COVER_BASE" -t "local/smartmeal-cover-search:$COV
 covers() { docker compose -f compose.cover-search.yml "$@"; }
 install -m 644 "$work/compose.cover-search.yml" compose.cover-search.yml
 echo 'Installing local vision model...'
-timeout 30m docker compose -f compose.cover-search.yml run -T --rm --no-deps cover-pull \
-    > data/cover-model-install.log 2>&1 || { tail -c 1000 data/cover-model-install.log >&2; exit 1; }
+# A TTY is needed for sudo only. A background process group reading it can be suspended by SIGTTIN.
+log=data/cover-model-install.log
+timeout -k 30s 60m docker compose -f compose.cover-search.yml run -T --interactive=false --rm --no-deps cover-pull \
+    </dev/null > "$log" 2>&1 &
+pull_pid=$!
+for ((elapsed=0; ; elapsed+=2)); do
+    kill -0 "$pull_pid" 2>/dev/null || break
+    if (( elapsed % 30 == 0 )); then
+        printf 'COVER_SEARCH_MODEL elapsed_s=%s model_kib=%s log_bytes=%s\n' \
+            "$elapsed" "$(du -sk data/cover-model | cut -f1)" "$(stat -c %s "$log" 2>/dev/null || echo 0)"
+    fi
+    sleep 2
+done
+if wait "$pull_pid"; then
+    echo COVER_SEARCH_MODEL_READY
+else
+    echo "COVER_SEARCH_MODEL_ERROR exit=$?"
+    tail -c 1500 "$log" >&2
+    exit 1
+fi
 covers up -d --wait --wait-timeout 180 cover-vision
 # No database changes before the model and build have succeeded. App deployments use the same lock.
 exec 9>data/operation.lock
