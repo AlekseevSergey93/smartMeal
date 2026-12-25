@@ -115,6 +115,9 @@ const en = {
     found: 'Found: {{count}}',
   },
   recipe: {
+    illustration: 'Serving suggestion',
+    photoChanges: 'Converted to WebP',
+    openverse: 'Photo search uses Openverse. Openverse does not endorse or certify SmartMeal.',
     ingredients: 'Ingredients',
     perServings: 'for {{count}} servings',
     toTaste: 'to taste',

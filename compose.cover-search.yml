@@ -1,0 +1,74 @@
+# Run separately from the web release. Only the worker joins the existing application network.
+name: smartmeal-covers
+x-ollama: &ollama
+  image: ollama/ollama:0.40.26
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment:
+    HOME: /home/model
+    OLLAMA_NO_CLOUD: "1"
+    OLLAMA_HOST: "0.0.0.0:11434"
+    OLLAMA_MAX_LOADED_MODELS: "1"
+    OLLAMA_NUM_PARALLEL: "1"
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  cover-pull:
+    <<: *ollama
+    profiles: [install]
+    networks: [download]
+    volumes: [./data/cover-model:/home/model/.ollama]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ollama serve &
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        ollama pull qwen3-vl:2b-instruct
+        ollama list | grep -E '^qwen3-vl:2b-instruct[[:space:]]+afc393e3572c'
+
+  cover-vision:
+    <<: *ollama
+    networks: [vision]
+    volumes: [./data/cover-model:/home/model/.ollama:ro]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=256m"]
+    mem_limit: 6g
+    cpus: 3
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL","ollama list | grep -E '^qwen3-vl:2b-instruct[[:space:]]+afc393e3572c'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  cover-search:
+    image: local/smartmeal-cover-search:${COVER_REVISION:?Missing worker revision}
+    build:
+      context: ./deploy/cover-search
+      args:
+        APP: ${COVER_BASE:?Missing deployed application}
+    networks: [vision,app]
+    volumes: [./data/images/commons:/covers]
+    secrets: [cover_db]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    mem_limit: 1400m
+    cpus: 1
+    restart: "no"
+
+networks:
+  download: {}
+  vision:
+    internal: true
+  app:
+    external: true
+    name: ${COVER_NETWORK:-smartmeal-vps_default}
+
+secrets:
+  cover_db:
+    file: ./.secrets/cover_db

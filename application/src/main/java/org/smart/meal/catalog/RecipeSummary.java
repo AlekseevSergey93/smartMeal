@@ -21,6 +21,7 @@ public record RecipeSummary(
         Difficulty difficulty,
         int servings,
         String imageUrl,
+        PhotoCredit photoCredit,
         PortionNutrition nutrition,
         List<LocalizedCode> tags,
         RecipeStatus status

@@ -105,6 +105,14 @@ export interface RecipeSummary {
   difficulty: Difficulty | null;
   servings: number;
   imageUrl: string | null;
+  photoCredit?: {
+    title: string;
+    page: string;
+    author: string;
+    license: string;
+    licenseUrl: string;
+    provider: string;
+  } | null;
   nutrition: PortionNutrition | null;
   tags: LocalizedCode[];
   status: string;

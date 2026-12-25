@@ -120,6 +120,8 @@ span.chip { border: 1px solid var(--border); }
 
 .recipe-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
 .hero { border-radius: var(--radius); width: 100%; object-fit: cover; max-height: 420px; }
+.photo-credit { overflow-wrap: anywhere; line-height: 1.4; }
+.photo-credit a { color: inherit; text-decoration: underline; }
 .ingredients { list-style: none; margin: 0; padding: 0; }
 .ingredients li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
 .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 16px; }

@@ -13,6 +13,7 @@ import org.smart.meal.i18n.AppLocale;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,17 +44,21 @@ public class RecipeQueryService {
     private final RecipeRepository recipes;
     private final IngredientRepository ingredients;
     private final ReferenceNames referenceNames;
+    private final NamedParameterJdbcTemplate jdbc;
 
-    public RecipeQueryService(RecipeRepository recipes, IngredientRepository ingredients, ReferenceNames referenceNames) {
+    public RecipeQueryService(RecipeRepository recipes, IngredientRepository ingredients, ReferenceNames referenceNames,
+                              NamedParameterJdbcTemplate jdbc) {
         this.recipes = recipes;
         this.ingredients = ingredients;
         this.referenceNames = referenceNames;
+        this.jdbc = jdbc;
     }
 
     public PageResponse<RecipeSummary> search(RecipeSearchCriteria criteria, AppLocale locale, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id")));
         Page<Recipe> result = recipes.findAll(RecipeSpecifications.matching(criteria), pageRequest);
-        List<RecipeSummary> content = result.getContent().stream().map(r -> summary(r, locale)).toList();
+        var covers = covers(result.getContent());
+        List<RecipeSummary> content = result.getContent().stream().map(r -> summary(r, locale, covers)).toList();
         return new PageResponse<>(content, result.getNumber(), result.getSize(), result.getTotalElements(),
                 result.getTotalPages());
     }
@@ -62,6 +67,7 @@ public class RecipeQueryService {
         Recipe recipe = recipes.findById(id).orElseThrow(() -> new RecipeNotFoundException(id));
         AppLocale textLocale = recipe.displayLocale(locale);
         RecipeText text = recipe.text(textLocale).orElseThrow();
+        var cover = covers(List.of(recipe)).get(id);
         return new RecipeDetails(
                 recipe.getId(),
                 recipe.getCode(),
@@ -73,7 +79,8 @@ public class RecipeQueryService {
                 recipe.getCookTimeMin(),
                 recipe.getDifficulty(),
                 recipe.getServings(),
-                mediaUrl(recipe.getImagePath()),
+                mediaUrl(cover == null ? recipe.getImagePath() : cover.path()),
+                cover == null ? null : cover.credit(),
                 nutrition(recipe),
                 recipe.getSourceKcal(),
                 localizedAll(Type.TAG, recipe.getTags(), Tag.class, locale),
@@ -91,7 +98,9 @@ public class RecipeQueryService {
     public List<RecipeSummary> summaries(Collection<UUID> ids, AppLocale locale) {
         Map<UUID, Recipe> byId = recipes.findAllById(ids).stream()
                 .collect(Collectors.toMap(Recipe::getId, Function.identity()));
-        return ids.stream().distinct().map(byId::get).filter(Objects::nonNull).map(r -> summary(r, locale)).toList();
+        var covers = covers(byId.values());
+        return ids.stream().distinct().map(byId::get).filter(Objects::nonNull)
+                .map(r -> summary(r, locale, covers)).toList();
     }
 
     /** Ingredients for the given number of portions. */
@@ -110,7 +119,26 @@ public class RecipeQueryService {
                         IngredientCategory.class, locale));
     }
 
-    private RecipeSummary summary(Recipe recipe, AppLocale locale) {
+    private record Cover(UUID id, String path, PhotoCredit credit) {}
+
+    // At most one extra query for a whole list. A native cover or a changed dish wins immediately.
+    private Map<UUID,Cover> covers(Collection<Recipe> recipes) {
+        var ids = recipes.stream().filter(r -> r.getImagePath() == null && r.getSourceImageUrl() == null)
+                .map(Recipe::getId).toList();
+        if (ids.isEmpty()) return Map.of();
+        return jdbc.query("""
+                SELECT c.recipe_id,c.image_path,c.candidate->>'title',c.candidate->>'page',
+                    c.candidate->>'author',c.candidate->>'license',c.candidate->>'licenseUrl',c.candidate->>'provider'
+                FROM catalog_cover_search c JOIN catalog_cover_recipe i ON i.id=c.recipe_id
+                WHERE c.recipe_id IN (:ids) AND c.state='COMPLETED' AND i.fingerprint=c.fingerprint
+                """, Map.of("ids", ids), (rs,n) -> new Cover(rs.getObject(1,UUID.class),rs.getString(2),
+                new PhotoCredit(rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),
+                        rs.getString(7),rs.getString(8))))
+                .stream().collect(Collectors.toMap(Cover::id,Function.identity()));
+    }
+
+    private RecipeSummary summary(Recipe recipe, AppLocale locale, Map<UUID,Cover> covers) {
+        var cover = covers.get(recipe.getId());
         AppLocale textLocale = recipe.displayLocale(locale);
         return new RecipeSummary(
                 recipe.getId(),
@@ -122,7 +150,8 @@ public class RecipeQueryService {
                 recipe.getCookTimeMin(),
                 recipe.getDifficulty(),
                 recipe.getServings(),
-                mediaUrl(recipe.getImagePath()),
+                mediaUrl(cover == null ? recipe.getImagePath() : cover.path()),
+                cover == null ? null : cover.credit(),
                 nutrition(recipe),
                 localizedAll(Type.TAG, recipe.getTags(), Tag.class, locale),
                 recipe.getStatus());

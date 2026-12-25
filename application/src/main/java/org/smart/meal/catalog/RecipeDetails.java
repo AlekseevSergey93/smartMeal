@@ -23,6 +23,7 @@ public record RecipeDetails(
         Difficulty difficulty,
         int servings,
         String imageUrl,
+        PhotoCredit photoCredit,
         PortionNutrition nutrition,
         BigDecimal sourceKcal,
         List<LocalizedCode> tags,

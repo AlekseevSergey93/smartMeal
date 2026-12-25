@@ -45,7 +45,7 @@ def ready():
     rules = [r for g in api("/api/prometheus/grafana/api/v1/rules")["data"]["groups"] for r in g["rules"]]
     assert len(rules) == 18 and all(r.get("health") == "ok" for r in rules), [
         (r["name"], r.get("lastError")) for r in rules if r.get("health") != "ok"]
-    assert len(api("/api/search?type=dash-db")) == 6
+    assert len(api("/api/search?type=dash-db")) == 7
 
 
 def query(targets):
@@ -79,7 +79,7 @@ assert all(route["receiver"] != "smartmeal-telegram"
            for route in api("/api/v1/provisioning/policies")["routes"])
 for uid in ("smartmeal-db", "smartmeal-prom"):
     assert api("/api/datasources/uid/" + uid + "/health")["status"] == "OK"
-for uid in ("night", "stores", "prices", "errors", "server", "images"):
+for uid in ("night", "stores", "prices", "errors", "server", "images", "cover-search"):
     dashboard = api("/api/dashboards/uid/sm-" + uid)["dashboard"]
     for panel in dashboard["panels"]:
         query(panel["targets"])

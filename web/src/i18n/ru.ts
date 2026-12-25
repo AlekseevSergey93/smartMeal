@@ -117,6 +117,9 @@ const ru: Resources = {
     found: 'Найдено: {{count}}',
   },
   recipe: {
+    illustration: 'Пример подачи',
+    photoChanges: 'Переведено в WebP',
+    openverse: 'Для поиска использован Openverse. Сервис не спонсирует и не сертифицирует SmartMeal.',
     ingredients: 'Ингредиенты',
     perServings: 'на {{count}} порц.',
     toTaste: 'по вкусу',

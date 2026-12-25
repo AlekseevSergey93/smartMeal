@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { catalogApi } from '../api/endpoints';
 import type { RecipeIngredientView } from '../api/types';
 import { Async, MacroLine } from '../components/ui';
+import { PhotoCredit } from '../components/PhotoCredit';
 import { currentLanguage } from '../i18n';
 import { formatNumber, unitLabel } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
@@ -24,7 +25,12 @@ export function RecipePage() {
         {(r) => (
           <article className="stack">
             <div className="recipe-head">
-              {r.imageUrl && <img src={r.imageUrl} alt="" className="hero" />}
+              {r.imageUrl && (
+                <div>
+                  <img src={r.imageUrl} alt="" className="hero" />
+                  <PhotoCredit recipe={r} detailed />
+                </div>
+              )}
               <div className="stack">
                 <h1>{r.title}</h1>
                 {r.locale !== currentLanguage() && <p className="warning small">{t('recipe.originalLanguage')}</p>}
