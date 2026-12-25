@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { RecipeSummary } from '../api/types';
 import { MacroLine } from './ui';
+import { PhotoCredit } from './PhotoCredit';
 
 /** Recipe tile of the catalog, the menu and the replacement list; actions go to `footer`. */
 export function RecipeCard({ recipe, footer, children }: {
@@ -18,6 +19,7 @@ export function RecipeCard({ recipe, footer, children }: {
       </Link>
       <div className="body">
         <Link to={`/recipes/${recipe.id}`} className="title">{recipe.title}</Link>
+        <PhotoCredit recipe={recipe} />
         <div className="muted small">
           {[recipe.cuisine?.name, recipe.category?.name,
             recipe.cookTimeMin ? `${recipe.cookTimeMin} ${t('common.min')}` : null]

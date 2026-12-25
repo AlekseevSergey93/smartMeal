@@ -2,7 +2,7 @@
 set -eu
 # Wait for Flyway on both an empty volume and an existing database.
 tries=0
-until [ "$(psql -XAtc "SELECT to_regclass('monitoring.image_progress') IS NOT NULL")" = t ]; do
+until [ "$(psql -XAtc "SELECT to_regclass('monitoring.cover_search') IS NOT NULL")" = t ]; do
     tries=$((tries+1))
     [ "$tries" -lt 90 ] || { echo "Missing monitoring schema after 180 seconds" >&2; exit 1; }
     sleep 2
@@ -21,6 +21,7 @@ ALTER ROLE smartmeal_grafana SET statement_timeout = '15s';
 ALTER ROLE smartmeal_grafana SET default_transaction_read_only = on;
 GRANT USAGE ON SCHEMA monitoring TO smartmeal_grafana;
 GRANT SELECT ON monitoring.runs, monitoring.errors, monitoring.night_store,
-    monitoring.nights, monitoring.alerts, monitoring.image_jobs, monitoring.image_progress TO smartmeal_grafana;
+    monitoring.nights, monitoring.alerts, monitoring.image_jobs, monitoring.image_progress,
+    monitoring.cover_search, monitoring.cover_limits TO smartmeal_grafana;
 COMMIT;
 SQL
