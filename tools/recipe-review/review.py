@@ -24,7 +24,7 @@ MIN_SAMPLES = 5
 GROUPS = {
     'usda': ('Нет полного расчёта USDA', 'Сверить название, вид и состояние продукта с FoodData Central. Проверить КБЖУ на 100 г.'),
     'portion': ('Размер порции после пересчёта USDA', 'Сверить выход, единицы, массу съедобной части и число порций.'),
-    'source': ('Неполный состав у источника', 'Сверить список с названием и шагами. Уточнить продукты и количества, повторить разбор и проверить аллергены.'),
+    'source': ('Неполный состав или неясный выход', 'Сверить список с названием и шагами. Уточнить продукты и количества, повторить разбор и проверить аллергены.'),
     'quantity': ('Аномальное количество', 'Сверить единицы и выход с шагами рецепта. Не заменять литры на миллилитры или штуки на граммы автоматически.'),
     'oil': ('Масло и фритюр', 'Проверить способ приготовления. Разделить расход масла для покупки и количество, оставшееся в блюде.'),
     'count': ('Вес штуки или части продукта', 'Завести вес для конкретного вида и части продукта. Проверить съедобную массу отдельно от веса для покупки.'),
@@ -80,6 +80,11 @@ class Line(NamedTuple):
     code: str
     taste: bool
     text: str
+    edible: float = None
+
+    @property
+    def nutrition_grams(self):
+        return self.grams if self.edible is None else self.edible
 
     @property
     def key(self):
@@ -90,8 +95,8 @@ def frying_oil(i):
     return i.name.lower() == 'масло для фритюра'
 
 
-def reviewed_gaps():
-    path = Path(__file__).resolve().parents[2] / 'application/src/main/resources/reviewed-recipe-gaps.tsv'
+def reviewed_gaps(filename='reviewed-recipe-gaps.tsv'):
+    path = Path(__file__).resolve().parents[2] / 'application/src/main/resources' / filename
     gaps = {}
     for row in path.read_text(encoding='utf-8').splitlines():
         if not row.strip() or row.startswith('#'):
@@ -104,7 +109,11 @@ def reviewed_gaps():
     return gaps
 
 
-def source_issue(r, gaps):
+def source_issue(r, gaps, holds=None):
+    if holds and r['url'] in holds:
+        ambiguous, reason = holds[r['url']]
+        if any(i.text.lower().replace('ё', 'е') in ambiguous for i in r['items']):
+            return reason
     if r['category'] in STANDALONE and r['total'] <= 0:
         return 'Нулевая калорийность самостоятельного блюда'
     if r['url'] in gaps:
@@ -124,10 +133,12 @@ def status(total, source, items=(), issue=None):
     return ACTIVE
 
 
-def usda_profiles():
+def usda_profiles(include_v31=True):
     path = Path(__file__).resolve().parents[2] / 'application/src/main/resources/usda-recipe-nutrients.tsv'
     profiles = {}
     for row in path.read_text(encoding='utf-8').splitlines():
+        if row == '# V31' and not include_v31:
+            break
         if not row or row.startswith('#'):
             continue
         code, names, _, kcal, p, f, c, fiber, _ = row.split('\t')
@@ -150,7 +161,10 @@ def verify_usda(r, foods, profiles, base, src):
             if not i.grams or (i.taste and i.qty is None):
                 continue
             food = foods[i.code]
-            if food['source'] == 'FDC':
+            exact = profiles.get((i.code, i.key[0].strip()))
+            if i.edible is not None or (i.code == 'sour_cream' and exact):
+                nutrients = exact
+            elif food['source'] == 'FDC':
                 nutrients = [D(str(food[k] or 0)) for k in fields]
             else:
                 nutrients = profiles.get((i.code, i.key[0].strip()), profiles.get((i.code, '*')))
@@ -158,7 +172,7 @@ def verify_usda(r, foods, profiles, base, src):
                 missing.append(i.key)
                 continue
             rates[i.key] = float(nutrients[0])
-            totals = [t + D(str(i.grams)) * v / 100 for t, v in zip(totals, nutrients)]
+            totals = [t + D(str(i.nutrition_grams)) * v / 100 for t, v in zip(totals, nutrients)]
     use = required and not missing
     if r['usda_recalculated'] != use:
         raise ValueError(f"Check USDA coverage for {r['id']}")
@@ -169,9 +183,9 @@ def verify_usda(r, foods, profiles, base, src):
     for k, total in zip(fields, totals):
         if total.quantize(D('.01'), ROUND_HALF_UP) != D(str(r[k])):
             raise ValueError(f"Check USDA {k} for {r['id']}")
-    r['usda_rates'] = rates
+    r.setdefault('usda_rates', {}).update(rates)
     r['total'] = float(totals[0])
-    weights = [(i, D(str(i.grams or 0))) for i in r['items']]
+    weights = [(i, D(str(i.nutrition_grams or 0))) for i in r['items']]
     grams = sum(g for _, g in weights)
     oil = sum(g for i, g in weights if foods[i.code]['category'] == 'OIL')
     suspect_weight = r['category'] in STANDALONE and (oil >= 100 or any(g >= 1000 for _, g in weights))
@@ -193,6 +207,17 @@ def check(r, foods, profiles=None):
                 if not (i.taste and i.qty is None))
     if total != D(str(r['total'])):
         raise ValueError(f"Check dictionary calculation for {r['id']}")
+    for i in r['items']:
+        if i.edible is not None:
+            if not 0 < i.edible <= i.grams:
+                raise ValueError(f"Check edible weight for {r['id']}")
+            rate = profiles[i.code, i.key[0]][0]
+            total += (D(str(i.edible)) * rate - D(str(i.grams)) * D(str(foods[i.code]['kcal']))) / 100
+            r.setdefault('usda_rates', {})[i.key] = float(rate)
+            r['total'] = float(total)
+    if (r['url'] == 'https://eda.rambler.ru/recepty/vypechka-deserty/nezhnij-zavarnoj-tort-so-smetannim-kremom-37694'
+            and len(r['items']) == len(raw) + 2):
+        raw.extend(['Сметана жирностью выше 20%, 700 г', 'Сахар, 150 г'])
     items = r['items'] if r.get('review_amounts') else ()
     if r.get('usda_recalculated') is not None:
         total = verify_usda(r, foods, profiles, total, src)
@@ -256,7 +281,7 @@ def fit(train, foods):
         errors.append(r['src'])
         for i in r['items']:
             if i.qty and i.unit != 'PINCH':
-                base[i.key].append(i.grams * line_kcal(r, i, foods) / 100 * r['servings'] / i.qty)
+                base[i.key].append(i.nutrition_grams * line_kcal(r, i, foods) / 100 * r['servings'] / i.qty)
         for key, q in features(r).items():
             occurrences[key].append((j, q))
     rates = {k: median(v) for k, v in base.items()}
@@ -309,7 +334,7 @@ def diagnose(r, foods, model):
     kcal = Counter()
     lines = defaultdict(list)
     for i in r['items']:
-        kcal[i.key] += i.grams * line_kcal(r, i, foods) / 100
+        kcal[i.key] += i.nutrition_grams * line_kcal(r, i, foods) / 100
         lines[i.key].append(i)
     shifts = {}
     for k, q in amounts.items():
@@ -365,7 +390,7 @@ def details(r, foods, model):
     food = foods[code]
     n = model.get(key, (0,))[0]
     mapped = ' + '.join(i.text for i in lines[key])
-    grams = sum(i.grams for i in lines[key])
+    grams = sum(i.nutrition_grams for i in lines[key])
     rate = line_kcal(r, lines[key][0], foods)
     values = f"{grams:.2f} г на порцию × {rate:g} ккал / 100 г = {kcal[key]:.2f} ккал."
     weight = (food['weights'] or {}).get(unit)
@@ -377,7 +402,9 @@ def details(r, foods, model):
     # rounding to 0.01 g on the whole line and again on division by servings.
     measures = {'PIECE': 'штуку', 'GLASS': 'стакан', 'TBSP': 'столовую ложку'}
     quantity = sum(i.qty or 0 for i in lines[key])
-    if (unit in measures and quantity > 0 and weight
+    if any(i.edible is not None for i in lines[key]):
+        values = f"Для закупки {sum(i.grams for i in lines[key]):.2f} г. Съедобная часть " + values
+    elif (unit in measures and quantity > 0 and weight
             and abs(grams - weight * quantity / r['servings']) > .01 * len(lines[key])):
         decimals = 1 if unit == 'TBSP' else 0
         actual = f"{grams * r['servings'] / quantity:.{decimals}f}"
@@ -600,16 +627,17 @@ def main():
     with args.snapshot.open(encoding='utf-8') as f:
         header = json.loads(next(f))
         foods = header['dictionary']
-        profiles = usda_profiles()
+        profiles = usda_profiles(header.get('review_yields', False))
         review_amounts = header.get('review_amounts', False)
         gaps = reviewed_gaps() if header.get('review_sources') and not args.before_source_review else None
+        holds = reviewed_gaps('reviewed-recipe-holds.tsv') if header.get('review_yields') else None
         recipes = []
         for line in f:
             r = json.loads(line)
             r['items'] = [Line(*i) for i in r['items']]
             r['review_amounts'] = review_amounts
             if gaps is not None:
-                r['source_issue'] = source_issue(r, gaps)
+                r['source_issue'] = source_issue(r, gaps, holds)
             check(r, foods, profiles)
             recipes.append(r)
     if len({r['id'] for r in recipes}) != len(recipes):

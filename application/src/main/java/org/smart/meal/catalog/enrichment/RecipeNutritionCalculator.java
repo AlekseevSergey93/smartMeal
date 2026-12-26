@@ -11,7 +11,7 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 
 /**
- * nutrients(portion) = Σ grams_per_portion(i) × nutrient_100(i) / 100 (docs/domain/nutrition.md).
+ * nutrients(portion) = Σ nutritionGrams(i) × nutrient_100(i) / 100 (docs/domain/nutrition.md).
  * The result is only produced when every line with a weight is matched and its ingredient has
  * nutrients; a partial sum would silently understate kcal.
  */
@@ -21,7 +21,8 @@ public final class RecipeNutritionCalculator {
     }
 
     public static Optional<NutritionFacts> perPortion(List<RecipeIngredient> lines, Map<UUID, Ingredient> ingredients) {
-        return sum(lines, ingredients, (ingredient, line) -> ingredient.nutritionPer100g());
+        return sum(lines, ingredients, (ingredient, line) -> line.hasReviewedYield()
+                ? UsdaRecipeNutrients.per100g(ingredient, line) : ingredient.nutritionPer100g());
     }
 
     static Optional<NutritionFacts> usdaPerPortion(List<RecipeIngredient> lines, Map<UUID, Ingredient> ingredients) {
@@ -35,7 +36,7 @@ public final class RecipeNutritionCalculator {
             if (contributesNothing(line)) {
                 continue;
             }
-            if (line.getGramsPerPortion() == null || !line.isMatched()) {
+            if (line.nutritionGrams() == null || !line.isMatched()) {
                 return Optional.empty();
             }
             Ingredient ingredient = ingredients.get(line.getIngredientId());
@@ -43,7 +44,7 @@ public final class RecipeNutritionCalculator {
             if (per100.isEmpty()) {
                 return Optional.empty();
             }
-            total = total.plus(NutritionFacts.ofGrams(per100.get(), line.getGramsPerPortion()));
+            total = total.plus(NutritionFacts.ofGrams(per100.get(), line.nutritionGrams()));
         }
         return Optional.of(total);
     }
@@ -53,6 +54,6 @@ public final class RecipeNutritionCalculator {
         if (line.isToTaste() && line.getQuantity() == null) {
             return true;
         }
-        return line.getGramsPerPortion() != null && line.getGramsPerPortion().signum() == 0;
+        return line.nutritionGrams() != null && line.nutritionGrams().signum() == 0;
     }
 }

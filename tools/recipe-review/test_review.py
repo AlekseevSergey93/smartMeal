@@ -97,6 +97,23 @@ class ReviewTest(unittest.TestCase):
             self.assertEqual(REVIEW, status(D(55), D(55), [oil, line], issue))
         self.assertIsNone(source_issue(dict(recipe, items=[oil, fish]), gaps))
 
+    def test_exact_source_hold_does_not_follow_changed_amount(self):
+        holds = reviewed_gaps('reviewed-recipe-holds.tsv')
+        url = next(url for url in holds if url.endswith('-175413'))
+        leek = self.sugar._replace(text='Лук-порей, 25 головок')
+        recipe = dict(self.recipe, url=url, category='SOUP', items=[leek])
+        self.assertEqual(holds[url][1], source_issue(recipe, {}, holds))
+        recipe['items'] = [leek._replace(text='Лук-порей, 25 г')]
+        self.assertIsNone(source_issue(recipe, {}, holds))
+
+    def test_usda_recalculation_uses_edible_weight_and_root_profile(self):
+        item = Line('Корень сельдерея', 1, 'PIECE', 100, 'celery', False, 'Корень сельдерея, 1 штука', 80)
+        recipe = dict(id='test', items=[item], category='MAIN', usda_recalculated=True,
+                      kcal=33.60, p=1.20, f=0.24, c=7.36, fiber=1.44)
+        foods = {'celery': dict(source='FDC', category='VEGETABLE', kcal=14)}
+        self.assertEqual(D('33.6'), verify_usda(recipe, foods, usda_profiles(), D('33.6'), D(10)))
+        self.assertEqual(100, item.grams)
+
     def test_bread_weight_comes_from_the_recipe_portion(self):
         foods = {'bread': dict(ru='Хлеб', category='GRAIN', kcal=238, weights={'PIECE': 80}, fdc=None)}
         bread = Line('Французский багет', 1, 'PIECE', 20.83, 'bread', False, 'Французский багет, 1 штука')

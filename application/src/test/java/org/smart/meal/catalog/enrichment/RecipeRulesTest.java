@@ -221,6 +221,23 @@ class RecipeRulesTest {
     }
 
     @Test
+    void unknownOilConsumptionRemainsOnReviewEvenAfterUsdaRecalculation() {
+        var tempura = Recipe.imported("tempura", RecipeSource.EDA_RU,
+                "https://eda.rambler.ru/recepty/zakuski/tempura-iz-bekona-po-japonski-25670", AppLocale.RU);
+        tempura.applyContent(new RecipeContent("Темпура", null, 2, 20, Difficulty.EASY, Cuisine.OTHER,
+                MealCategory.SNACK, null, bd(300), null, List.of(), List.of(), Set.of()));
+        var oil = new RecipeIngredient(UUID.randomUUID(), "Растительное масло", null, null, BigDecimal.ZERO,
+                true, "Растительное масло, по вкусу");
+        tempura.replaceIngredients(List.of(oil));
+        var portion = facts(300, 10, 15, 25);
+        assertThat(rules.status(tempura, true, portion)).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        assertThat(rules.usdaStatus(tempura, portion, Map.of())).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        tempura.replaceIngredients(List.of(new RecipeIngredient(oil.getIngredientId(), "Растительное масло",
+                bd(10), MeasureUnit.G, bd(5), false, "Растительное масло, 10 г")));
+        assertThat(rules.status(tempura, true, portion)).isEqualTo(RecipeStatus.ACTIVE);
+    }
+
+    @Test
     void reviewedGapsRequireAllMissingLinesWithWeightAndAreScopedToOneSourceUrl() {
         var burger = Recipe.imported("burger", RecipeSource.EDA_RU,
                 "https://eda.rambler.ru/recepty/sendvichi/mini-burgery-s-semgoy-58404", AppLocale.RU);

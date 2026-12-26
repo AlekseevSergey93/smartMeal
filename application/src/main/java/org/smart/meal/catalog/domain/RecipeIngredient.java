@@ -33,6 +33,9 @@ public class RecipeIngredient {
     @Column(name = "grams_per_portion")
     private BigDecimal gramsPerPortion;
 
+    @Column(name = "edible_grams_per_portion")
+    private BigDecimal edibleGramsPerPortion;
+
     @Column(name = "to_taste", nullable = false)
     private boolean toTaste;
 
@@ -44,6 +47,13 @@ public class RecipeIngredient {
 
     public RecipeIngredient(UUID ingredientId, String name, BigDecimal quantity, MeasureUnit unit,
                             BigDecimal gramsPerPortion, boolean toTaste, String originalText) {
+        this(ingredientId, name, quantity, unit, gramsPerPortion, toTaste, originalText, null);
+    }
+
+    public RecipeIngredient(UUID ingredientId, String name, BigDecimal quantity, MeasureUnit unit,
+                            BigDecimal gramsPerPortion, boolean toTaste, String originalText,
+                            BigDecimal edibleGramsPerPortion) {
+        this.edibleGramsPerPortion = edibleGramsPerPortion;
         this.ingredientId = ingredientId;
         this.name = name;
         this.quantity = quantity;
@@ -71,6 +81,14 @@ public class RecipeIngredient {
 
     public BigDecimal getGramsPerPortion() {
         return gramsPerPortion;
+    }
+
+    public BigDecimal nutritionGrams() {
+        return edibleGramsPerPortion == null ? gramsPerPortion : edibleGramsPerPortion;
+    }
+
+    public boolean hasReviewedYield() {
+        return edibleGramsPerPortion != null;
     }
 
     public boolean isToTaste() {
