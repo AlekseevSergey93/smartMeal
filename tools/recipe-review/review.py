@@ -22,6 +22,9 @@ MIN_SAMPLES = 5
 
 # Proposed checks, never automatic corrections.
 GROUPS = {
+    'usda': ('Нет полного расчёта USDA', 'Сверить название, вид и состояние продукта с FoodData Central. Проверить КБЖУ на 100 г.'),
+    'portion': ('Размер порции после пересчёта USDA', 'Сверить выход, единицы, массу съедобной части и число порций.'),
+    'source': ('Неполный состав у источника', 'Сверить список с названием и шагами. Уточнить продукты и количества, повторить разбор и проверить аллергены.'),
     'quantity': ('Аномальное количество', 'Сверить единицы и выход с шагами рецепта. Не заменять литры на миллилитры или штуки на граммы автоматически.'),
     'oil': ('Масло и фритюр', 'Проверить способ приготовления. Разделить расход масла для покупки и количество, оставшееся в блюде.'),
     'count': ('Вес штуки или части продукта', 'Завести вес для конкретного вида и части продукта. Проверить съедобную массу отдельно от веса для покупки.'),
@@ -87,25 +90,120 @@ def frying_oil(i):
     return i.name.lower() == 'масло для фритюра'
 
 
-def status(total, source, items=()):
-    """For complete recipes only. RecipeRules uses unrounded kcal and rounds the ratio."""
-    if any(frying_oil(i) or extreme(i) for i in items):
+def reviewed_gaps():
+    path = Path(__file__).resolve().parents[2] / 'application/src/main/resources/reviewed-recipe-gaps.tsv'
+    gaps = {}
+    for row in path.read_text(encoding='utf-8').splitlines():
+        if not row.strip() or row.startswith('#'):
+            continue
+        url, names, reason = row.split('\t')
+        expected = set(names.lower().replace('ё', 'е').split('|'))
+        if url in gaps or not url or '' in expected or not reason:
+            raise ValueError(f'Check reviewed recipe gaps for {url}')
+        gaps[url] = expected, reason
+    return gaps
+
+
+def source_issue(r, gaps):
+    if r['category'] in STANDALONE and r['total'] <= 0:
+        return 'Нулевая калорийность самостоятельного блюда'
+    if r['url'] in gaps:
+        expected, reason = gaps[r['url']]
+        weighed = {i.key[0] for i in r['items'] if not i.taste and i.grams and i.grams > 0}
+        if expected - weighed:
+            return reason
+    return None
+
+
+def status(total, source, items=(), issue=None):
+    """Historical rule used by pre-V30 snapshots and simulations."""
+    if issue or any(frying_oil(i) or extreme(i) for i in items):
         return REVIEW
     if source > 0 and (abs(total - source) / source).quantize(D('.0001'), ROUND_HALF_UP) > D('.25'):
         return REVIEW
     return ACTIVE
 
 
-def check(r, foods):
+def usda_profiles():
+    path = Path(__file__).resolve().parents[2] / 'application/src/main/resources/usda-recipe-nutrients.tsv'
+    profiles = {}
+    for row in path.read_text(encoding='utf-8').splitlines():
+        if not row or row.startswith('#'):
+            continue
+        code, names, _, kcal, p, f, c, fiber, _ = row.split('\t')
+        for name in names.split('|'):
+            key = code, name.strip().lower().replace('ё', 'е')
+            if key in profiles:
+                raise ValueError(f'Duplicate USDA mapping {key}')
+            profiles[key] = tuple(map(D, (kcal, p, f, c, fiber or '0')))
+    return profiles
+
+
+def verify_usda(r, foods, profiles, base, src):
+    """Reproduce the selection from the original dictionary, independently of the stored flag."""
+    fields = ('kcal', 'p', 'f', 'c', 'fiber')
+    required = src > 0 and abs(base - src) > src * D('.25')
+    rates, missing = {}, []
+    totals = [D(0)] * len(fields)
+    if required:
+        for i in r['items']:
+            if not i.grams or (i.taste and i.qty is None):
+                continue
+            food = foods[i.code]
+            if food['source'] == 'FDC':
+                nutrients = [D(str(food[k] or 0)) for k in fields]
+            else:
+                nutrients = profiles.get((i.code, i.key[0].strip()), profiles.get((i.code, '*')))
+            if not nutrients:
+                missing.append(i.key)
+                continue
+            rates[i.key] = float(nutrients[0])
+            totals = [t + D(str(i.grams)) * v / 100 for t, v in zip(totals, nutrients)]
+    use = required and not missing
+    if r['usda_recalculated'] != use:
+        raise ValueError(f"Check USDA coverage for {r['id']}")
+    if missing:
+        r['missing_usda'] = missing
+    if not use:
+        return base
+    for k, total in zip(fields, totals):
+        if total.quantize(D('.01'), ROUND_HALF_UP) != D(str(r[k])):
+            raise ValueError(f"Check USDA {k} for {r['id']}")
+    r['usda_rates'] = rates
+    r['total'] = float(totals[0])
+    weights = [(i, D(str(i.grams or 0))) for i in r['items']]
+    grams = sum(g for _, g in weights)
+    oil = sum(g for i, g in weights if foods[i.code]['category'] == 'OIL')
+    suspect_weight = r['category'] in STANDALONE and (oil >= 100 or any(g >= 1000 for _, g in weights))
+    if not (0 < totals[0] < 4000 and 1 <= grams < 2000) or suspect_weight:
+        r['portion_issue'] = f'После пересчёта USDA {totals[0]:.2f} ккал и {grams:.2f} г на порцию'
+        if suspect_weight:
+            r['portion_issue'] += f', в том числе {oil:.2f} г жира для приготовления' if oil >= 100 else ', от 1 кг в одной строке'
+    return totals[0]
+
+
+def line_kcal(r, i, foods):
+    return r.get('usda_rates', {}).get(i.key, foods[i.code]['kcal'])
+
+
+def check(r, foods, profiles=None):
     raw = [' '.join(html.unescape(s).split()) for s in r['original']]
     src = D(str(r['src']))
     total = sum(D(str(i.grams)) * D(str(foods[i.code]['kcal'])) / 100 for i in r['items']
                 if not (i.taste and i.qty is None))
+    if total != D(str(r['total'])):
+        raise ValueError(f"Check dictionary calculation for {r['id']}")
+    items = r['items'] if r.get('review_amounts') else ()
+    if r.get('usda_recalculated') is not None:
+        total = verify_usda(r, foods, profiles, total, src)
+        issue = r.get('source_issue') or r.get('missing_usda') or r.get('portion_issue')
+        expected = status(total, D(0), items, issue)
+    else:
+        expected = status(total, src, items, r.get('source_issue'))
     if not (r['category'] and r['complete'] and r['items'] and r['title']
             and r['yield'] == str(r['servings']) and raw == [i.text for i in r['items']]
             and D(r['nutrition']['calories'].split()[0]) == src
-            and total == D(str(r['total'])) and total.quantize(D('.01'), ROUND_HALF_UP) == D(str(r['kcal']))
-            and status(total, src, r['items'] if r.get('review_amounts') else ()) == r['status']):
+            and total.quantize(D('.01'), ROUND_HALF_UP) == D(str(r['kcal'])) and expected == r['status']):
         raise ValueError(f"Check snapshot, source and threshold for {r['id']}")
 
 
@@ -158,7 +256,7 @@ def fit(train, foods):
         errors.append(r['src'])
         for i in r['items']:
             if i.qty and i.unit != 'PINCH':
-                base[i.key].append(i.grams * foods[i.code]['kcal'] / 100 * r['servings'] / i.qty)
+                base[i.key].append(i.grams * line_kcal(r, i, foods) / 100 * r['servings'] / i.qty)
         for key, q in features(r).items():
             occurrences[key].append((j, q))
     rates = {k: median(v) for k, v in base.items()}
@@ -211,7 +309,7 @@ def diagnose(r, foods, model):
     kcal = Counter()
     lines = defaultdict(list)
     for i in r['items']:
-        kcal[i.key] += i.grams * foods[i.code]['kcal'] / 100
+        kcal[i.key] += i.grams * line_kcal(r, i, foods) / 100
         lines[i.key].append(i)
     shifts = {}
     for k, q in amounts.items():
@@ -228,10 +326,16 @@ def diagnose(r, foods, model):
     fryer = next((i.key for i in r['items'] if frying_oil(i)), None)
     rare = next((k for k in ranked if kcal[k] >= .30 * r['total'] and
                  model.get(k, (0,))[0] < MIN_SAMPLES), None)
-    if anomaly:
+    if r.get('source_issue'):
+        group, focus, basis = 'source', ranked[0], 'Проверка состава'
+    elif anomaly:
         group, focus, basis = 'quantity', anomaly, 'Проверка количества'
     elif fryer and r.get('review_amounts'):
         group, focus, basis = 'oil', fryer, 'Масло для фритюра'
+    elif r.get('portion_issue'):
+        group, focus, basis = 'portion', ranked[0], 'Проверка порции'
+    elif r.get('missing_usda'):
+        group, focus, basis = 'usda', r['missing_usda'][0], 'Проверка USDA'
     elif explained and lead and abs(gap - shifts[lead]) <= abs(gap) / 2:
         focus = lead
         group = family(lead, foods)
@@ -262,15 +366,33 @@ def details(r, foods, model):
     n = model.get(key, (0,))[0]
     mapped = ' + '.join(i.text for i in lines[key])
     grams = sum(i.grams for i in lines[key])
-    values = f"{grams:.2f} г на порцию × {food['kcal']:g} ккал / 100 г = {kcal[key]:.2f} ккал."
+    rate = line_kcal(r, lines[key][0], foods)
+    values = f"{grams:.2f} г на порцию × {rate:g} ккал / 100 г = {kcal[key]:.2f} ккал."
     weight = (food['weights'] or {}).get(unit)
     if weight is None and unit in ('PIECE', 'HEAD', 'CLOVE', 'SLICE'):
         weight = food['piece']
     if weight is None and unit in ('TBSP', 'TSP', 'GLASS') and food['density']:
         weight = food['density'] * {'TBSP': 15, 'TSP': 5, 'GLASS': 200}[unit]
-    if weight:
+    # Exact recipe names and steps may override the dictionary. Use the actual portion, allowing for
+    # rounding to 0.01 g on the whole line and again on division by servings.
+    measures = {'PIECE': 'штуку', 'GLASS': 'стакан', 'TBSP': 'столовую ложку'}
+    quantity = sum(i.qty or 0 for i in lines[key])
+    if (unit in measures and quantity > 0 and weight
+            and abs(grams - weight * quantity / r['servings']) > .01 * len(lines[key])):
+        decimals = 1 if unit == 'TBSP' else 0
+        actual = f"{grams * r['servings'] / quantity:.{decimals}f}"
+        values = f"В этом рецепте около {actual} г на {measures[unit]}. " + values
+    elif weight:
         values = f'Масса единицы в SmartMeal — {weight:g} г. ' + values
-    if group == 'quantity':
+    if group == 'source':
+        reason = r['source_issue']
+        mapped = 'Проверить весь состав'
+        values = ''
+    elif group == 'portion':
+        reason = r['portion_issue']
+    elif group == 'usda':
+        reason = 'Нет профиля USDA для ' + ', '.join(dict.fromkeys(k[0] for k in r['missing_usda']))
+    elif group == 'quantity':
         reason = 'Количество уже есть в исходной строке. Проверить масштаб и единицу.'
     elif basis == 'Масло для фритюра':
         reason = 'Из строки неизвестно, сколько масла осталось в готовой порции. Нужна проверка съеденной массы.'
@@ -310,7 +432,13 @@ def details(r, foods, model):
             flags.append(f'Проверить {product} — FDC {source_id} описывает {issue}')
     gap = r['total'] - r['src']
     causes = []
-    if status(D(str(r['total'])), D(str(r['src']))) == REVIEW:
+    if r.get('source_issue'):
+        causes.append(r['source_issue'])
+    if r.get('missing_usda'):
+        causes.append('Расхождение свыше 25% без полного расчёта USDA')
+    elif r.get('portion_issue'):
+        causes.append(r['portion_issue'])
+    elif r.get('usda_recalculated') is None and status(D(str(r['total'])), D(str(r['src']))) == REVIEW:
         causes.append('Расхождение свыше 25%')
     if r.get('review_amounts'):
         if any(extreme(i) for i in r['items']):
@@ -323,10 +451,11 @@ def details(r, foods, model):
         'Категория': r['category'], 'Порций': r['servings'],
         'Еда, ккал': r['src'], 'SmartMeal, ккал': r['kcal'],
         'Разница, ккал': round(gap, 2), 'Разница, %': round(100 * gap / r['src'], 2) if r['src'] else '',
-        'Строка для проверки': mapped, 'Продукт': food['ru'], 'Код продукта': code,
-        'Единица': unit or ('по вкусу' if any(i.taste for i in lines[key]) else ''),
+        'Строка для проверки': mapped, 'Продукт': '' if group == 'source' else food['ru'],
+        'Код продукта': '' if group == 'source' else code,
+        'Единица': '' if group == 'source' else unit or ('по вкусу' if any(i.taste for i in lines[key]) else ''),
         'Расчёт строки': values, 'Почему проверить': reason,
-        'Как проверить': GROUPS[group][1], 'Других рецептов с такой строкой': n,
+        'Как проверить': GROUPS[group][1], 'Других рецептов с такой строкой': '' if group == 'source' else n,
         'Вклады по модели, Еда минус SmartMeal, ккал': effects,
         'Остаток модели, ккал (абс.)': round(abs(residual), 2) if signal else '',
         'Крупнейшие вклады SmartMeal, ккал': ' | '.join(
@@ -464,18 +593,24 @@ def main():
     parser.add_argument('snapshot', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('date', help='Snapshot date, YYYYMMDD')
+    parser.add_argument('--before-source-review', action='store_true',
+                        help='Use for historical snapshots from before recipe source checks in phase 25.3')
     parser.add_argument('--usda', nargs='+', type=Path, help='Optional SR Legacy and Foundation CSV ZIP files')
     args = parser.parse_args()
     with args.snapshot.open(encoding='utf-8') as f:
         header = json.loads(next(f))
         foods = header['dictionary']
+        profiles = usda_profiles()
         review_amounts = header.get('review_amounts', False)
+        gaps = reviewed_gaps() if header.get('review_sources') and not args.before_source_review else None
         recipes = []
         for line in f:
             r = json.loads(line)
             r['items'] = [Line(*i) for i in r['items']]
             r['review_amounts'] = review_amounts
-            check(r, foods)
+            if gaps is not None:
+                r['source_issue'] = source_issue(r, gaps)
+            check(r, foods, profiles)
             recipes.append(r)
     if len({r['id'] for r in recipes}) != len(recipes):
         raise ValueError('Duplicate IDs in export')

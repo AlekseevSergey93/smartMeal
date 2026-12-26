@@ -92,6 +92,10 @@ public class Recipe {
     @Column(name = "source_kcal")
     private BigDecimal sourceKcal;
 
+    /** A complete FDC calculation replaced the normal dictionary calculation for this portion. */
+    @Column(name = "usda_recalculated", nullable = false)
+    private boolean usdaRecalculated;
+
     @Column(name = "kcal_portion")
     private BigDecimal kcalPortion;
 
@@ -235,7 +239,9 @@ public class Recipe {
      *
      * @param portion nutrition per portion, {@code null} when it cannot be calculated
      */
-    public void applyCalculation(NutritionFacts portion, Set<Tag> tags, Set<Allergen> allergens, RecipeStatus status) {
+    public void applyCalculation(NutritionFacts portion, boolean usdaRecalculated, Set<Tag> tags,
+                                 Set<Allergen> allergens, RecipeStatus status) {
+        this.usdaRecalculated = usdaRecalculated;
         if (portion == null) {
             kcalPortion = proteinPortion = fatPortion = carbsPortion = fiberPortion = null;
         } else {

@@ -20,8 +20,9 @@ import java.util.UUID;
  * <ol>
  *     <li>Blocking: only recipes with the same meal category and the same main ingredient are compared.</li>
  *     <li>Duplicate: title trigram similarity &gt; title threshold AND Jaccard similarity of ingredient
- *     codes &gt; ingredients threshold. Titles are compared in a common locale, EN preferred
- *     (language-independent once recipes are translated).</li>
+ *     codes &gt; ingredients threshold AND the same non-staple ingredients. Titles are compared in a common locale, EN preferred
+ *     (language-independent once recipes are translated). For originals in the same language,
+ *     the source titles must also pass the title threshold.</li>
  *     <li>Borderline pairs (both similarities ≥ review threshold) go to manual review.</li>
  *     <li>Duplicates are grouped transitively; the most complete recipe of a group is canonical
  *     (ties: the oldest one).</li>
@@ -35,7 +36,7 @@ public class DuplicateDetector {
         this.properties = properties;
     }
 
-    public Result detect(List<Item> items) {
+    public Result detect(List<Item> items, Set<String> stapleCodes) {
         Map<String, List<Item>> blocks = new LinkedHashMap<>();
         for (Item item : items) {
             if (item.category() != null && item.mainIngredient() != null) {
@@ -55,7 +56,8 @@ public class DuplicateDetector {
                         continue; // no common language: cannot compare titles until translated
                     }
                     double ingredients = jaccard(a.ingredientCodes(), b.ingredientCodes());
-                    if (title > properties.titleThreshold() && ingredients > properties.ingredientsThreshold()) {
+                    if (title > properties.titleThreshold() && ingredients > properties.ingredientsThreshold()
+                            && sameNonStaples(a, b, stapleCodes) && sourceTitlesAgree(a, b)) {
                         groups.union(a.id(), b.id());
                     } else if (title >= properties.reviewThreshold() && ingredients >= properties.reviewThreshold()) {
                         review.add(new ReviewPair(a.id(), b.id(), title, ingredients));
@@ -79,6 +81,28 @@ public class DuplicateDetector {
                     .forEach(id -> links.add(new DuplicateLink(id, canonical.id())));
         }
         return new Result(links, review);
+    }
+
+    // Even a single added product (e.g. chocolate in muffins) can distinguish two otherwise similar dishes.
+    // Check before union so transitive links cannot hide a different shopping list.
+    private static boolean sameNonStaples(Item a, Item b, Set<String> stapleCodes) {
+        Set<String> first = new HashSet<>(a.ingredientCodes());
+        Set<String> second = new HashSet<>(b.ingredientCodes());
+        first.removeAll(stapleCodes);
+        second.removeAll(stapleCodes);
+        return first.equals(second);
+    }
+
+    // A translation can collapse two distinct names (e.g. sweet and sour cherry compotes).
+    // Keep that match available for review without hiding either original.
+    private boolean sourceTitlesAgree(Item a, Item b) {
+        if (a.sourceLocale() != b.sourceLocale()) {
+            return true;
+        }
+        String first = a.titles().get(a.sourceLocale());
+        String second = b.titles().get(b.sourceLocale());
+        return first != null && second != null
+                && TrigramSimilarity.similarity(first, second) > properties.titleThreshold();
     }
 
     private static Double titleSimilarity(Item a, Item b) {
@@ -110,7 +134,8 @@ public class DuplicateDetector {
      * @param mainIngredient code of the main ingredient (protein), used for blocking
      * @param completeness   how complete the recipe data is (photos of steps, source kcal...)
      */
-    public record Item(UUID id, MealCategory category, Map<AppLocale, String> titles, Set<String> ingredientCodes,
+    public record Item(UUID id, MealCategory category, AppLocale sourceLocale,
+                       Map<AppLocale, String> titles, Set<String> ingredientCodes,
                        String mainIngredient, int completeness, OffsetDateTime createdAt) {
     }
 

@@ -1,0 +1,301 @@
+expected	store	name	brand	category
+chicken	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Ayios Epifanios Whole Chicken		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Petinos Whole Chicken		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Paradisiotis Whole Chicken		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Frangou Free Range Whole Chicken		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken	SKLAVENITIS_WOLT_KATHOLIKI	SOFOCLEOUS Whole Chicken 2.0Kg 761104		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Whole Chicken		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Nefeli Fresh Whole Chicken, ~1800 g		Fish & Meat / Chicken
+chicken	SKLAVENITIS_WOLT_YPSONAS	NEFELI Whole Chicken 2.5Kg 760913		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken	WOLT_THE_FRESH_MARKET_MAS	Paradisiotis Whole Chicken kg		Fresh Food / Fresh Chicken
+chicken	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS Fresh Whole Chicken ~ 2.1kg 273417		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken	WOLT_ALION_AND_MORE_LIMASSOL	Chicken Palaichori Fresh Whole Chicken Approx. 2kg		CHRISTMAS / TASTE OF CHRISTMAS
+chicken_wing	WOLT_4_WAYS_MARKET	Emafoods Chicken Wings 700gr		FROZEN FOODS ❄ / ❄MEAT & FISH 🥩 🐟
+chicken_wing	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Mintikkis Fresh Chicken Wings, ~620 g		Fish & Meat / Chicken
+chicken_wing	SKLAVENITIS_WOLT_YPSONAS	FRANGOU Free Range Chicken Wings, 1Kg 782825		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_wing	WOLT_THE_FRESH_MARKET_MAS	Mintikkis Fresh Chicken Wings		Fresh Food / Fresh Chicken
+chicken_wing	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Paradisiotis Chicken Wings		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_wing	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Nefeli Chicken Wings		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_wing	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Ayios Epifanios Chicken Wings		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_wing	WOLT_ALION_AND_MORE_LIMASSOL	Chicken Palaichori Fresh Chicken Wings 950g		MEAT & COLD CUTS / CHICKEN & POULTRY
+chicken_wing	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS Chicken Wings ~600g		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_wing	WOLT_FROUTARIA_LOIZOS	Chicken Wings 600G		FROZEN MEAT/CHICKEN/DUCK 🍖 / CHICKEN
+chicken_wing	SKLAVENITIS_WOLT_YPSONAS	NEFELI Chicken Wings ~550g 760923		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_breast	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Paradisiotis Chicken Breast		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_breast	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Nefeli Chicken Breast		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_breast	SKLAVENITIS_WOLT_YPSONAS	NEFELI Chicken Fillet ~700g 760925		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_breast	WOLT_THE_FRESH_MARKET_MAS	Paradisiotis Chicken Fillet		Fresh Food / Fresh Chicken
+chicken_breast	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS Chicken Fillet ~850g 273433		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_breast	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Paradisiotis Chicken Fillet Inner		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_breast	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Nefeli Fresh Chicken Inner Fillet, ~400 g		Fish & Meat / Chicken
+chicken_leg	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	Paradisiotis Chicken Legs		Meat & Seafood / Poultry
+chicken_leg	SKLAVENITIS_WOLT_YPSONAS	NEFELI Fresh Chicken Leg Quarter, ~600g		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_leg	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Chicken Legs		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_leg	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Ayios Epifanios Chicken Legs		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_leg	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Nefeli Fresh Chicken Leg Quarter, ~450 g		Fish & Meat / Chicken
+chicken_thigh	WOLT_THE_FRESH_MARKET_MAS	Mintikkis Fresh Boneless Chicken Thighs		Fresh Food / Fresh Chicken
+chicken_thigh	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	Paradisiotis Boneless Chicken Thigh		Meat & Seafood / Poultry
+chicken_thigh	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Chicken Thighs Bone In		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_thigh	SKLAVENITIS_WOLT_KATHOLIKI	NEFELI Chicken Thighs ~500g		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_thigh	SKLAVENITIS_WOLT_YPSONAS	NEFELI Chicken Thighs Boneless ~350g 760924		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_thigh	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Ayios Epifanios Chicken Thighs Bone In		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_thigh	WOLT_ALION_AND_MORE_LIMASSOL	Chicken Palaichori Fresh Chicken Thighs Skinless & Boneless 700g		MEAT & COLD CUTS / CHICKEN & POULTRY
+chicken_thigh	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Paradisiotis Chicken Thighs Boneless		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_thigh	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Nefeli Fresh Chicken Thigh Without Skin & Bones, ~300 g		Fish & Meat / Chicken
+chicken_thigh	WOLT_4_WAYS_MARKET	Fytos Chicken Thigh Boneless No Skin		MEAT & FISH SEAFOOD 🥩🐟 / FRESH CHICKEN 🍗
+chicken_thigh	WOLT_THE_FRESH_MARKET_MAS	Anna Chicken Thighs		Fresh Food / Fresh Chicken
+chicken_drumstick	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Chicken Drumsticks		⭐SPECIAL OFFERS⭐ / ⭐SPECIAL OFFERS⭐
+chicken_drumstick	WOLT_THE_FRESH_MARKET_MAS	Paradisiotis Chicken Drumstick		Fresh Food / Fresh Chicken
+chicken_drumstick	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Frangou Free Range Chicken Drumstick, 600 g		Fish & Meat / Chicken
+chicken_drumstick	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Nefeli Fresh Chicken Drumstick, ~350 g		Fish & Meat / Chicken
+chicken_drumstick	SKLAVENITIS_WOLT_KATHOLIKI	N.SOFOCLEOUS Chicken Drumsticks 761297		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_drumstick	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Paradisiotis Chicken Drumsticks		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_drumstick	SKLAVENITIS_WOLT_YPSONAS	NEFELI Chicken Drumsticks ~550g 760922		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_drumstick	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Ayios Epifanios Chicken Drumsticks		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_drumstick	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Frangou Free Range Chicken Drumsticks		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_liver	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Paradisiotis Chicken Liver		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_liver	SKLAVENITIS_WOLT_KATHOLIKI	NEFELI Chicken Liver ~500g		Fresh Meat -Fish & Seafood / Fresh Poultry
+chicken_liver	WOLT_ALION_AND_MORE_LIMASSOL	Chicken Palaichori Fresh Chicken Livers 600g		MEAT & COLD CUTS / CHICKEN & POULTRY
+chicken_liver	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Nefeli Fresh Chicken Livers, ~500 g		Fish & Meat / Chicken
+chicken_liver	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Mintikkis Chicken Liver, ~650 g		Fish & Meat / Chicken
+chicken_liver	WOLT_THE_FRESH_MARKET_MAS	Mintikis Fresh chicken Liver   kg		Fresh Food / Fresh Chicken
+chicken_liver	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Chicken Liver		FRESH MEAT 🥩🍗 / Chicken & Turkey
+chicken_liver	SKLAVENITIS_WOLT_YPSONAS	FRANGOU Free Range Chicken Liver, 600 g 752606		Fresh Meat -Fish & Seafood / Fresh Poultry
+minced_chicken	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Nefeli Fresh Chicken Leg Mince, ~500 g		Fish & Meat / Chicken
+minced_chicken	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS Chicken Minced Meat ~ 670g		Fresh Meat -Fish & Seafood / Fresh Poultry
+minced_chicken	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Paradisiotis Chicken Mince Meat		FRESH MEAT 🥩🍗 / Chicken & Turkey
+minced_chicken	WOLT_4_WAYS_MARKET	Nefeli Chicken Mince Meat		MEAT & FISH SEAFOOD 🥩🐟 / FRESH CHICKEN 🍗
+minced_chicken	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Chicken Leg Mince Meat		FRESH MEAT 🥩🍗 / Chicken & Turkey
+minced_chicken	WOLT_THE_FRESH_MARKET_MAS	Paradisiotis Chicken Minced		Fresh Food / Fresh Chicken
+beef	SKLAVENITIS_WOLT_YPSONAS	Beef Knuckle 811480		Fresh Meat -Fish & Seafood / Fresh Beef
+beef	WOLT_ALION_AND_MORE_LIMASSOL	BioEvmeos Beef Eye Of Round Boneless Organic Greek Freshly Frozen 500g		MEAT & COLD CUTS / BEEF & VEAL
+beef	WOLT_4_WAYS_MARKET	Katsikides Beef Chops		MEAT & FISH SEAFOOD 🥩🐟 / FRESH BEEF 🥩
+beef	WOLT_THE_FRESH_MARKET_MAS	Arlyco Beef Rump Steak		Fresh Food / Fresh Beef
+beef	SKLAVENITIS_WOLT_KATHOLIKI	Boneless Dutch Beef Topside 831667		Fresh Meat -Fish & Seafood / Fresh Beef
+beef	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Ribeye Club Black Angus Striploin Steak USDA, ~300 g		Fish & Meat / Beef
+beef	SKLAVENITIS_WOLT_KATHOLIKI	Australian Beef Ribeye Steak In 350g 801830		Fresh Meat -Fish & Seafood / Premium Meat
+beef	WOLT_FROUTARIA_LOIZOS	Beef Cubes		FRESH MEAT   🍖 / BEEF
+beef	SKLAVENITIS_WOLT_YPSONAS	IRISH BLACK ANGUS Rump Steak ~350g 737700		Fresh Meat -Fish & Seafood / Premium Meat
+beef	WOLT_FROUTARIA_LOIZOS	Beef Shank		FRESH MEAT   🍖 / BEEF
+beef	WOLT_THE_FRESH_MARKET_MAS	Katsikidis Beef Strips kg		Fresh Food / Fresh Beef
+beef	WOLT_ALION_AND_MORE_LIMASSOL	Irish Black Angus Ribeye Steak		MEAT & COLD CUTS / BEEF & VEAL
+beef	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Irish Black Angus Flap Steak		FRESH MEAT 🥩🍗 / Beef
+beef	SKLAVENITIS_WOLT_YPSONAS	Stewing Beef 800g 803110		Fresh Meat -Fish & Seafood / Fresh Beef
+beef	SKLAVENITIS_WOLT_YPSONAS	Beef Tenderloin 831668		Fresh Meat -Fish & Seafood / Fresh Beef
+beef	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Kountouros Beef Cubes, 700 g		Fish & Meat / Beef
+beef	SKLAVENITIS_WOLT_YPSONAS	French Beef Sirloin Steak In 300g 801833		Fresh Meat -Fish & Seafood / Premium Meat
+beef	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Kountouros Beef Strips, ~700 g		Fish & Meat / Beef
+beef	SKLAVENITIS_WOLT_YPSONAS	Beef Chop 831669		Fresh Meat -Fish & Seafood / Fresh Beef
+beef	SKLAVENITIS_WOLT_KATHOLIKI	Beef Shoulder Local Produce 808065		Fresh Meat -Fish & Seafood / Fresh Beef
+beef	SKLAVENITIS_WOLT_KATHOLIKI	French Beef Fillet In 300g 801834		Fresh Meat -Fish & Seafood / Premium Meat
+beef	WOLT_THE_FRESH_MARKET_MAS	Katsikidis Beef Sirloin Steak kg		Fresh Food / Fresh Beef
+beef	WOLT_METRO_EXPRESS_MOUTTAGIAKA	French Beef Flank		FRESH MEAT 🥩🍗 / Beef
+beef	WOLT_FROUTARIA_LOIZOS	Beef Chops		FRESH MEAT   🍖 / BEEF
+minced_beef	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Arlyco Lean Beef Minced 500g		FRESH MEAT 🥩🍗 / Beef
+minced_beef	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Cyprus Beef Minced Meat		FRESH MEAT 🥩🍗 / Beef
+minced_beef	WOLT_THE_FRESH_MARKET_MAS	Katsikidis Beef Mince kg		Fresh Food / Fresh Beef
+minced_beef	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Kountouros Beef Meat Minced, 650 g		Fish & Meat / Beef
+minced_beef	SKLAVENITIS_WOLT_KATHOLIKI	Beef Minced Meet 600g 801826		Fresh Meat -Fish & Seafood / Fresh Beef
+minced_beef	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	Katsikidis Beef Mince		Meat & Seafood / Beef
+minced_beef	WOLT_FROUTARIA_LOIZOS	Beef Mince		FRESH MEAT   🍖 / BEEF
+canned_beef	SKLAVENITIS_WOLT_KATHOLIKI	DOLO Corned Beef 340g		Food Cupboard / Canned Food
+canned_beef	WOLT_THE_FRESH_MARKET_MAS	Tushenka Canned Beef Meat 400g		Pantry  / Canned Meat
+cod_liver	WOLT_4_WAYS_MARKET	Botman - Natural Cod Liver in Own Juice 115g		MEAT & FISH SEAFOOD 🥩🐟 / FRESH FISH  🐟
+cod_liver	WOLT_THE_FRESH_MARKET_MAS	Botman Cod Liver In Its Own Juice 115g		Middle Eastern Cuisine / Canned Fish
+cod_liver	WOLT_4_WAYS_MARKET	Cod Liver In Own Oil 121gr		MEAT & FISH SEAFOOD 🥩🐟 / FRESH FISH  🐟
+cod_liver	WOLT_4_WAYS_MARKET	Steinhauer Cod Liver 120gr		TIN CANS & PACKETS 🥫
+pate	WOLT_THE_FRESH_MARKET_MAS	Sokolow Liver Pate 300g		Cold Cuts & Dips / Dips & Salads
+pate	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Gregoriou Liver Pate 225gr		DELI & CURED MEAT 🥓 / Cold Cuts
+salmon	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Atlantic Salmon Steaks		FRESH FISH & SEAFOOD 🐟🦐 / Fresh Fish
+salmon	SKLAVENITIS_WOLT_YPSONAS	Salmon Steak Norway 661277		Fresh Meat -Fish & Seafood / Fish & Seafood
+tuna	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Frozen Yellowfin Tuna Steaks by Ribeye Club, 210 g		Frozen Food / Frozen Fish & Seafood
+tuna	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	The Ribeye Club Yellowfin Tuna Steaks 210gr		Frozen / Frozen Seafood
+pork	SKLAVENITIS_WOLT_KATHOLIKI	Pork Chops 650g 801677		Fresh Meat -Fish & Seafood / Fresh Pork
+pork	WOLT_ALION_AND_MORE_LIMASSOL	BioEvmeos Pork Loin Steak Bone Out Organic Greek Freshly Frozen Approx. 450gr		MEAT & COLD CUTS / PORK
+pork	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Arlyco Pork Loin Steak		FRESH MEAT 🥩🍗 / Pork
+pelmeni	WOLT_4_WAYS_MARKET	Pelmeni Germes With Beef 1 Kg		FROZEN FOODS ❄ / ❄PELMENI - RAVIOLI - TORTELLINI
+pelmeni	WOLT_4_WAYS_MARKET	Pelmeni Germes Pork & Beef 1 Kg		FROZEN FOODS ❄ / ❄PELMENI - RAVIOLI - TORTELLINI
+broth	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Frozen Brothe-Él Signature Organic Unsalted Beef Broth, 1 L		BIO, Organic / Frozen
+bouillon_cube	WOLT_THE_FRESH_MARKET_MAS	Stock Knorr Cubes Beef (12pcs) 120g		Pantry  / Stock & Bouillon
+bouillon_cube	METRO	Knorr Vegetable Cubes X12 120g	Knorr	Pantry / SAUCES & STOCKS
+tomato	WOLT_ALION_AND_MORE_LIMASSOL	Tomatoes Beef 750gr		FRESH VEGETABLES / TOMATOES
+sugar	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	3a Sugar 1kg		BAKING 👨‍🍳🧁 / White Sugar
+sugar	METRO	Agia Skepi Gold Sugar Bio 625g	Ayia Skepi	Baby & Special Diet / SPECIALIZED NUTRITION
+egg	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Michaelas Large Egg X6 63-73		EGGS 🐔🥚 / Fresh Eggs
+egg	SKLAVENITIS_WOLT_YPSONAS	SOUMAKI Eggs 30 Pcs 53-63g		Chilled Food & Drinks / Eggs
+egg	WOLT_4_WAYS_MARKET	Nikiforou Organic Eggs 6-Size L		FRESH EGGS 🥚🥚🥚
+egg	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Vasilico 6x Medium Eggs		Milk, Dairy & Eggs / Eggs
+milk	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Charalambides Christis Fresh Milk 3% Fat, 1.5 L		Milk, Dairy & Eggs / Fresh Milk
+milk	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Lanitis Fresh Milk 3% Fat 1Lt		MILK 🐄🥛 / Fresh Cow Milk
+milk	WOLT_THE_FRESH_MARKET_MAS	Charalambides Fresh Milk 1.5% Fat 1L		Milk & Dairy Alternatives / Fresh Milk
+milk	WOLT_4_WAYS_MARKET	Charalambides Fresh Milk 0% Fat 1L		MILK PRODUCTS 🐄🥛  / 🥛FRESH MILK
+butter	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Emborg Butter Unsalted, 100 g		Milk, Dairy & Eggs / Butter, Spread
+butter	WOLT_THE_FRESH_MARKET_MAS	Butter Kerrygold Pure Irish Salted 227G		Chilled Dairy / Butter & Margarine
+soft_drink	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	Coca Cola 2 X 1lt		Drinks / Soft Drinks
+feta	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Epiros Feta In Brine 400g		CHEESE 🧀 / Feta & White Cheese
+feta	SKLAVENITIS_WOLT_YPSONAS	DODONI Feta Cheese In Brine 200g		Chilled Food & Drinks / Haloummi & White Cheese
+feta	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Charalambides Christis Feta 150g		CHEESE 🧀 / Feta & White Cheese
+eggplant	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Eggplants, ~500 g		Vegetables / Peppers, Zucchinis, Eggplants
+semolina	WOLT_ALION_AND_MORE_LIMASSOL	Mitsides Semolina 1kg		BAKERY & MORE / FLOUR
+almonds	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	Amalia Almonds Raw 140g		Snacks & Confectionery / Nuts
+almonds	WOLT_THE_FRESH_MARKET_MAS	Amalia Almonds 100g Sliced		Nuts & Dried Fruit  / Nuts & Seeds
+olive_oil	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Minos Extra Virgin Olive Oil 1L		OIL & VINEGAR 🌻🧴 / Olive Oil
+olive_oil	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Karpea 0.3 Extra Virgin Olive Oil, 1 L		Sauces, Oils & Spices / Oil, Vinegar
+teriyaki_sauce	WOLT_FROUTARIA_LOIZOS	Teriyaki Sauce 295Ml		SAUCES & CUBES 🌭 / FISH/VEGE
+mayonnaise	WOLT_THE_FRESH_MARKET_MAS	Mayonnaise Davies 330g		Sauces & Condiments  / Mayonnaise
+mayonnaise	METRO	Heinz Mayonnaise Regular Td Family Pack 540g	Heinz	Pantry / SAUCES & STOCKS
+cream	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Charalambides Christis Whipping Cream 1L		BUTTER & CREAM 🧈 / Dairy Cream
+papaya	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Papaya		FRESH FRUITS 🍉🍏 / Fresh Fruits
+lentils	WOLT_METRO_EXPRESS_MOUTTAGIAKA	3a Lentils 500g		PASTA, RICE & LEGUMES 🍝🍚 / Lentils
+lentils	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	3A Green Lentils 1kg		Pantry & Cooking / Legumes & Pulses
+ham	SKLAVENITIS_WOLT_KATHOLIKI	GRIGORIOU Ham 300g		Chilled Food & Drinks / Packaged Cold Cuts
+kiwi	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Kiwi, ~500 g		Fruits / Bananas, Exotic Fruits
+lettuce	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Lettuce		FRESH VEGETABLES 🥦🥕 / Fresh Vegetables
+hummus	WOLT_FROUTARIA_LOIZOS	Houmous 250G		SIDE DIPS
+artichoke	WOLT_ALION_AND_MORE_LIMASSOL	Artichokes 1kg		FRESH VEGETABLES / VEGETABLES
+cottage_cheese	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Olympos Cottage Cheese 4% Fat, 180 g		Cheese / Cream Cheese, Cottage
+vinegar	WOLT_FROUTARIA_LOIZOS	Vinegar White 4L		OIL & VINEGAR 🍇 / VINEGAR
+vinegar	WOLT_THE_FRESH_MARKET_MAS_GERMASOGEIA	Saitaku Sushi Rice Vinegar 150ml		Pantry & Cooking / Asian Cooking
+parsnip	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Parsnips, ~1000 g		Vegetables / Potatoes, Carrots, Roots
+ketchup	SKLAVENITIS_WOLT_KATHOLIKI	DF Ketchup 500g		Food Cupboard / Sauces & Condiments
+ketchup	WOLT_FROUTARIA_LOIZOS	Heinz Tomato Ketchup 700G		SAUCES & CUBES 🌭 / KETCH/MAYO/MUST
+ketchup	METRO	Ambrosia Tomato Ketchup Plastic 500g	Ambrosia	Pantry / SAUCES & STOCKS
+ketchup	WOLT_FROUTARIA_LOIZOS	Heinz Bio Tomato Ketchup 580G		SAUCES & CUBES 🌭 / KETCH/MAYO/MUST
+corn	WOLT_FROUTARIA_LOIZOS	Frozen Corn 600G		FROZEN VEGETABLE 🫘 / MBARBA STATHIS
+cheese_hard	SKLAVENITIS_WOLT_KATHOLIKI	VEPO Cheddar Cheese Slices 200g		Chilled Food & Drinks / Sliced Cheese
+cheese_hard	METRO	Vepo Gouda Cheese Sliced 200g	Vepo Cheese	Dairy, Cheese & Deli / CHEESE
+flour	WOLT_FROUTARIA_LOIZOS	Mitsides All Purpose Flour 1Kg		BAKING 🥞 / FLOUR
+flour	METRO	Triumph Village Flour 1kg	Triumph	Pantry / BAKING
+grapes	WOLT_4_WAYS_MARKET	White Grapes 500gr		FRUIT MARKET 🍓🥝🥑 / FRESH FRUITS 🍇
+mango	WOLT_ALION_AND_MORE_LIMASSOL	Mango 1.5kg		FRESH FRUITS / FRUITS
+pasta	METRO	Mitsides Orzo Pasta 500g	Mitsides Classic	Pantry / PASTA, RICE & LEGUMES
+pasta	METRO	Melissa Fidelini Vermitselli 500g	Melissa	Pantry / PASTA, RICE & LEGUMES
+pasta	METRO	Mitsides Conchiglie Large Classic 500g	Mitsides Classic	Pantry / PASTA, RICE & LEGUMES
+pasta	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Melissa Orzo Pasta Whole Wheat  500g		PASTA, RICE & LEGUMES 🍝🍚 / Pasta
+bbq_sauce	METRO	Hellmanns Honey Barbeque Sauce 285g	Hellmanns	Pantry / SAUCES & STOCKS
+white_fish	METRO	Emafoods Alaska Pollock Fillet 640g	Ema Foods	Frozen / FROZEN MEAT & FISH
+white_fish	WOLT_THE_FRESH_MARKET_MAS	The Ribeye Club Black Cod Steaks 330gr		Frozen Products / Frozen Fish & Seafood
+popcorn	METRO	Castello Pop Corn 45gr	Castello	Snacks & Sweets / CHIPS & SNACKS
+bacon	METRO	METRO Streaky Bacon Slices 150g	Metro Pl	Dairy, Cheese & Deli / DELI & CURED MEAT
+potato_chips	METRO	Snips Potato Chips Hot Chili 160g	Snips	Snacks & Sweets / CHIPS & SNACKS
+potato_chips	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Lay's Salt & Vinegar 90g		CHIPS & SNACKS 🍿 / Chips
+dried_fruit	METRO	Serano Dried Mango No Sugar 120g	Serano	Snacks & Sweets / NUTS & DRIED FRUIT
+fruit_juice	METRO	Ena Orange Juice 250ml X9	Ena	Drinks / SODA, JUICE & DRINKS
+chocolate	WOLT_THE_FRESH_MARKET_MAS	Galaxy Smooth Milk Chocolate 42g		Confectionery / Chocolate Bars
+chocolate	METRO	Lacta Milk 200g	Lacta	Snacks & Sweets / CHOCOLATES
+rice	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Ben's Rice 10min, 1 kg		Pantry / Rice
+rice	WOLT_THE_FRESH_MARKET_MAS	3A Parboiled Rice 1kg		Pasta, Rice & Noodles  / Rice
+rice	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Ben's Rice 10min Basmati, 500 g		Pantry / Rice
+rice	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Tilda Basmati Rice, 500 g		Monthly Offers / Pantry
+crackers	WOLT_FROUTARIA_LOIZOS	Frou-Frou Cream Crackers 200G		COOKIES & BISCUITS 🍪 / FROU FROU
+salt	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Sailor Table Salt 250gr		SALT & SPICES 🧂🌶️ / Table Salt
+salt	WOLT_4_WAYS_MARKET	Natural Life Salt Pink Himalayan 100gr		SALT 🧂
+broccoli	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Broccoli (imported)		FRESH VEGETABLES 🥦🥕 / Fresh Vegetables
+tomato_juice	SKLAVENITIS_WOLT_YPSONAS	SWS Tomato Juice 4 × 175ml		Drinks / Juices
+canned_pineapple	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Del Monte Pineapple Chunks In Juice 350g		BAKING 👨‍🍳🧁 / Canned Fruit
+canned_pineapple	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Del Monte Pineapple Slices In Syrup 510g		BAKING 👨‍🍳🧁 / Canned Fruit
+avocado	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	HOLY Avocado Halves Minis, 300 g		Frozen Food / Frozen Vegetables & Fruits
+cream_cheese	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Arla Cream Cheese Lactose Free, 200 g		Monthly Offers / Eggs, Dairy, Alternatives
+green_onion	SKLAVENITIS_WOLT_KATHOLIKI	Spring Onion (Bunch) 4714		Fresh Fruits & Vegetables / Vegetable in Bunches
+green_onion	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Spring Onions Bunch		Vegetables / Greens, Salads
+green_onion	WOLT_ALION_AND_MORE_LIMASSOL	Fresh Spring Onion Alion 150g		FRESH VEGETABLES / ONIONS & GARLIC
+candy	WOLT_ALION_AND_MORE_LIMASSOL	M&M`s Chocolate 45gr		CHOCOLATES & SWEETS / CANDIES & GUMMIES
+candy	WOLT_4_WAYS_MARKET	M&M S Salted Caramel 70gr		CHOCOLATES🍫 / MARS, SNICKERS, M&M,LION
+PET	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Whiskas Dry Chicken Junior 1.9kg		PET 🐈🐕 / Cat Products
+PET	WOLT_THE_FRESH_MARKET_MAS	Cat Sheba Selection Fish In Sauce (White Fish, Salmon, Cod, Tuna) 4X85g		Pet Products / Cat Food
+PET	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Pedigree Pouch Chicken&rice Junior 100g		PET 🐈🐕 / Dog Products
+PET	WOLT_THE_FRESH_MARKET_MAS	Mr Grand Dog Food Chicken & Turkey 1250 G		Pet Products / Dog Food
+PET	WOLT_FROUTARIA_LOIZOS	Friskies Chicken & Rubbit& Vegetable  2Kg		PETS 🐩 / CATS
+PET	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Friskies Cat Dry Chicken  Veg And Turkey 2kg		PET 🐈🐕 / Cat Products
+PET	WOLT_THE_FRESH_MARKET_MAS	Friskies Beef,Chicken Vegetable 2kg		Pet Products / Cat Food
+PET	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Woolf Duck And Rawhide Twister 100g		PET 🐈🐕 / Dog Products
+PET	WOLT_4_WAYS_MARKET	Whiskas Adult Wet  Chicken, Beef, Lamb & Poultry in Sause		PETS - FOOD & ACCESSORIES😺🐶 / 💛CAT FOODS 😻
+PET	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Good Boy Chewy Chicken Strips 100g		PET 🐈🐕 / Dog Products
+PET	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Purina Gourmet Gold Ocean Fish Salmon 4x85g		PET 🐈🐕 / Cat Products
+PET	WOLT_4_WAYS_MARKET	Simba Dog Chicken & Turkey 1230gr		PETS - FOOD & ACCESSORIES😺🐶 / 💙DOG FOODS 🐶
+PET	WOLT_METRO_EXPRESS_MOUTTAGIAKA	My Friends Cat Tuna And Fish Tin 400g		PET 🐈🐕 / Cat Products
+PET	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Whiskas Dry Beef 3,8kg		PET 🐈🐕 / Cat Products
+PET	WOLT_FROUTARIA_LOIZOS	Whiskas Beef 1.9Kg		PETS 🐩 / CATS
+PET	WOLT_THE_FRESH_MARKET_MAS	Whiskas Beef 85g		Pet Products / Cat Food
+PET	WOLT_ALION_AND_MORE_LIMASSOL	Whiskas Junior Classic Meals Beef & Chicken In Gravy 4X85gr		PET FOOD / CAT FOOD
+PET	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Dreamies Beef 60g		PET 🐈🐕 / Cat Products
+PET	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Cesar Liver & Beef 150g		PET 🐈🐕 / Dog Products
+PET	WOLT_THE_FRESH_MARKET_MAS	Felix Cat Food Beef & Grilled Chicken 4x85g		Pet Products / Cat Food
+PET	WOLT_THE_FRESH_MARKET_MAS	Pedigree Beef & Liver 300 g		Pet Products / Dog Food
+PET	WOLT_ALION_AND_MORE_LIMASSOL	Purina Cat Gourmet Gold Chicken & Liver 85g		PET FOOD / CAT FOOD
+PET	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Its My Dog Steamed Cooked Chicken & Veggies 395g		PET 🐈🐕 / Dog Products
+NONFOOD	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Cif Cream Micro Crystal Original 500ml		HOUSE CLEANING 🧹 / General Puprose Cream Cleaner
+NONFOOD	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Dicora Ginsen & Vetiver Shower Gel, 750 ml		Personal Care & Beauty / Shower Gel, Bath
+NONFOOD	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Nivea Soft Cream 200ml		WOMEN CARE 💃 / Skin Care
+NONFOOD	WOLT_THE_FRESH_MARKET_MAS	Bioten Body Cream Bio Oat & Chia Seed Extract 400ml		Skincare / Body Lotion & Cream
+NONFOOD	WOLT_4_WAYS_MARKET	Sea Salt and Paper Card Game		TOYS 🎁👶👧👦 / OTHER
+NONFOOD	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Palmolive Shampoo 2 In1, 350 ml		Hair Care / Shampoo & Conditioner
+NONFOOD	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Klinex Spray 4 in1 Lemon, 750 ml		Cleaning / Bathroom, Toilet
+NONFOOD	WOLT_WOLT_MARKET_LIMASSOL_CENTRAL	Arkadi Dishwashing Liquid Pump with Green Soap Bergamot & Grapefruit, 550 ml		Cleaning / Dishwashing
+NONFOOD	WOLT_THE_FRESH_MARKET_MAS	Nivea Shaving Cream 100ml		Shaving / Shaving Foam & Gel
+NONFOOD	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Blip Cream Soap Chrysanthemum, 1 L		Personal Care & Beauty / Handwash
+NONFOOD	WOLT_ALION_AND_MORE_LIMASSOL	Gemma Lettuce Iceberg Seeds 1gr		GARDEN  & FLOWER STORE / SEEDS
+NONFOOD	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Fairy Capsules Original Lemon For Dishwasher x22		Cleaning / Dishwashing
+NONFOOD	WOLT_FROUTARIA_LOIZOS	BABY PLANET FRUIT & VEGETABLE CLEANER 450ML		PLANET
+NONFOOD	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Le Petit Marseillais Bath Argan Oil & Orange Blossom 400ml		HAND & BODY SOAP 🧼 / Shower Gel
+NONFOOD	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Palmolive Bath Foam Olive Milk 650 ml		Personal Care & Beauty / Shower Gel, Bath
+NONFOOD	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Smile Dishwash Liquid Lemon 500ml		DISHWASHING 🧽🍽 / Dishwash Liquid
+NONFOOD	WOLT_FROUTARIA_LOIZOS	Soupline Vanilla 300Ml		LAUNDRY  DETERGENTS 🧺 / SOUPLINE
+NONFOOD	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Yankee Candle Medium Smoked Vanilla & Cashmere Signature		Holiday / Candles
+NONFOOD	WOLT_THE_FRESH_MARKET_MAS	Fairy Lemon, 350 ml		Dishwashing  / Washing Up Liquid
+NONFOOD	WOLT_THE_FRESH_MARKET_MAS	Fa Yoghurt & Vanilla Honey Shower Gel, 750 ml		Bath & Shower / Shower Gel & Body Wash
+NONFOOD	WOLT_4_WAYS_MARKET	Fairy Liquid Lemon 350ml		CLEANING / KITCHEN
+NONFOOD	WOLT_FROUTARIA_LOIZOS	Glade One  Vanilla Blossom  refil		AIR FRESHENER/CANDLES 🕯 / Other
+NONFOOD	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Tramontina Steak Knife 20,5cm 2pcs		Home & Office / Household Essentials
+NONFOOD	WOLT_THE_FRESH_MARKET_MAS	Mtx Set 3 Steak Knives Basic 21cm-258113		General Products / Cutlery & Utensils
+NONFOOD	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Tefal Ice Force Set of 4 Steak Knives, 11 cm		Home & Office / Household Essentials
+NONFOOD	WOLT_4_WAYS_MARKET	Marietti Black Steak Knife 6pcs		PLASTIC & PAPER UTENSILS
+NONE	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Lamb Liver Cubes.		FRESH MEAT 🥩🍗 / Lamb
+NONE	WOLT_FROUTARIA_LOIZOS	CHICKEN FILLET WITH RICE 420G		FROZEN FOOD READY
+NONE	WOLT_THE_FRESH_MARKET_MAS	Paradisiotis Chicken Donner		Fresh Food / Fresh Chicken
+NONE	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Ema Foods  Pre-cooked Beef Doner 300g		FROZEN MEAT & FISH ❄️🐟 / ❄️ Doner
+NONE	SKLAVENITIS_WOLT_YPSONAS	Mexican Chicken Wings 500g 802221		Fresh Meat -Fish & Seafood /  Meat & Poultry Recipes
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	Holle Beef 5+ Months Bio 125gr		BABY & KIDS FOOD / BABY PUREES
+NONE	METRO	Emafoods Mussels Meat 360g	Ema Foods	Frozen / FROZEN MEAT & FISH
+NONE	METRO	Alambra High Protein Caramel Pudding 200g	Alambra	Dairy, Cheese & Deli / YOGHURT & DESSERTS
+NONE	METRO	Greenvie Smoked Flavour 250g	Greenvie	Baby & Special Diet / VEGAN
+NONE	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Grillman Frozen Rigatoni with Minced Beef Meal, 380 g		Ready Meals & Desserts
+NONE	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Bresaola Salted Beef by Filimon Gefseis, 100 g		Deli / Deli Corner
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	Leeks 1kg		FRESH VEGETABLES / VEGETABLES
+NONE	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Chicken Rotisserie Per Kilo		READY TO EAT 🥗🥪🍣 / Takeaway Rotisserie
+NONE	WOLT_THE_FRESH_MARKET_MAS	Snack Beef Lasagne Ready Meal 420g		Frozen Products / Frozen Ready Meals
+NONE	WOLT_METRO_EXPRESS_MOUTTAGIAKA	Emafoods Chicken Wings Tex Mex Bbq 500g		FROZEN MEAT & FISH ❄️🐟 / ❄️ Poultry
+NONE	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Creta Farms En Elladi Pre-cooked Chicken/Gyros, 330 g		Frozen Food / Frozen Meat & Poultry
+NONE	WOLT_FROUTARIA_LOIZOS	Beef Burger homade 6Pcs		FROZEN MEAT/CHICKEN/DUCK 🍖 / BEEF
+NONE	WOLT_FROUTARIA_LOIZOS	chicken Breast Boiled 200G		COLD CUTS 🥩 / CHRYSODALIA
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	Snack Pastrami Sliced Beef with Pepper 120g		MEAT & COLD CUTS / COLD DELI CUTS
+NONE	SKLAVENITIS_WOLT_YPSONAS	Whole Roast Chicken 1Kg 666137		Ready to Eat / Rotisserie 🍗
+NONE	SKLAVENITIS_WOLT_KATHOLIKI	Beef BURGERS Angus 2x200g 824928		Fresh Meat -Fish & Seafood / Premium Meat
+NONE	SKLAVENITIS_WOLT_YPSONAS	Half Roast Chicken 1Kg 666137		Ready to Eat / Rotisserie 🍗
+NONE	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Nefeli Fresh Chicken Kebab (Leg), ~400 g		Fish & Meat / Chicken
+NONE	SKLAVENITIS_WOLT_KATHOLIKI	ARLYCO Chicken Thigh With Indian Flavors 500g 802218		Fresh Meat -Fish & Seafood /  Meat & Poultry Recipes
+NONE	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Kountouros Beef Angus Burger, (2x200 g), ~400 g		Fish & Meat / Beef
+NONE	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Nefeli Chicken Leg Skewers		FRESH MEAT 🥩🍗 / Chicken & Turkey
+NONE	WOLT_WOLT_MARKET_LIMASSOL_WEST1	Mintikkis Frozen Southern Fried Chicken Wings, 500 g		Frozen Food / Frozen Meat & Poultry
+NONE	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Ema Foods Pre-cooked Chicken Doner 400g		FROZEN MEAT & FISH ❄️🐟 / ❄️ Doner
+NONE	WOLT_THE_FRESH_MARKET_MAS	Blue Green Spicy Chicken Wings 900g		Frozen Products / Frozen Chicken
+NONE	SKLAVENITIS_WOLT_YPSONAS	Roasted Chicken and Potatoes SKLAVENITIS Production 400g		Ready to Eat / Cooked Food
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	BioEvmeos Turkey Livers Organic Greek Freshly Frozen Approx. 550gr		BIO / BIO MEAT
+NONE	WOLT_WOLT_MARKET_AGIOS_ATHANASIOS	Grillman Frozen Precooked Chicken Fillet Strips, 500 g		Frozen Food / Frozen Grillman
+NONE	WOLT_METRO_EXPRESS_AGIAS_FYLAXEOS	Chicken Burgers		FRESH MEAT 🥩🍗 / Burgers And Others
+NONE	SKLAVENITIS_WOLT_KATHOLIKI	Mixed Minced Pork & Beef 500g 803115		Fresh Meat -Fish & Seafood / Fresh Beef
+NONE	WOLT_4_WAYS_MARKET	Emafoods Crispy Chicken Wings 500gr		FROZEN FOODS ❄ / ❄MEAT & FISH 🥩 🐟
+NONE	SKLAVENITIS_WOLT_KATHOLIKI	Chicken Wings With Honey And Mustard 500g 802220		Fresh Meat -Fish & Seafood /  Meat & Poultry Recipes
+NONE	WOLT_THE_FRESH_MARKET_MAS	Paradisiotis Chicken Fillet Marinated		Fresh Food / Fresh Chicken
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	Ready-To-Eat Homemade Beef Patties With Rice 500gr		READY TO EAT / READY MEALS
+NONE	SKLAVENITIS_WOLT_KATHOLIKI	TOSTAKI Roasted Chicken Slices 160g		Chilled Food & Drinks / Packaged Cold Cuts
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	Ready-To-Eat Beef Stew With Rice 500g		READY TO EAT / READY MEALS
+NONE	WOLT_THE_FRESH_MARKET_MAS	Snack Roasted Chicken Breast 150G		Cold Cuts & Dips / Sliced Ham & Turkey
+NONE	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS BBQ Chicken Wings ~1Kg 778625		Fresh Meat -Fish & Seafood /  Meat & Poultry Recipes
+NONE	WOLT_FROUTARIA_LOIZOS	Chicken Breast 100G		COLD CUTS 🥩 / CHRYSODALIA
+NONE	SKLAVENITIS_WOLT_KATHOLIKI	MINTIKKIS Southern Style Chicken Wings 500g		Frozen / Frozen Meals & Prepared Foods
+NONE	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS Mexican Style Chicken Wings 1Kg 778624		Fresh Meat -Fish & Seafood /  Meat & Poultry Recipes
+NONE	SKLAVENITIS_WOLT_YPSONAS	PARADISIOTIS Chicken Burgers 520g		Fresh Meat -Fish & Seafood /  Meat & Poultry Recipes
+NONE	SKLAVENITIS_WOLT_YPSONAS	Roast Chicken Sandwich 225g		Ready to Eat / Salads-Sandwiches- Fruit Snacks & Healthy Desserts
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	BioEvmeos Goat Liver Bio Greek Freshly Frozen Approx. 1kg		BIO / BIO MEAT
+NONE	WOLT_ALION_AND_MORE_LIMASSOL	BioEvmeos Chicken Livers & Gizzards Organic Greek Freshly Frozen 500g		BIO / BIO MEAT

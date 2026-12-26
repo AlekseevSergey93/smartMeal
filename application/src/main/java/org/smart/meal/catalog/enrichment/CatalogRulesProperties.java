@@ -9,7 +9,7 @@ import java.math.BigDecimal;
  * Thresholds of the computed recipe data.
  *
  * @param maxKcalDeviation   relative difference between calculated and source kcal above which a
- *                           recipe goes to manual review (0.25 = 25%)
+ *                           complete USDA recalculation is required (0.25 = 25%)
  * @param ketoMaxCarbsG      KETO: carbs per portion, g
  * @param highProteinMinShare HIGH_PROTEIN: min share of kcal from protein
  * @param lowCarbMaxShare    LOW_CARB: max share of kcal from carbs

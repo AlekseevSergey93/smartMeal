@@ -52,11 +52,23 @@ public class RecipeRecalculator {
                 .toList();
         boolean allMatched = RecipeRules.allLinesMatched(lines);
         NutritionFacts portion = RecipeNutritionCalculator.perPortion(lines, ingredientsById).orElse(null);
+        // Always start from the dictionary. Comparing yesterday's replacement to the source could
+        // reverse the decision on the next RECALCULATE.
+        RecipeStatus status = rules.status(recipe, allMatched, portion);
+        boolean usdaRecalculated = false;
+        if (status == RecipeStatus.NEEDS_REVIEW && rules.exceedsKcalDeviation(recipe, portion)) {
+            var usda = RecipeNutritionCalculator.usdaPerPortion(lines, ingredientsById);
+            if (usda.isPresent()) {
+                portion = usda.get();
+                usdaRecalculated = true;
+                status = rules.usdaStatus(recipe, portion, ingredientsById);
+            }
+        }
         recipe.applyCalculation(
-                portion,
+                portion, usdaRecalculated,
                 rules.tags(recipe, matched, allMatched, portion),
                 RecipeRules.allergens(matched),
-                rules.status(recipe, allMatched, portion));
+                status);
     }
 
     /** Recalculates all recipes, one transaction per recipe. Returns the number of recipes per status. */

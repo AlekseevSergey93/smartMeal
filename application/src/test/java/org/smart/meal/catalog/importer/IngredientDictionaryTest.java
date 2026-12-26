@@ -6,8 +6,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.catalog.Allergen;
+import org.smart.meal.catalog.domain.Diet;
 import org.smart.meal.catalog.domain.Ingredient;
 import org.smart.meal.catalog.domain.IngredientAlias;
+import org.smart.meal.catalog.domain.MeasureUnit;
 import org.smart.meal.catalog.enrichment.RecipeRecalculator;
 import org.smart.meal.i18n.AppLocale;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +23,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary through V24
+ * Regression tests of {@link IngredientMatcher} on the real dictionary through V29
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
  * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
  * on whole eda.ru lines: parsing, matching and conversion to grams.
@@ -43,7 +45,7 @@ class IngredientDictionaryTest {
 
     @Test
     void everyNameAndAliasMatchesItsOwnIngredient() {
-        assertThat(ingredients).as("dictionary through V24").hasSizeGreaterThanOrEqualTo(357);
+        assertThat(ingredients).as("dictionary through V29").hasSizeGreaterThanOrEqualTo(362);
         List<String> conflicts = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             List<IngredientAlias> terms = new ArrayList<>(ingredient.getAliases());
@@ -111,6 +113,13 @@ class IngredientDictionaryTest {
             Сливки,                         cream
             Сливки 10%-ные,                 cream_10
             Сливки 20%-ные,                 cream_20
+            Сливки 22%-ные,                 cream_22
+            Сливки 23%-ные,                 cream_23
+            Гхи,                            ghee
+            Горубша горячего копчения,      hot_smoked_pink_salmon
+            Горбуша горячего копчения,      hot_smoked_pink_salmon
+            Горбуша холодного копчения,     salmon
+            Тунец,                          tuna_canned
             Сливки 33%-ные,                 cream
             Сливки 35%-ные,                 cream
             Сыр рикотта,                    ricotta
@@ -130,6 +139,10 @@ class IngredientDictionaryTest {
             Перец черри,                    bell_pepper
             Красные помидоры черри,         cherry_tomato
             Говяжий фарш,                   minced_beef
+            Телячья вырезка,                veal_tenderloin
+            Говяжья вырезка,                beef
+            Вырезка,                        beef
+            Телятина,                       beef
             Куриный фарш,                   minced_chicken
             Бараний фарш,                   minced_lamb
             Телячий фарш,                   minced_veal
@@ -311,6 +324,126 @@ class IngredientDictionaryTest {
                 .hasValueSatisfying(grams -> assertThat(grams).isEqualByComparingTo(expectedGrams));
     }
 
+    @ParameterizedTest(name = "{0}, {1} servings -> {3} g per serving")
+    @CsvSource(delimiter = '|', textBlock = """
+            Французский багет, 1 штука        | 12 | Багет нарезать на 12 ломтиков.             | 20.83
+            Французский багет, 1/3 штуки      |  2 | Нарезать хлеб.                            | 41.63
+            Французский багет, 0.333333333333333 штук | 2 | Нарезать хлеб.                      | 41.67
+            Батон, 0.5 штуки                  |  4 | Нарезать батон на небольшие кусочки.       | 50
+            Нарезной батон, 1 штука           |  8 | Нарезать кубиками.                         | 50
+            Чиабатта, 1 штука                 |  4 | Разрезать чиабатту пополам.                | 57.50
+            Пшеничные тортильи, 6 штук        |  3 | Разогреть лепешки.                         | 98
+            Французский багет, 160 г          |  4 | Подсушить в духовке.                       | 40
+            Французский багет, 2 ломтика      |  3 | Обжарить.                                 | 20
+            Французский багет, 12 штук        |  4 | Обжарить кусочки багета.                   | 240
+            Нарезной батон, 4 штуки           |  2 | Поджарить ломтики.                         | 160
+            Чиабатта, 2 штуки                 |  2 | Разрезать вдоль.                           | 80
+            Пита, 2 штуки                     |  4 | Разогреть.                                | 40
+            Хлеб, 1 штука                     |  2 | Нарезать.                                 | 40
+            """)
+    void preservesSourceAndShoppingIngredientWhenWeighingBread(String line, int servings, String step,
+                                                                String expectedGrams) {
+        assertRecipeMeasure(line, servings, step, "bread", expectedGrams);
+    }
+
+    @ParameterizedTest(name = "{0}, {1} servings -> {4} g per serving")
+    @CsvSource(delimiter = '|', textBlock = """
+            Пшеничная мука, 1 стакан      | 4 | Насыпьте муку в тарелку.                  | flour  | 32.5
+            Пшеничная мука, 0.5 стаканов  | 3 | Объём стакана — 250 мл.                    | flour  | 26.67
+            Пшеничная мука, 3 стакана     | 6 | Взять 3 стакана муки (по 250 мл).          | flour  | 80
+            Пшеничная мука, 1 стакан      | 4 | Добавить стакан (250 мл) муки.             | flour  | 40
+            Пшеничная мука, 1 стакан      | 4 | Добавить стакан (250 мл) молока.           | flour  | 32.5
+            Пшеничная мука, 1 стакан      | 4 | Добавить стакан муки (200–250 г).          | flour  | 26.5
+            Пшеничная мука, 1 стакан      | 4 | Добавить 200 г муки.                       | flour  | 26.5
+            Пшеничная мука, 2 стакана     | 4 | Объем стакана 180 мл.                      | flour  | 53
+            Пшеничная мука, 30 стаканов   | 2 | Перемешать.                               | flour  | 1590
+            Ржаная мука, 1 стакан         | 4 | Перемешать.                               | flour  | 26.5
+            Пшеничная мука, 2 столовые ложки | 1 | Смешать.                                | flour  | 15.9
+            Пшеничная мука, 100 г         | 4 | Объем стакана 250 мл.                      | flour  | 25
+            Сливочное масло, 10 столовых ложек | 4 | Растопите масло.                     | butter | 35.5
+            Сливочное масло, 1 столовая ложка | 1 | Добавить ложку с горкой сливочного масла. | butter | 13.67
+            Сливочное масло, 70 столовых ложек | 6 | Обжарить.                             | butter | 159.43
+            Топленое масло, 1 столовая ложка | 1 | Растопить.                              | ghee   | 12.8
+            Гхи, 100 г                         | 4 | Нагреть.                              | ghee   | 25
+            Сливки 22%-ные, 200 мл             | 4 | Влить.                                | cream_22 | 50
+            Сливки 23%-ные, 1 стакан           | 2 | Влить.                                | cream_23 | 100
+            Горубша горячего копчения, 300 г   | 6 | Разобрать на волокна.                 | hot_smoked_pink_salmon | 50
+            Оливковое масло, 1 столовая ложка | 1 | Перемешать.                            | olive_oil | 13.65
+            Растительное масло, 8 столовых ложек | 4 | Жарить.                            | vegetable_oil | 27.6
+            Филе лосося, 4 штуки          | 4 | Запечь в духовке при 200 градусах.         | salmon | 140
+            Филе лосося, 4 штуки          | 4 | Взять 4 двухсотграммовых филе лосося.      | salmon | 200
+            Стейк из сёмги, 2 штуки       | 2 | Обжарить.                                 | salmon | 150
+            Стейк из семги, 4 штуки       | 4 | Взять 4 стейка свежей семги или лосося по 200 г. | salmon | 200
+            Стейк из лосося, 2 штуки      | 2 | Стейки по 240 г.                           | salmon | 300
+            Филе лосося, 1 штука          | 4 | Разрезать на порционные куски.             | salmon | 75
+            Филе лосося, 400 штук         | 10 | Смешать.                                 | salmon | 12000
+            Филе лосося, 2 куска          | 2 | Обжарить.                                 | salmon | 100
+            Филе лосося, 250 г            | 4 | Сварить.                                  | salmon | 62.5
+            Форель, 1 штука               | 1 | Запечь.                                   | salmon | 300
+            """)
+    void recipeMeasuresKeepOriginalLineAndCode(String line, int servings, String step, String code, String grams) {
+        assertRecipeMeasure(line, servings, step, code, grams);
+    }
+
+    private static void assertRecipeMeasure(String line, int servings, String step, String code, String grams) {
+        var parsed = new ParsedRecipe("Блюдо", null, null, servings, 10, List.of("Основные блюда"),
+                List.of(), null, null, List.of(line), List.of(new ParsedRecipe.Step(step, null)));
+        var content = new RecipeContentFactory(new IngredientLineParser())
+                .create(parsed, AppLocale.RU, matcher, new MatchingStats(), null);
+        var item = content.ingredients().getFirst();
+        assertThat(item.getIngredientId()).isEqualTo(byCode(code).getId());
+        assertThat(item.getOriginalText()).isEqualTo(line);
+        assertThat(item.getGramsPerPortion()).isEqualByComparingTo(grams);
+    }
+
+    @Test
+    void correctedVolumesKeepOriginalUnitsAndRequireBothSteps() {
+        String url = "https://eda.rambler.ru/recepty/vypechka-deserty/yablochnyy-pirog-s-vanilnym-kremom-188643";
+        String original = "Молоко, 350 л";
+        var line = new IngredientLineParser().parse(original, AppLocale.RU);
+        assertThat(ReviewedRecipeIngredients.resolve(url, line, List.of("Влить 250 мл молока."))).isSameAs(line);
+        var parsed = new ParsedRecipe("Пирог", null, null, 10, 30, List.of("Выпечка и десерты"),
+                List.of(), null, null, List.of(original), List.of(new ParsedRecipe.Step("Влить 250 мл молока.", null),
+                new ParsedRecipe.Step("Влить 100 мл молока.", null)));
+        var content = new RecipeContentFactory(new IngredientLineParser())
+                .create(parsed, AppLocale.RU, matcher, new MatchingStats(), url);
+        var milk = content.ingredients().getFirst();
+        assertThat(milk.getOriginalText()).isEqualTo(original);
+        assertThat(milk.getUnit()).isEqualTo(MeasureUnit.L);
+        assertThat(milk.getQuantity()).isEqualByComparingTo("350");
+        assertThat(milk.getGramsPerPortion()).isEqualByComparingTo("36.05");
+    }
+
+    @Test
+    void reviewedLineRequiresSameSourceAmountAndInstruction() {
+        String url = "https://eda.rambler.ru/recepty/osnovnye-blyuda/bistro-obzharennij-tunec-15637";
+        var line = new IngredientLineParser().parse("Тунец, 400 г", AppLocale.RU);
+        var steps = List.of("Перевернуть рыбу плоской лопаточкой.");
+        assertThat(code(ReviewedRecipeIngredients.resolve(url, line, steps).name())).isEqualTo("tuna");
+        assertThat(code(ReviewedRecipeIngredients.resolve("other", line, steps).name())).isEqualTo("tuna_canned");
+        assertThat(code(ReviewedRecipeIngredients.resolve(url, line, List.of("Слить жидкость.")).name()))
+                .isEqualTo("tuna_canned");
+        var can = new IngredientLineParser().parse("Тунец, 1 банка", AppLocale.RU);
+        assertThat(code(ReviewedRecipeIngredients.resolve(url, can, steps).name())).isEqualTo("tuna_canned");
+        assertThat(code("Постное масло")).isNull();
+    }
+
+    @Test
+    void vealTenderloinHasItsOwnRawProfileAndKeepsTheMeatRestrictions() {
+        var cut = byCode("veal_tenderloin");
+        assertThat(matcher.match("Veal fillet", AppLocale.EN)).contains(cut);
+        assertThat(cut.getDiet()).isEqualTo(Diet.NON_VEGETARIAN);
+        assertThat(cut.getAllergens()).isEqualTo(byCode("beef").getAllergens());
+        assertThat(cut.gramsPerUnit(MeasureUnit.SLICE)).isEqualByComparingTo("100");
+        assertThat(cut.gramsPerUnit(MeasureUnit.PIECE)).isEqualByComparingTo("250");
+        assertThat(cut.nutrientsEditableByImport()).isFalse();
+        var per100 = cut.nutritionPer100g().orElseThrow();
+        assertThat(per100.kcal()).isEqualByComparingTo("97");
+        assertThat(per100.protein()).isEqualByComparingTo("19");
+        assertThat(per100.fat()).isEqualByComparingTo("2.3");
+        assertThat(per100.carbs()).isZero();
+    }
+
     @Test
     void wrongNutrientsAreReplacedManuallyAndTvorogIsManual() {
         Ingredient sausage = byCode("sausage");
@@ -347,6 +480,10 @@ class IngredientDictionaryTest {
             ricotta,      170851, 150
             cream_10,           , 118
             cream_20,           , 203
+            cream_22,           , 222
+            cream_23,           , 232
+            ghee,         173412, 876
+            hot_smoked_pink_salmon, , 164.6
             halloumi,           , 325
             """)
     void correctedProfilesAreAvailableWithoutCallingFdc(String code, String fdcId, String kcal) {
@@ -355,6 +492,17 @@ class IngredientDictionaryTest {
         assertThat(ingredient.nutrientsEditableByImport()).isEqualTo(fdcId != null);
         assertThat(ingredient.nutritionPer100g()).hasValueSatisfying(
                 facts -> assertThat(facts.kcal()).isEqualByComparingTo(kcal));
+    }
+
+    @Test
+    void specificFoodsKeepParentDietAndAllergens() {
+        for (String code : List.of("cream_22", "cream_23", "ghee")) {
+            assertThat(byCode(code).getDiet()).isEqualTo(Diet.VEGETARIAN);
+            assertThat(byCode(code).getAllergens()).containsExactly(Allergen.LACTOSE);
+        }
+        Ingredient fish = byCode("hot_smoked_pink_salmon");
+        assertThat(fish.getDiet()).isEqualTo(Diet.NON_VEGETARIAN);
+        assertThat(fish.getAllergens()).containsExactly(Allergen.FISH);
     }
 
     private static Ingredient byCode(String code) {

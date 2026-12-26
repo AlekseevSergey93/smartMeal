@@ -2,9 +2,11 @@
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT json_build_object('review_amounts', EXISTS (
     SELECT 1 FROM flyway_schema_history WHERE version = '24' AND success
+), 'review_sources', EXISTS (
+    SELECT 1 FROM flyway_schema_history WHERE version = '28' AND success
 ), 'dictionary', json_object_agg(i.code, json_build_object(
     'ru', t.name, 'category', i.category, 'kcal', i.kcal_100, 'p', i.protein_100,
-    'f', i.fat_100, 'c', i.carbs_100, 'piece', i.grams_per_piece,
+    'f', i.fat_100, 'c', i.carbs_100, 'fiber', i.fiber_100, 'piece', i.grams_per_piece,
     'density', i.density_g_per_ml, 'source', i.nutrient_source, 'fdc', i.fdc_id,
     'query', i.fdc_query, 'weights', (SELECT json_object_agg(w.unit, w.grams)
         FROM ingredient_unit_weight w WHERE w.ingredient_id = i.id)) ORDER BY i.code))
@@ -13,7 +15,9 @@ FROM ingredient i LEFT JOIN ingredient_i18n t ON t.ingredient_id = i.id AND t.lo
 SELECT row_to_json(s) FROM (
     SELECT r.id, r.status, r.duplicate_of, r.source_url AS url, t.title, r.meal_category AS category,
            r.servings, r.source_kcal AS src, r.kcal_portion AS kcal, r.protein_portion AS p,
-           r.fat_portion AS f, r.carbs_portion AS c, rr.payload->'nutrition' AS nutrition,
+           r.fat_portion AS f, r.carbs_portion AS c, r.fiber_portion AS fiber,
+           (to_jsonb(r)->>'usda_recalculated')::boolean AS usda_recalculated,
+           rr.payload->'nutrition' AS nutrition,
            rr.payload->>'recipeYield' AS yield, rr.payload->'recipeIngredient' AS original,
            CASE WHEN r.status = 'NEEDS_REVIEW' THEN
                (SELECT string_agg(step->>'text', ' ') FROM jsonb_array_elements(rr.payload->'recipeInstructions') step)

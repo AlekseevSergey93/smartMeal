@@ -2,14 +2,14 @@ package org.smart.meal.pricing.matching;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static java.util.Map.entry;
 
 /**
  * English shelf names often include a brand even when the feed has no brand field.
- * Only promote an existing dictionary suggestion when both the department and the
- * entire cleaned name fit the ingredient. Do not remove arbitrary leading words.
+ * Require a full name and a suitable department for brand-specific promotions.
  */
 final class GroceryRules {
 
@@ -76,35 +76,117 @@ final class GroceryRules {
     );
 
     private static final Pattern SPRING_ONION = Pattern.compile(
-            "(?:fresh )?(?:cut )?spring onions?(?: alion)?(?: g)?", Pattern.CASE_INSENSITIVE);
+            "(?:fresh )?(?:cut )?spring onions?(?: alion| bunch)?(?: g)?", Pattern.CASE_INSENSITIVE);
 
-    static String dictionaryText(String text) {
+    // Unknown departments are allowed at import time. Check the original name before removing the brand.
+    private static final Pattern NON_FOOD_DEPARTMENT = Pattern.compile(
+            "\\b(?:pets?|cat food|dog food|cat products|dog products|household|cleaning|dishwashing|laundry|"
+            + "bath|haircare|hair care|personal care|skin ?care|beauty|toiletries|shaving|soap|candles?|"
+            + "toys|garden|utensils|home & office|baby(?! & special diet)|babies|fragrance|perfume)\\b");
+    private static final Pattern NON_FOOD_NAME = Pattern.compile(
+            "\\b(?:whiskas|dreamies|pedigree|friskies|purina|dog ?food|cat ?food|kitten|puppy|"
+            + "soap|shampoo|shower gel|cleaner|detergent|dishwasher|toothpaste|candles?|knife|knives)\\b");
+
+    static boolean unsuitable(String name, String brand, String category) {
+        return category != null && NON_FOOD_DEPARTMENT.matcher(category.toLowerCase(Locale.ROOT)).find()
+                || NON_FOOD_NAME.matcher(name.toLowerCase(Locale.ROOT)).find()
+                || brand != null && NON_FOOD_NAME.matcher(brand.toLowerCase(Locale.ROOT)).find();
+    }
+
+    private static final Pattern RAW_MEAT = Pattern.compile(
+            "\\b(?:meat|chicken|poultry|beef|butcher|turkey|lamb|pork)\\b|^frozen(?: +food products)?$");
+    private static final Pattern PREPARED = Pattern.compile(
+            "ready|recipe|cooked|rotisserie|breaded|burger|deli|packaged cold cuts|/ *cold cuts|snack|seasoning|jerky");
+    private static final Pattern POULTRY = Pattern.compile(
+            "(?:(?:nefeli|petinos|paradisiotis|mintikk?is|ayios epifanios|frangou|(?:n )?sofocleous|"
+            + "chicken palaichori|fytos|anna) )?(?:(?:fresh|free range|boneless) )*"
+            + "(whole chicken|chicken (?:wings?|drumsticks?|thighs?|breasts?|livers?|hearts?|gizzards?|"
+            + "legs?|leg quarter|(?:inner )?fillet(?: inner)?|(?:leg )?minced?(?: meat)?))"
+            + "(?: bone in| boneless| skinless| no skin| without skin bones| skinless boneless| boneless skinless)?"
+            + "(?: kg| gr| g)?");
+    private static final Pattern BEEF = Pattern.compile(
+            "(?:(?:arlyco|kountouros|katsikid[ie]s|melis|french|australian|boneless dutch) )?"
+            + "(?:stewing beef|beef (?:knuckle|topside|fillet|shank|shin|shoulder|flank|sirloin|ribeye|"
+            + "striploin|tenderloin|cubes|chops?|strips|rump)(?: steak)?(?: local produce| in| denmark| uruguay)?)"
+            + "(?: kg| gr| g)?");
+    private static final Pattern LIVER = Pattern.compile("(?:fresh )?(?:beef|veal|calf|ox) liver(?: kg| gr| g)?");
+    private static final Pattern CANDY = Pattern.compile("m m(?: s)? (?:chocolate|salted caramel)");
+    // Unlike a pack size, the fat content selects a distinct ingredient in the recipe dictionary.
+    private static final Pattern CREAM = Pattern.compile(
+            "(?:(?:meggle )?(?:milk |dairy )?|alambra (?:milk|cooking|whipping) )cream (10|20|22|23)\\s*%(?: fat)?(?:,? \\d+\\s*(?:l|ml|g))?", Pattern.CASE_INSENSITIVE);
+
+    static String dictionaryText(String text, String category, String original) {
         // The English dictionary has "green onions" but "spring onions" would match plain onion.
-        return SPRING_ONION.matcher(text).matches() ? "green onions" : text;
+        if (SPRING_ONION.matcher(text).matches()) {
+            return "green onions";
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        String shelf = category == null ? "" : category.toLowerCase(Locale.ROOT);
+        if ((shelf.contains("dairy") || shelf.contains("milk cream")) && !shelf.contains("sour cream")
+                && !shelf.contains("ice cream")) {
+            Matcher cream = CREAM.matcher(original.strip());
+            if (cream.matches()) {
+                return "cream " + cream.group(1) + "%";
+            }
+        }
+        if (CANDY.matcher(lower).matches() && shelf.contains("chocolat")) {
+            return "candy";
+        }
+        if (!RAW_MEAT.matcher(shelf).find() || PREPARED.matcher(shelf).find()) {
+            return text;
+        }
+        Matcher poultry = POULTRY.matcher(lower);
+        if (poultry.matches()) {
+            String cut = poultry.group(1);
+            if (cut.contains("mince")) {
+                return "minced chicken";
+            }
+            if (cut.contains("fillet")) {
+                return "chicken breast";
+            }
+            return cut.equals("chicken leg quarter") ? "chicken leg" : cut;
+        }
+        if (BEEF.matcher(lower).matches()) {
+            return "beef";
+        }
+        return LIVER.matcher(lower).matches() ? "beef liver" : text;
     }
 
     private GroceryRules() {
     }
 
-    static double confidence(String code, String text, String category, double coverage) {
-        if (category == null) {
-            return coverage;
-        }
-        String department = category.strip().toLowerCase(Locale.ROOT);
+    static boolean compatible(String code, String text, String category) {
+        String department = category == null ? "" : category.strip().toLowerCase(Locale.ROOT);
+        String label = text.toLowerCase(Locale.ROOT);
         // A brand stripped from a chocolate bar or a deli cut can leave just "milk" or "chicken breast".
         boolean incompatible = switch (code) {
             case "milk" -> department.contains("chocolate");
-            case "chicken_breast", "turkey" -> department.contains("cold cuts");
-            case "green_onion" -> text.toLowerCase(Locale.ROOT).startsWith("leek");
+            // Some Wolt stores decorate the alcohol department with emoji, bypassing the import filter.
+            case "rum", "whisky", "liqueur", "cream_liqueur", "amaretto", "brandy", "tequila", "gin",
+                    "vodka", "wine", "fortified_wine", "beer", "cider", "sake" -> true;
+            case "chocolate" -> department.contains("ice cream") || label.contains("cocoa powder");
+            case "baking_powder" -> label.contains("cocoa powder");
+            case "cream" -> department.contains("ice cream");
+            case "dried_herbs" -> label.startsWith("fresh ");
+            case "sesame" -> label.contains("tahini");
+            case "walnuts" -> label.contains("cashew");
+            case "bulgur" -> label.contains("couscous");
+            case "chicken", "chicken_breast", "chicken_drumstick", "chicken_thigh", "chicken_leg",
+                    "chicken_wing", "chicken_liver", "chicken_gizzards", "chicken_hearts", "minced_chicken",
+                    "turkey", "beef", "minced_beef", "beef_liver", "veal_tenderloin", "minced_pork", "pork", "lamb" ->
+                    !RAW_MEAT.matcher(department).find() || PREPARED.matcher(department).find()
+                            || department.startsWith("cold cuts");
+            case "green_onion" -> label.startsWith("leek") || label.contains(" leek");
             case "peach", "orange", "lemon" -> department.startsWith("drinks");
             case "vanilla" -> department.contains("ice cream") || department.contains("candle");
             default -> false;
         };
-        if (incompatible) {
-            return 0;
-        }
+        return !incompatible;
+    }
+
+    static double confidence(String code, String text, String category, double coverage) {
         Rule rule = RULES.get(code);
-        return rule != null && rule.department().matcher(department).find()
+        return category != null && rule != null && rule.department().matcher(category.strip().toLowerCase(Locale.ROOT)).find()
                 && rule.name().matcher(text.toLowerCase(Locale.ROOT)).matches() ? 1 : coverage;
     }
 }

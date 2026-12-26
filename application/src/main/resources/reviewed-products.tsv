@@ -1,0 +1,358 @@
+department	ingredient_code	names
+BAKING	baking_powder	royal baking powder|baking powder royal
+BAKING	bread	royale white sliced bread|karamolegkos wheat sliced toast bread|royale allinsons wholemeal sliced bread|pema pumpernickel bread
+BAKING	bread	royale wholemeal sliced bread|greek pita bread|fitides pitta bread small
+BAKING	chocolate	bakandys dark chocolate couverture|bakandys couverture dark chocolate|yiotis cooking white chocolate couverture|nestle dessert cooking milk chocolate couverture
+BAKING	chocolate	nestle dessert cooking dark chocolate couverture|cadbury bournville classic dark chocolate|nestle dessert couverture milk chocolate|parpis dark chocolate couverture
+BAKING	chocolate	parpis white chocolate couverture|parpis milk chocolate couverture|yiotis couverture chocolate drops
+BAKING	coconut_flakes	amalia coconut flakes|ola bio desiccated coconut|eubio desiccated coconut bio|natural life desiccated coconut
+BAKING	coconut_flakes	bio coconut flakes
+BAKING	flavoring	essence monami vanilla flavouring|mon ami vanilla flavouring essence
+BAKING	flour	mitsides village flour|flour mitsides village|mitsides wholemeal flour|triumph village flour
+BAKING	gelatin	gelatine davies sachets|davies gelatine|blossom gelatin powder
+BAKING	glucose_syrup	olympos glucose syrup
+BAKING	gluten_free_flour	caputo flour gluten free
+BAKING	starch	bioagros tapioca starch
+BAKING	starch	natural life maize starch|amalia maize starch|starch blossom corn flour|g charalambous nisiasto maize starch
+BAKING	starch	potato starch xozayshka|amalia maize powdered starch|amalia maize starch nisiastos|starch jolly corn flour
+BAKING	sugar	mon ami light brown sugar|silverspoon granulated sugar|agia skepi gold sugar bio|g charalambous icing sugar
+BAKING	sugar	tate lyle light brown sugar
+BAKING	vanilla	dr oetker madagascan vanilla extract
+BAKING	yeast	allinson easy bake yeast|blossom instant dry yeast|yeast yiotis dry instant
+CHOCOLATE	chocolate	galaxy smooth milk chocolate|cadbury chocolate dairy milk|ion milk chocolate long|bakandys milk couverture
+CHOCOLATE	chocolate	ion milk chocolate|lacta milk chocolate|cadbury dairy milk|galaxy milk chocolate
+DAIRY	almond_milk	delta almond drink|alpro almond drink sugar free roasted|alpro almond drink sugar free unroasted|policom mand or barista almond milk
+DAIRY	almond_milk	delta almond milk no added sugar|rude health organic almond drink|delta almond milk|alpro almond milk
+DAIRY	butter	kerrygold butter salted|butter kerrygold pure irish salted
+DAIRY	butter	president gold french butter unsalted|olympos organic cow s butter fat
+DAIRY	ghee	khanum butter ghee|ola bio ghee clarified butter
+DAIRY	cheese_hard	alambra gouda grated cheese|kerrygold mature cheddar cheese|kerrygold mild cheddar cheese|vepo tilsiter cheese sliced
+DAIRY	cheese_hard	alpiland gouda light cheese slices|cathedral city mild cheddar cheese|alambra edam grated cheese|vepo gouda cheese sliced
+DAIRY	cheese_hard	char christis kefalotyri|alambra sliced gouda
+DAIRY	cheese_hard	charalambides christis kefalotyri cheese|kerrygold cheddar cheese in slices|charalambides christis gouda light cheese slices|alambra cheddar cheese sliced
+DAIRY	cheese_hard	valio edam sliced free|valio gouda sliced free|redda edam sliced cheese|vepo edam light sliced cheese
+DAIRY	cheese_hard	kerrygold mature cheddar|kerrygold white cheddar sliced|valio edam slices free|valio edam light lactose free slices free
+DAIRY	cottage_cheese	arla cottage cheese protein|cottage cheese dirollo|milochka cottage cheese fat
+DAIRY	cottage_cheese	cottage cheese classic lithuanian svalya nonfat|cottage cheese classic lithuanian svalya
+DAIRY	cream	charalambides christis uht fresh cream|lanitis dairy cream|cucina d oro cooking cream|charalambides christis dairy cream
+DAIRY	cream	charalambides christis uht light fresh cream
+DAIRY	cream	marata milk cream|marata cream
+DAIRY	cream_cheese	arla cream cheese natural|arla cream cheese light|arla cream cheese lactose free|philadelphia cream cheese light
+DAIRY	cream_cheese	arla natural cream cheese|emborg cream cheese
+DAIRY	egg	app free range eggs
+DAIRY	egg_white	nikiforou egg whites|nikiforou egg white|nikiforou fresh egg white
+DAIRY	halloumi	alambra mixed halloumi|alambra traditional halloumi|charalambides christis halloumi|halloumi pdo char christis traditional
+DAIRY	milk	achnagal fresh cypriot milk|lanitis fresh milk light fat|charalambides christis fresh milk light fat|charalambides christis fresh milk delact
+DAIRY	milk	alambra fresh milk lactose free fat|charalambides christis delact fresh milk lactose free
+DAIRY	milk	polmlek uht milk
+DAIRY	milk	ultra pasteurized drinking milk galichina|char christis fresh milk full fat|char christis fresh milk light fat|char christis delact milk
+DAIRY	mozzarella	granarolo mozzarella|arla shredded mozzarella|vepo mozzarella grated cheese|alpiland mozzarella cheese slices
+DAIRY	mozzarella	vepo mozzarella cheese sliced|granarolo mini mozzarella cheese|redda mozzarella grated cheese|arla mozzarella slices
+DAIRY	ricotta	caseificio valcolatte ricotta|aurichio ricotta|gennaro auricchio ricotta|cranarolo ricotta
+DAIRY	sour_cream	smetana sour cream galichina
+DAIRY	soy_milk	alpro barista soya drink
+DAIRY	soy_milk	alpro soya drink original|rude health organic soya drink|alpro soya drink unsweetend|alpro soya drink light
+DAIRY	yogurt	char christis strained yogurt|char christis strained yogurt light|charalambides kristis yogurt strained|zita yogurt strained light
+DAIRY	yogurt	charalambides christis staggato fat yogurt|charalambides christis strained yogurt light|zita strained yogurt light|charalambides christis staggato yogurt fat free
+DAIRY	yogurt	charalambides christis strained yoghurt|zita strained yoghurt|charalambides christis strained yoghurt light|zita strained light yoghurt
+DAIRY	yogurt	charalambides christis yoghurt straggato fat|zita strained yoghurt light|fage total strained yoghurt|yogurt char christis straggato
+DAIRY	yogurt	charalambides christis yogurt straggato light|metro yoghurt fat|zita super strained yogurt light|zita super strained low fat yogurt fat
+DAIRY	yogurt	kkantis yoghurt|fage total strained yogurt|zita strained yoghurt fat|charalambides christis yoghurt straggato
+DAIRY	yogurt	kri kri authentic greek yoghurt|kri kri strained yoghurt|kri kri high protein superspoon plain yogurt
+DAIRY	yogurt	metro yoghurt light|metro yoghurt full fat|olympos selected farms greek strained yogurt fat|to monadiko strained yoghurt with probiotics
+DAIRY	yogurt	yogurt char christis straggato authentic|zita super strained light yogurt|charalambides christis straggato yoghurt plain|charalambides christis yoghurt straggato light
+DAIRY	yogurt	yogurt greek style
+DAIRY	yogurt	zita strianed yoghurt|charalambides kristis strained yogurt|charalambides christis straggato yoghurt|charalambides christis strained yoghurt fat
+DELI	bacon	metro streaky bacon slices|kountouros pork bacon
+DELI	pate	sokolow liver pate|gregoriou liver pate
+DELI	sausage	metro pitsilia sausages|doktorskaja zavtr sausages|metro traditional thin sausages|metro frankfurters sausages
+DELI	sausage	pork sausage doktorskaya tri porosenka|sausages kabanos tarczynski with pork meat|duda kabanosky pork sausage|wudy sausages
+DELI	sausage	wudy sausage classic|tri porosenka doktorskaja sausage|meica deutschlander sausages|grigoriou frankfurt sausages
+DRINKS	apple_juice	kean apple juice|lanitis apple juice
+DRINKS	pomegranate_juice	zoi pomegranate juice
+DRINKS	tomato_juice	sws tomato juice
+DRINKS	water	evian mineral water|kykkos natural mineral water|agros mineral water|saint nicholas natural mineral water
+DRINKS	water	evian natural mineral spring water|agros natural mineral water|fiji natural artesian water
+FISH	cod_liver	botman natural cod liver in own juice|cod liver in own oil
+FISH	cod_liver	cod liver in its juice|cod liver in its own sauce|cod liver in natiral sauce mencu aknas|cod liver in own oil banga
+FISH	cod_liver	cod liver riga gold
+FISH	crab_sticks	premium chilled surimi sticks|chilled surimi sticks|chilled surimi sticks in pieces
+FISH	herring	herring fillet lighlty salted bulk|lightly salted atlantic herring fillet matias original in oil|traditionally salted herring fillet in oil
+FISH	salmon	psarodimos salmon fillet portion|atlantic salmon steaks|salmon steak norway
+FISH	shrimp	emafoods shrimps cleaned
+FISH	shrimp	fish choice blanched pdto shrimps
+FISH	tuna	frozen yellowfin tuna steaks by ribeye club|the ribeye club yellowfin tuna steaks|wild seafood yellowfin tuna steaks
+FISH	white_fish	emafoods alaska pollock fillet|the ribeye club black cod steaks|wild seafood black cod steaks|frozen wild black cod steaks by ribeye club
+FROZEN	avocado	holy avocado halves minis|holy avocado cuts
+FROZEN	beans	barba stathis black eyed beans
+FROZEN	berries	ardo blueberries|ardo strawberries|ardo raspberries|bgw frozen blueberry
+FROZEN	berries	emafoods strawberry
+FROZEN	broccoli	barba stathis broccoli|emafoods broccoli|barba stathis frozen broccoli|frozen broccoli spain
+FROZEN	broth	frozen brothe él signature organic unsalted beef broth|frozen brothe él signature organic unsalted chicken broth
+FROZEN	carrot	ardo baby carrots
+FROZEN	corn	barba stathis sweet corn
+FROZEN	filo_pastry	chrysi zymi phyllo kroustas for pies|marata country style filo pastry with evvo
+FROZEN	green_beans	barba stathis green beans
+FROZEN	green_peas	barba stathis peas|birds eye garden peas|mintikkis frozen peas|my green peas
+FROZEN	mixed_vegetables	mintikkis frozen mixed vegetables|edesma mix broccoli cauliflower carrot
+FROZEN	okra	barba stathis okra
+FROZEN	onion	barba stathis chopped onion
+FROZEN	pelmeni	love beef dumplings пельмени с говядиной|love chicken dumplings пельмени с курицей|my family dumplings with pork and beef пельмени с свининой и говядиной|siberian xxl dumplings with pork and beef пельмени со свининой и говядиной
+FROZEN	pelmeni	pelmeni germes with beef|pelmeni germes pork beef|frozen pork and beef pelmeni by multicook|smile factory pork beef pelmeni
+FROZEN	pelmeni	pelmeni with pork and beef|pelmeni with beef meat|pelmeni with chicken|germes dumplings with pork and beef пельмени со свининой и говядиной
+FROZEN	pineapple	bgw frozen pineapple
+FROZEN	puff_pastry	xrisi zimi puff pastry sheet|kanaki puff pastry|chryssi zymi puff pastry for pies desserts
+FROZEN	spinach	barba stathis spinach leaves|barba stathis spinach|my spinach leaves|marata spinach leaves in portion s
+GRAIN	beans	black eye beans|lisko white beans
+GRAIN	buckwheat	altaiskaia skazka buckwheat groats
+GRAIN	buckwheat	buckwheat kernels pere|unground buckwheat yarmarka selected|unground buckwheat yarmarka|buckwheat uvelka
+GRAIN	buckwheat	buckwheat βιο βιοαγρός|buckwheat βιο biosun|buckwheat kernels art foods|green buckwheat
+GRAIN	bulgur	mitsides bulgur wheat|lisko bulgur wheat medium|kepola bulgur wheat|bulgur wheat
+GRAIN	corn_flakes	kelloggs corn flakes
+GRAIN	dry_peas	agia skepi split peas yellow bio|carnation foods yellow split peas|charilaou yellow split peas|eubio split peas bio
+GRAIN	dry_peas	green split peas βιο βιοαγρός|kaouris yellow split peas|split peas gr горох половинчатый|split peas yarmarka
+GRAIN	dry_peas	yellow split peas
+GRAIN	lentils	red lentils bio biosun
+GRAIN	millet	millet βιο βιοαγρός|millet yarmarka|millet art foods
+GRAIN	oats	oat flakes hercules yarmarka|quaker oats tin
+GRAIN	oats	waitrose porridge oats|mornflake whole jumbo oats
+GRAIN	pasta	barilla spaghetti|barilla mezze penne tricolore|barilla farfalle|mitsides whole wheat penne
+GRAIN	pasta	la molisana penne rigate|mitsides tricolore fusilli|melissa high protein spaghetti|barilla fusilli
+GRAIN	pasta	la molisana spaghetti|mitsides village macaroni|la molisana fusilli|barilla love pasta
+GRAIN	pasta	melissa fidelini vermitselli|mitsides conchiglie large classic|melissa orzo pasta whole wheat
+GRAIN	pasta	melissa penne rigate|mitsides traditional cyprus macaroni|mitsides penne|marata spaghetti
+GRAIN	pasta	melissa spaghettini
+GRAIN	pasta	mitsides farfalle classic|melissa pasta kids minions|melissa spaghetti|melissa fusilli
+GRAIN	pasta	mitsides spaghetti|barilla penne rigate|mitsides pasta fun animals|melissa whole wheat spaghetti
+GRAIN	pasta	thriamvos spaghetti|melissa primo gusto pasta conchiglie|mitsides farfalle|mitsides orzo pasta
+GRAIN	pasta	mitsides orzo|mitsides whole wheat orzo|melissa whole wheat orzo|mitsides conchiglie
+GRAIN	pasta	mitsides mezzani a|mitsides tagliatelle|mitsides cut vermicelli|melissa fidellini
+GRAIN	pasta	melissa lasagne|melissa rigatoni
+GRAIN	pearl_barley	belozerkowskaja pearl barley|nasha kasha pearl barley gr крупа перловая|pearl barley yarmarka selected|pearl barley zhitnica
+GRAIN	rice	bali basmati rice|ben s rice risotto|saitaku sushi rice|lisko parboiled rice
+GRAIN	rice	bali parboiled rice|parboiled rice premium|ben s rice basmati|basmati rice premium
+GRAIN	rice	ben s parboiled min rice|tilda brown basmati rice|tilda easy cook rice|tilda easy cook long grain rice
+GRAIN	rice	bens long grain parboiled rice|tilda basmati
+GRAIN	rice	natural life jasmine rice|bens original long grain parboiled rice min|parboiled rice|sushi rice
+GRAIN	rice	tilda basmati rice|ben s rice|carolina rice|bens long grain rice minutes
+GRAIN	semolina	semolina yarmarka|semolina art foods|semolina βιο βιοαγρός
+MEAT	beef	beef cubes frozen halal with bones
+MEAT	beef	beef pieces βio for pan pot bioalleva|beef fillets βio bioalleva|beef muscle βio bioalleva|beef steak bio without bone bioalleva
+MEAT	beef	beef ram steak|french striploin steak
+MEAT	beef	french beef silver side|french beef top side|uruguay angus frozen rib eye steak aproxx|australian angus frozen rib eye steak aproxx
+MEAT	beef	irish black angus rump steak|irish black angus ribeye steak|irish black angus flap steak|irish black angus striploin steak
+MEAT	beef	irish black angus steak rib eye|irish black angus steak fillet|ribeye club black angus striploin steak usda|ribeye club black angus fillet steak s america
+MEAT	beef	kountouros ribeye steak denmark|kountouros striploin steak uruguay|katsikidis beef psaxno cubes|katsikidis beef ram steak
+MEAT	beef	ribeye club black angus fillet steak australia|ribeye club black angus ribeye steak australia|ribeye club black angus rump steak uruguay|ribeye club black angus ribeye steak s america
+MEAT	beef_liver	beef liver bio bioalleva
+MEAT	chicken	whole chicken free range φράγκου|nefeli whole chicken approx|loukaides κοτόπουλο ολόκληρο whole chicken|ulas whole chicken frozen kg grade a no hormones no gmo natural feeds only halal
+MEAT	chicken_breast	bgw chicken breast fillet|loukaides στήθος κοτόπουλο chicken breast|frozen chicken breast fillet boneless skinless kg farria halal|fytos chicken land φιλετο στηθους fillet approx
+MEAT	chicken_breast	chicken fillet free range φράγκου|chicken breast βio sliced bioalleva|chicken breast βio half bioalleva|nefeli chicken fillet approx
+MEAT	chicken_drumstick	bgw chicken drumsticks|loukaides κανίν chicken drumstick|chicken drum sticks kg pack halal
+MEAT	chicken_drumstick	chicken drumsticks free range φράγκου|nefeli chicken drumsticks approx|paradisiotis chiken drumstick iqf куриная голень|fytos chicken land κνημες drumstick approx
+MEAT	chicken_leg	chicken legs βio bioalleva|paradisiotis chicken leg approx|chicken legs frozen
+MEAT	chicken_liver	chicken liver free range φράγκου|fytos chicken livers approx|loukaides συκώτι chicken liver|paradisiotis chicken liver approx
+MEAT	chicken_liver	fytos chicken land συκωτακια
+MEAT	chicken_thigh	chicken thighs βio bioalleva|chicken thighs boneless free range φράγκου|chicken thighs free range φράγκου|nefeli chicken thigh with bone skin approx
+MEAT	chicken_thigh	fytos chicken thigh with bone skin approx|loukaides μερί χωρίς δέρμα και κόκκαλο chicken thighs skinless and boneless|loukaides μερί chicken thighs
+MEAT	chicken_thigh	n sofocleous chicken thights boneless|n sofocleous chicken thights|fytos chicken thigh with skin mπούτι
+MEAT	chicken_wing	chicken wings free range φράγκου|loukaides φτερουγες chicken wings|paradisiotis chicken wings approx|paradisiotis chicken wing drummete approx
+MEAT	minced_beef	beef minced meet|young bull beef shoulder minced meet pre packed|young bull beef flank brisket minced meet pre packed
+MEAT	minced_beef	mince beef βio bioalleva|beef mince bio landmetzgerei kleinhenz|french mince beef|kristi young beef mince approx
+MEAT	minced_chicken	minced chicken free range φράγκου|nefeli chicken mince approx|fytos chicken mince approx|paradisiotis chicken minced meat approx
+MEAT	minced_pork	kountouros pork meat minced
+MEAT	minced_pork	mince pork bio bioalleva
+MEAT	pork	arlyco pork neck steak
+MEAT	pork	kountouros pork neck lapas chops|pork fillet|arlyco pork loin steak|pork neck steaks
+MEAT	pork	pork fillets βio bioalleva|pork chop βio with bone bioalleva|pork bio in pieces kg bioalleva
+MEAT	turkey	turkey breast βio sliced bioalleva
+NUTS	almonds	serano roasted almonds|serano raw almond kernels|sklavenitis raw almond kernels unsalted greek|almond nuts
+NUTS	chia_seeds	natural life chia seeds
+NUTS	dried_fruit	sklavenitis dried golden grapes|snackin good dried dates pitted|serano dried mango no sugar
+NUTS	dried_fruit	snackin good dried apricots|serano raisins|snackin good dried figs|amalia raisins
+NUTS	dried_fruit	snackin good dried prunes|medjoul dates|serano tunisian deglet dates|dried fruit serano prunes
+NUTS	flax_seeds	natural life flax seeds
+NUTS	peanuts	serano roasted salted peanuts|serano roasted salted blanched peanuts|pellito salted roasted peanuts
+NUTS	poppy_seeds	ola bio blue poppy seeds|poppy seeds βιο βιοαγρός
+NUTS	sesame	serano sesame seeds
+NUTS	sunflower_seeds	serano roasted sunflower seeds
+NUTS	walnuts	amalia walnuts|serano walnut kernels|serano walnut
+PANTRY	anchovies	ortiz anchovies in olive oil tin|ortiz anchovies in olive oil glass jar
+PANTRY	balsamic_cream	papadimitriou balsamic cream classic|messino balsamic cream
+PANTRY	bamboo_shoots	mei yang bamboo shoots|isk bamboo shoots slices
+PANTRY	bbq_sauce	heinz barbecue sauce
+PANTRY	bbq_sauce	jack daniels honey bbq sauce|jack daniels original bbq sauce|hellmanns honey barbeque sauce
+PANTRY	beans	campagna red kidney beans
+PANTRY	bouillon_cube	knorr chicken cubes|maggi vegetable stock cubes|maggi chicken stock cubes|knorr vegetable stock cubes
+PANTRY	bouillon_cube	knorr vegetable broth cubes|knorr chicken broth cubes|knorr chicken broth cubes cubes
+PANTRY	bouillon_cube	knorr vegetable cubes|stock knorr cubes beef
+PANTRY	canned_beef	karla corned beef|dolo corned beef|tushenka canned beef meat
+PANTRY	canned_fish	john west sardines in olive oil|calvo sardines in olive oil
+PANTRY	canned_fish	kamila sardines in olive oil
+PANTRY	canned_fish	sprats in olive oil riga gold|sprats in oil riga gold|sprats in oil|large sprats in oil
+PANTRY	canned_peaches	del monte peach sliced juice|del monte peach halves in light syrup
+PANTRY	canned_pineapple	del monte pineapple slices in juice|del monte pineapple slices in syrup|del monte pineapple chunks in juice
+PANTRY	capers	morphakis pickled capers
+PANTRY	coconut_milk	amoy coconut milk|blue dragon coconut milk|blue dragon coconut milk light|dee thai coconut milk
+PANTRY	coconut_milk	bamboo tree coconut milk uht fat|royal thai coconut milk fat
+PANTRY	cod_liver	botsman cod liver natural печень трески натуральная
+PANTRY	cod_liver	cod liver in natural oil|botman cod liver in its own juice|steinhauer cod liver|cod liver natural oil
+PANTRY	corn	bonduelle sweet corn|heinz sweet corn|mesogios sweet corn|bonduelle gold sweetcorn extra crunchy
+PANTRY	green_peas	heinz green peas
+PANTRY	hoisin_sauce	exotic food hoisin sauce|blue dragon rich hoisin sauce
+PANTRY	hot_sauce	tabasco hot pepper sauce|tabasco green pepper sauce
+PANTRY	ketchup	heinz bio tomato ketchup|ambrosia tomato ketchup plastic|hellmanns ketchup classic
+PANTRY	ketchup	heinz tomato ketchup td|kyknos ketchup added sugar|hellmanns vegan ketchup
+PANTRY	mayonnaise	ambrosia mayonnaise|mayonnaise stolovyi national ukrainian traditions
+PANTRY	mayonnaise	heinz mayonnaise regular td family pack
+PANTRY	mayonnaise	hellmanns mayonnaise td
+PANTRY	mayonnaise	hellmanns real mayonnaise|hellmanns light mayonnaise|mayonnaise riaba klassicheskiy provansal|mayonnaise riaba klassicheskiy olivkoviy
+PANTRY	miso	saitaku shiro miso paste gf
+PANTRY	mustard	colman s english mustard|hellmann s mustard mild
+PANTRY	mustard	colmans mustard|mustard heinz yellow mild
+PANTRY	mustard	lion dijon mustard|hellmann s soft mustard|heinz yellow mild mustard|colmans english mustard
+PANTRY	mustard	waitrose dijon mustard|lion english mustard|kuhne mustard hot spicy|waitrose french mustard mild
+PANTRY	nori	saitaku sushi nori sheets|blue dragon sushi nori|saitaku sushi nori
+PANTRY	olive_oil	altis classic olive oil|gi tis elias virgin olive oil|karpea unfiltered extra virgin olive oil|macheras olive oil
+PANTRY	olive_oil	elea extra virgin olive oil organic
+PANTRY	olive_oil	elea single estate extra virgin olive oil|saint george low acidity cold extraction platinum extra virgin olive oil|latzimas olive oil pet|saint george olive oil cyprus
+PANTRY	olive_oil	gaea organic extra virgin olive oil|gi tis elias extra virgin olive oil|saint george cyprus extra virgin olive oil|saint george extra virgin olive oil
+PANTRY	olive_oil	saint george high polyphenol extra virgin olive oil|saint george low acidity premium extra virgin olive oil|mandova olive oil|terra creta estate extra virgin olive oil tin
+PANTRY	olive_oil	terra creta estate extra virgin olive oil glass|saint george low acidity extra virgin olive oil
+PANTRY	olives	king of olives kalamata black olives|king of olives cypriot crushed olives|xenia green olives in brine|king of olives sliced olives
+PANTRY	olives	xenia kalamata olives in brine|king of olives black olives
+PANTRY	oyster_sauce	amoy oyster sauce|blue dragon oyster sauce|dee thai oyster sauce
+PANTRY	oyster_sauce	lee kum kee panda brand oyster sauce
+PANTRY	pate	goose liver pate noo|duck liver pate le pâté d or|tulip liver pate
+PANTRY	pate	tulip liver pate bouquet de foie
+PANTRY	pesto	barilla pesto genovese sauce|primo gusto pesto genovese|bertolli green pesto|bertolli pesto verde
+PANTRY	pesto	sacla pesto classic|campagna green pesto|mitsides al pesto sauce
+PANTRY	pickles	hengstenberg knax pickled gherkins|ogourci zakuska kornishoni gherkins
+PANTRY	rice_noodles	tep tip rice vermicelli|exotic food rice noodles|acecook oh ricey rice noodles
+PANTRY	rice_paper	bamboo tree rice paper spring roll
+PANTRY	sesame	saitaku sesame seeds black roasted
+PANTRY	shirataki	saitaku shirataki noodles gluten free|saitaku shirataki noodles|diet food makaron shirataki konjac udon bio
+PANTRY	soy_sauce	amoy dark soy sauce|kikkoman soy sauce|amoy light soy sauce|kikkoman soy sauce less salt
+PANTRY	soy_sauce	amoy reduced salt soy sauce|seasons light soy sauce|saitaku sushi soy sauce|exotic food supreme soy sauce
+PANTRY	soy_sauce	amoy soy sauce mild|amoy soy sauce|kikkoman soy sauce gluten free|kikkoman soy sauce dispenser less salty
+PANTRY	sriracha	go tan mild sriracha sauce
+PANTRY	sriracha	go tan sriracha hot chilli sauce|kuhne made for meat sriracha hot chili|tabasco sriracha sauce|royal thai sriracha hot chili sauce
+PANTRY	sun_dried_tomatoes	sacla antipasto sun dried tomatoes|sacla sun dried tomatoes|makedoniki earth sun dried tomatoes in sunflower oil
+PANTRY	sweet_chili_sauce	heinz sweet chilli sauce|deethai sweet chilli sauce|go tan sweet chilli sauce|exotic food sweet chilli sauce
+PANTRY	teriyaki_sauce	amoy teriyaki sauce|saitaku teriyaki sauce
+PANTRY	tofu	bjorg tofu natural|bjorg organic tofu nature|sojarei natural tofu bio
+PANTRY	tomato_canned	mitsides chopped tomatoes
+PANTRY	tomato_paste	df tomato paste
+PANTRY	tuna_canned	calvo tuna easy flip in olive oil
+PANTRY	tuna_canned	john west yellowfin tuna in olive oil|john west yellow tuna in olive oil
+PANTRY	tuna_canned	sevyco white tuna in oil|sevyco roze tuna in water|sevyco roze tuna in soya oil|sevyco roze tuna in oil
+PANTRY	tuna_canned	sevyco white tuna in olive oil|rio mare tuna in olive oil|trata tuna in water|john west tuna chunks in spring water
+PANTRY	tuna_canned	sevyco white tuna in water|john west tuna chunks in sunflower oil|john west tuna chunks in brine|rio mare tuna in brine
+PANTRY	tuna_canned	trata tuna pocket in water|trata tuna pocket in olive oil|ortiz white tuna in olive oil glass jar|shenker roze tuna in sunflower oil
+PANTRY	vegetable_oil	ambrosia sunflower oil|lesieur sunflower oil|ambrosia corn oil|lesieur corn oil
+PANTRY	vegetable_oil	happy cook sunflower oil
+PANTRY	vegetable_oil	refined sunflower oil korolivskyi smak|sunflower oil βιο cold pressed crudolio
+PANTRY	vinegar	artemis red vinegar|platanis apple vinegar|campagna balsamic vinegar|papadimitriou balsamic vinegar
+PANTRY	vinegar	kuhne apple cider vinegar|platanis red vinegar|platanis white wine vinegar|platanis red wine vinegar
+PANTRY	vinegar	saitaku sushi rice vinegar
+PANTRY	wasabi	saitaku wasabi paste|kingzest wasabi paste
+PANTRY	worcestershire_sauce	heinz worcester sauce|heinz worcestershire sauce|sauce heinz worcestershire
+PRODUCE	apple	apples granny|apple galant
+PRODUCE	apple	bio apples gala|red chief apples|apples golden delicious|bio apples granny smith
+PRODUCE	apple	granny apples|starking apples|apples starkin|golden delicious imported apples
+PRODUCE	apple	pink lady apples|apples royal gala|apples pink lady|apples granny smith
+PRODUCE	apricot	apricots imported
+PRODUCE	asparagus	asparagus cut|asparagus imported bunch|baby green asparagus|green asparagus bunch
+PRODUCE	asparagus	white asparagus bunch
+PRODUCE	avocado	avocado ready to eat|avocado local produce
+PRODUCE	banana	bio bananas may not be ripe|bananas imported may not be ripe|bananas imported
+PRODUCE	basil	alion basil in package|fresh basil
+PRODUCE	beetroot	beetroot fresh
+PRODUCE	bell_pepper	green peppers|florina peppers|florina peppers import|yellow peppers imported
+PRODUCE	bell_pepper	horn peppers|peppers kerata
+PRODUCE	bell_pepper	orange peppers imported|red peppers imported|orange bell pepper|mix coloured peppers packet
+PRODUCE	bell_pepper	peppers green
+PRODUCE	berries	blackberries|alion fresh blueberries|fresh blueberries|blueberries
+PRODUCE	berries	fresh raspberries
+PRODUCE	berries	strawberries cyprus|strawberries cyprus local produce|greek strawberries pre packed|blueberry
+PRODUCE	broccoli	baby broccoli|imported broccoli|broccoli imported
+PRODUCE	cabbage	cabbage white|bio white cabbage|green cabbage prasino krampi|green cabbage local produce
+PRODUCE	cabbage	green cabbage
+PRODUCE	carrot	bio carrots|gardenfresh prepacked shredded carrots|carrots karotta|carrots local produce
+PRODUCE	carrot	carrots cyprus
+PRODUCE	celery	celery cut|celery bunch|celery local produce|celery head bio piece
+PRODUCE	celery	celery sticks|celery hearts|fresh celery
+PRODUCE	cherry_tomato	cherry tomato local produce|cherry tomatoes packet|cherry tomatoes yellow alion|cherry tomatoes red
+PRODUCE	cherry_tomato	cherry tomatoes phoenix|tomatoes cherry round packed|bio cherry plum tomatoes may not be ripe
+PRODUCE	chili_pepper	green hot chilli peppers|chilli red peppers|habanero peppers|green chilly peppers
+PRODUCE	chili_pepper	red chilly peppers|chilli peppers|pimento padron peppers
+PRODUCE	cilantro	coriander|coriander bunch|fresh coriander|alion fresh coriander
+PRODUCE	cilantro	fresh coriander bunch
+PRODUCE	cilantro	gardenfresh coriander piece|coriander bunch bio
+PRODUCE	cucumber	bio cucumbers|cucumbers local produce|mini cocktail cucumbers alion|baby popits cucumbers world s smallest cucumber
+PRODUCE	cucumber	cucumbers field|cucumbers greenhouse|cucumber field|cucumbers from greenhouse
+PRODUCE	dill	dill bunch
+PRODUCE	dried_mushrooms	vilux dried porcini
+PRODUCE	eggplant	eggplants local produce
+PRODUCE	fresh_herbs	fresh oregano|alion fresh oregano
+PRODUCE	fresh_herbs	fresh thyme|fresh rosemary|alion fresh thyme|alion fresh rosemary
+PRODUCE	garlic	garlic peeled
+PRODUCE	grapefruit	red grapefruit|grapefruit red
+PRODUCE	grapes	grapes crimson imported|alion mix grapes|grapes imported white|grapes red globe
+PRODUCE	green_onion	spring onions bunch|fresh spring onions bunch|spring onion bunch
+PRODUCE	kiwi	yellow kiwi
+PRODUCE	lemon	lemons yellow|bio lemons may be green
+PRODUCE	lettuce	iceberg|iceberg lettuce chopped salad|alion mix lettuces|alion salad heart of lettuce
+PRODUCE	lettuce	lettuce bunch
+PRODUCE	lettuce	lettuce hearts|alion lettuce hearts|gardenfresh lettuce hearts|gardenfresh prepacked lettuce hearts
+PRODUCE	melon	galia melon oken imported
+PRODUCE	mint	fresh mint|mint bunch|spearmint|alion mint in package
+PRODUCE	mushrooms	mycorex portobellini small brown mushrooms|kyriakides whole white mushrooms local produce|kyriakides large whole white mushrooms local produce
+PRODUCE	mushrooms	whole button mushrooms in tray|mycorex whole button mushrooms|kyriakides prepacked white mushrooms|portobello mushrooms in tray
+PRODUCE	onion	bio onions|onions imported|dry onions|onions dry
+PRODUCE	orange	oranges for juice|oranges merlin|oranges merlin cyprus|merlin oranges extra local produce
+PRODUCE	parsley	parsley bunch|fresh parsley|alion fresh parsley
+PRODUCE	peach	fresh peaches|peaches extra|peaches imported
+PRODUCE	pear	conference pears|pears conference|pears imported|pears santa maria
+PRODUCE	pineapple	pineapple pre sliced|alion pineapple cut|pineapple may not be fully ripe
+PRODUCE	plum	plums angelino|plums imported
+PRODUCE	pomegranate	kleopas pomegranates
+PRODUCE	potato	potatoes spounta washed xylofagou|fresh small potatoes unwashed cyprus|potatoes spunta local produce
+PRODUCE	pumpkin	baby pumpkin
+PRODUCE	radish	radish bunch|radish bunch bio|mixed radish bunch|radish alion
+PRODUCE	sweet_potato	bio sweet potatoes|sweet potatoes glikopatates
+PRODUCE	tarragon	fresh tarragon
+PRODUCE	tomato	tomatoes beef
+PRODUCE	tomato	tomatoes foinikotes|tomatoes imported|tomatoes extra may not be ripe|tomatoes local produce
+PRODUCE	watermelon	mini watermelon imported
+PRODUCE	zucchini	courgettes zucchini green|courgettes zucchini white|white zucchini local produce|white zucchinis aspro kolokoui
+SPICE	black_pepper	kotanyi black pepper mill|kaouris black pepper|schwartz ground black pepper
+SPICE	black_pepper	natural life black pepper mill|kotanyi black pepper mill rough fine
+SPICE	caraway	schwartz caraway seeds
+SPICE	cinnamon	schwartz ground cinnamon|kaouris cinnamon powder|carnation ground cinnamon
+SPICE	cumin	cumin ground bio sonnentor
+SPICE	cumin	schwartz ground cumin
+SPICE	dried_herbs	schwartz mixed herbs|schwartz rosemary|schwartz basil|schwartz herbes de provence
+SPICE	dried_herbs	schwartz parsley|schwartz italian herb seasoning|kaouris oregano
+SPICE	ground_spices	schwartz garam masala|carnation turmeric|schwartz turmeric|kaouris turmeric
+SPICE	ground_spices	schwartz ground coriander|schwartz coriander ground|natural life coriander powder|schwartz ground ginger
+SPICE	ground_spices	schwartz mixed spice
+SPICE	paprika	kaouris paprika
+SPICE	salt	sailor cooking sea salt|sailor grinder himalayan coarse salt|mas table salt|natural life salt pink himalayan
+SPICE	salt	sailor table salt|sailor salt|sailor table sea salt plastic|sailor cooking sea salt in nylon
+SPICE	salt	salt imalaion thin
+SPICE	salt	saxa table salt|dialekto fine sea table salt|kotanyi sea salt mill|chion table salt
+SPICE	vanilla	vilux vanilla pods
+SPREAD	agave_syrup	agave syrup βιο βιοαγρός
+SPREAD	agave_syrup	sunny organic agave syrup
+SPREAD	chocolate_spread	nutella hazelnut spread with cocoa|nutella hazelnut cocoa spread|ferrero nutella hazelnut praline|merenda hazelnut cocoa spread
+SPREAD	honey	meligyris greek wildwood honey wild thyme organic|tziverti blossom honey squeeze|honey oros maxaira blossom honey squeezy|best brand anthemia honey glass
+SPREAD	honey	melodou blossom honey in squeezable bottle|doro theou wildflower honey|bonapi flower honey|tziverti wildflowers honey
+SPREAD	honey	royal honey cyprus|melodou blossom honey in glass jar|honey tziverti cyprus wildflowers squeezy|melodou blossom honey in plastic container
+SPREAD	jam	bonne maman strawberry jam marmalade
+SPREAD	jam	bonne maman strawberry jam|st dalfour orange ginger jam|st dalfour orange jam|jam spinspan fruits
+SPREAD	jam	healthy habits no added sugar apple jam|healthy habits no added sugar apricot jam|bonne maman apricot jam marmalade|bonne maman fruits jam
+SPREAD	jam	st dalfour fig jam|spinspan raspberry jam|spinspan strawberry jam|jam spinspan strawberry
+SPREAD	jam	st dalfour fruits jam|blossom strawberry jam marmalade with fructose|jam st dalfour strawberry|bonne maman raspberry jam
+SPREAD	jam	st dalfour strawberry jam|st dalfour raspberry jam|st dalfour black cherry jam|spinspan cherry jam
+SPREAD	jam	st dalfour thick apricot jam|spinspan apricot jam|st dalfour cranberry blueberry jam|spinspan peach jam

@@ -6,6 +6,7 @@ import org.smart.meal.catalog.domain.MeasureUnit;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -17,6 +18,19 @@ import java.util.Optional;
 public final class UnitConverter {
 
     private UnitConverter() {
+    }
+
+    /** A recipe can identify the specific product and measure behind a shared shopping ingredient. */
+    static Optional<BigDecimal> recipeGrams(ParsedIngredientLine line, Ingredient ingredient,
+                                             int servings, List<String> steps) {
+        if (ingredient != null && line.unit() != null
+                && line.quantity() != null && line.quantity().signum() > 0 && !line.toTaste()) {
+            BigDecimal weight = RecipeUnitWeights.grams(line, ingredient.getCode(), servings, steps);
+            if (weight != null) {
+                return Optional.of(line.quantity().multiply(weight).setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+        return toGrams(line.quantity(), line.unit(), ingredient);
     }
 
     /**

@@ -155,7 +155,7 @@ class CatalogImportPipelineIT {
         assertThat(omelet.getServings()).isEqualTo(2);
         assertThat(omelet.getIngredients()).hasSize(6).allMatch(i -> i.isMatched());
         assertThat(omelet.getIngredients().get(0).getGramsPerPortion()).isEqualByComparingTo("100"); // 4 eggs × 50 g / 2
-        assertThat(omelet.getIngredients().get(3).getGramsPerPortion()).isEqualByComparingTo("6.84"); // 1 tbsp butter
+        assertThat(omelet.getIngredients().get(3).getGramsPerPortion()).isEqualByComparingTo("7.10"); // 14.2 g / 2
         assertThat(omelet.getSteps()).hasSize(3);
         // no nutrients yet: incomplete
         assertThat(omelet.getStatus()).isEqualTo(RecipeStatus.IMPORTED);
@@ -173,9 +173,9 @@ class CatalogImportPipelineIT {
         runner.run(ImportStage.NUTRIENTS);
 
         Recipe omelet = recipe(OMELET);
-        // stub FDC: 100 kcal / 100 g for every food; portion = 100 + 120 + 25 + 6.84 g
-        assertThat(omelet.getKcalPortion()).isEqualByComparingTo("251.84");
-        assertThat(omelet.getStatus()).as("|251.84 - 300| / 300 < 25%").isEqualTo(RecipeStatus.ACTIVE);
+        // Stub FDC gives 100 kcal / 100 g for each food. One portion weighs 100 + 120 + 25 + 7.10 g.
+        assertThat(omelet.getKcalPortion()).isEqualByComparingTo("252.10");
+        assertThat(omelet.getStatus()).as("|252.10 - 300| / 300 < 25%").isEqualTo(RecipeStatus.ACTIVE);
         assertThat(omelet.getTags()).containsExactlyInAnyOrder(
                 Tag.VEGETARIAN, Tag.GLUTEN_FREE, Tag.QUICK, Tag.HIGH_PROTEIN, Tag.LOW_CARB);
 
@@ -318,7 +318,7 @@ class CatalogImportPipelineIT {
                 .andExpect(jsonPath("$.locale").value("en"))
                 .andExpect(jsonPath("$.cuisine.name").value("French"))
                 .andExpect(jsonPath("$.difficulty").value("EASY"))
-                .andExpect(jsonPath("$.nutrition.kcal").value(251.84))
+                .andExpect(jsonPath("$.nutrition.kcal").value(252.10))
                 .andExpect(jsonPath("$.sourceKcal").value(300))
                 .andExpect(jsonPath("$.allergens").value(containsInAnyOrder("EGGS", "LACTOSE")))
                 .andExpect(jsonPath("$.equipment[*].name").value(containsInAnyOrder("Knife", "Frying pan")))
@@ -347,7 +347,10 @@ class CatalogImportPipelineIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].quantity").value(6))
                 .andExpect(jsonPath("$[0].grams").value(300.0))
-                .andExpect(jsonPath("$[2].grams").value(75.0));
+                .andExpect(jsonPath("$[2].grams").value(75.0))
+                .andExpect(jsonPath("$[3].quantity").value(1.5))
+                .andExpect(jsonPath("$[3].unit").value("TBSP"))
+                .andExpect(jsonPath("$[3].grams").value(21.3));
     }
 
     @Test
