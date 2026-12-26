@@ -51,7 +51,11 @@ public class PricingAdminService {
      * whole). Synchronous; manual decisions are kept, a repeated run changes no match.
      */
     public ProductRematchResponse rematchProducts() {
-        ProductEnrichmentService.RematchResult matched = enrichment.rematch();
+        return rematchProducts(null);
+    }
+
+    public ProductRematchResponse rematchProducts(String storeCode) {
+        ProductEnrichmentService.RematchResult matched = enrichment.rematch(storeCode);
         PriceRecalculationService.Result recalculated = recalculation.recalculate();
         return new ProductRematchResponse(matched.products(), matched.changed(), matched.auto(), matched.pending(),
                 recalculated.pricedIngredients(), recalculated.recipesScored(), recalculated.recipesCosted());

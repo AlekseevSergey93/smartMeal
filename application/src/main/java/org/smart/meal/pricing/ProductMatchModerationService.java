@@ -3,6 +3,7 @@ package org.smart.meal.pricing;
 import org.smart.meal.catalog.IngredientQueryService;
 import org.smart.meal.catalog.IngredientRef;
 import org.smart.meal.catalog.PageResponse;
+import org.smart.meal.catalog.RecipeIngredientQuery;
 import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.pricing.domain.StoreProduct;
 import org.smart.meal.pricing.domain.StoreProductRepository;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,19 +32,31 @@ public class ProductMatchModerationService {
 
     private final StoreProductRepository products;
     private final IngredientQueryService ingredients;
+    private final RecipeIngredientQuery recipes;
 
-    public ProductMatchModerationService(StoreProductRepository products, IngredientQueryService ingredients) {
+    public ProductMatchModerationService(StoreProductRepository products, IngredientQueryService ingredients,
+                                         RecipeIngredientQuery recipes) {
         this.products = products;
         this.ingredients = ingredients;
+        this.recipes = recipes;
     }
 
-    /** Active products in the given state: with a suggestion first, the most confident first. */
+    /** Prioritize suggestions used by more recipes, then more confident matches. */
     @Transactional(readOnly = true)
     public PageResponse<ProductMatchView> list(MatchStatus status, AppLocale locale, int page, int size) {
-        Page<StoreProduct> found = products.findForModeration(status, PageRequest.of(page, size));
+        PageRequest request = PageRequest.of(page, size);
+        Map<UUID, Long> counts = status == MatchStatus.PENDING ? recipes.recipeCounts() : Map.of();
+        Page<StoreProduct> found;
+        if (counts.isEmpty()) {
+            found = products.findForModeration(status, request);
+        } else {
+            UUID[] ids = counts.keySet().toArray(UUID[]::new);
+            Long[] usage = Arrays.stream(ids).map(counts::get).toArray(Long[]::new);
+            found = products.findPending(ids, usage, request);
+        }
         Map<UUID, IngredientRef> names = ingredientRefs(found.getContent().stream()
                 .map(StoreProduct::getIngredientId).filter(Objects::nonNull).collect(Collectors.toSet()), locale);
-        List<ProductMatchView> views = found.getContent().stream().map(p -> view(p, names)).toList();
+        List<ProductMatchView> views = found.getContent().stream().map(p -> view(p, names, counts)).toList();
         return new PageResponse<>(views, found.getNumber(), found.getSize(), found.getTotalElements(),
                 found.getTotalPages());
     }
@@ -58,7 +72,7 @@ public class ProductMatchModerationService {
                     "A match can only be CONFIRMED or REJECTED, not " + decision.status());
         }
         Set<UUID> ids = product.getIngredientId() == null ? Set.of() : Set.of(product.getIngredientId());
-        return view(product, ingredientRefs(ids, locale));
+        return view(product, ingredientRefs(ids, locale), Map.of());
     }
 
     private UUID ingredientToConfirm(StoreProduct product, String ingredientCode) {
@@ -80,7 +94,7 @@ public class ProductMatchModerationService {
                 .collect(Collectors.toMap(IngredientRef::id, Function.identity()));
     }
 
-    private static ProductMatchView view(StoreProduct p, Map<UUID, IngredientRef> ingredientsById) {
+    private static ProductMatchView view(StoreProduct p, Map<UUID, IngredientRef> ingredientsById, Map<UUID, Long> counts) {
         IngredientRef ingredient = p.getIngredientId() == null ? null : ingredientsById.get(p.getIngredientId());
         return new ProductMatchView(p.getId(), p.getStore().getCode(), p.getExternalId(), p.getNameOriginal(),
                 p.getNameEn(), p.getBrand(), p.getCategory(), p.getUrl(), p.getPackQty(),
@@ -88,6 +102,8 @@ public class ProductMatchModerationService {
                 p.getRegularPrice(), p.getPromoPrice(), p.getPromoLabel(), p.getPromoUntil(),
                 p.effectivePrice(LocalDate.now()),
                 ingredient == null ? null : ingredient.code(), ingredient == null ? null : ingredient.name(),
+                ingredient != null && p.getMatchStatus() == MatchStatus.PENDING
+                        ? counts.getOrDefault(ingredient.id(), 0L) : null,
                 p.getMatchConfidence(), p.getMatchStatus());
     }
 }

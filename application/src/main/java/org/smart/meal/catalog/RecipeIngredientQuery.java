@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +37,20 @@ public class RecipeIngredientQuery {
     public List<UUID> plannableRecipeIds() {
         return jdbc.getJdbcTemplate().queryForList(
                 "SELECT id FROM recipe WHERE status = 'ACTIVE' AND duplicate_of IS NULL ORDER BY id", UUID.class);
+    }
+
+    /** Distinct non-duplicate recipes that use each ingredient, including recipes awaiting review. */
+    public Map<UUID, Long> recipeCounts() {
+        Map<UUID, Long> counts = new HashMap<>();
+        jdbc.getJdbcTemplate().query("""
+                SELECT ri.ingredient_id, count(DISTINCT ri.recipe_id)
+                FROM recipe_ingredient ri JOIN recipe r ON r.id = ri.recipe_id
+                WHERE ri.ingredient_id IS NOT NULL AND r.duplicate_of IS NULL AND r.status <> 'HIDDEN'
+                GROUP BY ri.ingredient_id
+                """, rs -> {
+            counts.put(rs.getObject(1, UUID.class), rs.getLong(2));
+        });
+        return counts;
     }
 
     /** Lines of the given recipes for one portion, in recipe order; unknown recipe ids are skipped. */

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.smart.meal.TestRecipes;
 import org.smart.meal.TestUsers;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.pricing.TestStores;
@@ -20,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -97,6 +99,24 @@ class ProductMatchControllerTest {
         assertThat(first.get("packUnit").asText()).isEqualTo("G");
         assertThat(first.get("category").asText()).isEqualTo("Vegetables / FRESH VEGETABLES");
         assertThat(item(page, napkins).get("ingredientCode").isNull()).isTrue();
+    }
+
+    @Test
+    @Transactional
+    void ranksSuggestionsByDistinctVisibleRecipesBeforePagination() throws Exception {
+        TestRecipes recipes = new TestRecipes(jdbc);
+        UUID main = recipes.recipe("MAIN", 500).ingredients("beetroot", "beetroot", "feta").insert();
+        recipes.recipe("MAIN", 500).ingredients("feta").insert();
+        recipes.recipe("MAIN", 500).ingredients("beetroot").duplicateOf(main).insert();
+        recipes.recipe("MAIN", 500).ingredients("beetroot").status("HIDDEN").insert();
+        JsonNode first = json(perform(get(MATCHES).param("size", "1")).andExpect(status().isOk()));
+        assertThat(first.get("content").get(0).get("id").asText()).isEqualTo(kefir.toString());
+        assertThat(first.get("content").get(0).get("recipeCount").asLong()).isEqualTo(2);
+        JsonNode second = json(perform(get(MATCHES).param("size", "1").param("page", "1"))
+                .andExpect(status().isOk()));
+        assertThat(second.get("content").get(0).get("id").asText()).isEqualTo(beetroot.toString());
+        assertThat(second.get("content").get(0).get("recipeCount").asLong()).isOne();
+        assertThat(second.get("totalElements").asLong()).isGreaterThanOrEqualTo(3);
     }
 
     @Test
@@ -182,6 +202,20 @@ class ProductMatchControllerTest {
 
         JsonNode again = json(perform(post(MATCHES + "/rematch")).andExpect(status().isOk()));
         assertThat(again.get("changed").asInt()).isZero();
+    }
+
+    @Test
+    void rematchCanBeLimitedToOneStore() throws Exception {
+        TestStores.Store other = stores.store();
+        UUID rice = stores.product(other, "Rice 1kg").match(null, "PENDING", null).insert();
+        given(recalculation.recalculate()).willReturn(new PriceRecalculationService.Result(5, 7, 11));
+        JsonNode result = json(perform(post(MATCHES + "/rematch").param("storeCode", other.code()))
+                .andExpect(status().isOk()));
+        assertThat(result.get("products").asInt()).isOne();
+        assertThat(ingredientCode(rice)).isEqualTo("rice");
+        assertThat(ingredientCode(kefir)).isEqualTo("feta");
+        perform(post(MATCHES + "/rematch").param("storeCode", "")).andExpect(status().isNotFound());
+        verify(recalculation).recalculate();
     }
 
     @Test

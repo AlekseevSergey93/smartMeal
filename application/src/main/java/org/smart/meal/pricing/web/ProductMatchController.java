@@ -26,10 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Moderation of product ↔ ingredient matches (back end of the admin page). The application has a single
- * user and no roles yet, so any authenticated user is the administrator.
- */
+/** Moderation of product ↔ ingredient matches for administrators. */
 @Validated
 @RestController
 @RequestMapping("/api/v1/admin/pricing/matches")
@@ -64,8 +61,8 @@ class ProductMatchController {
      * availability and portion costs. Synchronous.
      */
     @PostMapping("/rematch")
-    ProductRematchResponse rematch() {
-        return admin.rematchProducts();
+    ProductRematchResponse rematch(@RequestParam(required = false) String storeCode) {
+        return admin.rematchProducts(storeCode);
     }
 
     private static <T> ResponseEntity<T> localized(T body) {
