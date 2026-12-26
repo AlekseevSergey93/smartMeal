@@ -140,7 +140,7 @@ public class RawRecipeImporter {
         RawRecipe raw = rawRecipes.findById(rawId).orElseThrow();
         Parsed parsed = parse(raw, matcher, stats);
         RecipeSourceParser sourceParser = parsed.sourceParser();
-        RecipeContent content = parsed.content();
+        RecipeContent content = RecipeTextFixes.apply(raw.getUrl(), parsed.content());
 
         Recipe recipe = recipes.findBySourceUrl(raw.getUrl())
                 .orElseGet(() -> Recipe.imported(sourceParser.recipeCode(raw.getUrl()), raw.getSource(), raw.getUrl(),
