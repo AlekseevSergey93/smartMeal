@@ -78,6 +78,31 @@ curl -fsS -H "Authorization: Bearer $token" "$api/meal-plans" \
     --json '{"days":7,"mealsPerDay":4,"target":{"kcal":2000,"protein":120,"fat":67,"carbs":230}}' |
     jq -e '(.dayPlans | length) == 7 and all(.dayPlans[]; [.variants[] | select(.selected) | .meals | length] == [4])'
 
+# Force CP-SAT in the packaged JRE with /tmp mounted noexec. Buying the cheapest chicken
+# leaves B below its minimum. Only moving the chicken to B covers all three items.
+sql() { compose exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U smart_meal "$@"; }
+list_id=$(sql <<'SQL'
+INSERT INTO shopping_list (id, meal_plan_id, user_id, start_date, days, created_at)
+SELECT gen_random_uuid(), id, user_id, start_date, days, now() FROM meal_plan
+RETURNING id \gset
+INSERT INTO shopping_item (id, list_id, ingredient_id, name, total_grams, amount_incomplete, is_staple, include)
+SELECT gen_random_uuid(), :'id', id, code, 100, false, false, true FROM ingredient
+WHERE code IN ('egg', 'chicken_breast', 'beef');
+INSERT INTO store (id, code, name, type, locale, min_order, enabled) VALUES
+    (gen_random_uuid(), 'SMOKE_A', 'A', 'ONLINE', 'en', 0, true),
+    (gen_random_uuid(), 'SMOKE_B', 'B', 'ONLINE', 'en', 3, true);
+INSERT INTO store_product (id, store_id, external_id, name_original, pack_qty, pack_unit, regular_price,
+                           ingredient_id, match_status, is_deleted, first_seen_at, last_seen_at)
+SELECT gen_random_uuid(), s.id, i.code, i.code, 100, 'G', p.price, i.id, 'CONFIRMED', false, now(), now()
+FROM (VALUES ('SMOKE_A', 'egg', 1), ('SMOKE_A', 'chicken_breast', 1),
+             ('SMOKE_B', 'beef', 1), ('SMOKE_B', 'chicken_breast', 2)) p(store, ingredient, price)
+JOIN store s ON s.code = p.store JOIN ingredient i ON i.code = p.ingredient;
+SELECT :'id';
+SQL
+)
+curl -fsS -H "Authorization: Bearer $token" "$api/shopping-lists/$list_id/cart-options" |
+    jq -e '.missing == [] and .options[0].total == 4 and (.options[0].stores | length) == 2'
+
 # Run the real batch script on a tiny PNG and 101 copies of its URL. No external HTTP or host timers.
 # Keep ownership of the disposable directories on the CI runner so cleanup can unlink UID 10001's files.
 mkdir -p data/images/recipes/smoke_SOUP data/images/recipes/photo_{1..101} bin
@@ -88,7 +113,6 @@ printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQU
 chmod 644 data/images/recipes/smoke_SOUP/main.png
 printf '%s\n' '#!/bin/sh' 'test "$1" = disable' > bin/systemctl
 chmod 755 bin/systemctl
-sql() { compose exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U smart_meal "$@"; }
 sql <<'SQL'
 INSERT INTO catalog_image_run(source) VALUES ('EDA_RU');
 UPDATE recipe SET image_path='recipes/smoke_SOUP/main.png', source_image_url='https://example.invalid/a'
