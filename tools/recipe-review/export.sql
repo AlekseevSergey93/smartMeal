@@ -4,6 +4,8 @@ SELECT json_build_object('review_amounts', EXISTS (
     SELECT 1 FROM flyway_schema_history WHERE version = '24' AND success
 ), 'review_sources', EXISTS (
     SELECT 1 FROM flyway_schema_history WHERE version = '28' AND success
+), 'review_yields', EXISTS (
+    SELECT 1 FROM flyway_schema_history WHERE version = '31' AND success
 ), 'dictionary', json_object_agg(i.code, json_build_object(
     'ru', t.name, 'category', i.category, 'kcal', i.kcal_100, 'p', i.protein_100,
     'f', i.fat_100, 'c', i.carbs_100, 'fiber', i.fiber_100, 'piece', i.grams_per_piece,
@@ -27,7 +29,8 @@ SELECT row_to_json(s) FROM (
     LEFT JOIN raw_recipe rr ON rr.url = r.source_url
     CROSS JOIN LATERAL (
         SELECT json_agg(json_build_array(ri.name, ri.quantity, ri.unit, ri.grams_per_portion,
-                                         i.code, ri.to_taste, ri.original_text) ORDER BY ri.position) AS items,
+                                         i.code, ri.to_taste, ri.original_text,
+                                         to_jsonb(ri)->'edible_grams_per_portion') ORDER BY ri.position) AS items,
                sum(CASE WHEN ri.to_taste AND ri.quantity IS NULL THEN 0
                         ELSE round(ri.grams_per_portion / 100, 6) * i.kcal_100 END) AS total,
                bool_and(ri.ingredient_id IS NOT NULL AND ((ri.to_taste AND ri.quantity IS NULL)

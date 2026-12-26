@@ -25,11 +25,17 @@ final class UsdaRecipeNutrients {
     private UsdaRecipeNutrients() {}
 
     static Optional<NutritionFacts> per100g(Ingredient ingredient, RecipeIngredient line) {
-        if (ingredient.getNutrientSource() == NutrientSource.FDC) {
-            return ingredient.nutritionPer100g();
-        }
         String code = ingredient.getCode();
         NutritionFacts exact = PROFILES.get(new Key(code, normalize(line.getName())));
+        if (line.hasReviewedYield()) {
+            return Optional.ofNullable(exact);
+        }
+        if (ingredient.getNutrientSource() == NutrientSource.FDC) {
+            if (code.equals("sour_cream") && exact != null) {
+                return Optional.of(exact);
+            }
+            return ingredient.nutritionPer100g();
+        }
         return Optional.ofNullable(exact != null ? exact : PROFILES.get(new Key(code, "*")));
     }
 

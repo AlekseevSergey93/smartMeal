@@ -6,10 +6,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.smart.meal.TestcontainersConfiguration;
 import org.smart.meal.catalog.Allergen;
+import org.smart.meal.catalog.MealCategory;
 import org.smart.meal.catalog.domain.Diet;
 import org.smart.meal.catalog.domain.Ingredient;
 import org.smart.meal.catalog.domain.IngredientAlias;
 import org.smart.meal.catalog.domain.MeasureUnit;
+import org.smart.meal.catalog.enrichment.RecipeNutritionCalculator;
 import org.smart.meal.catalog.enrichment.RecipeRecalculator;
 import org.smart.meal.i18n.AppLocale;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,11 +21,12 @@ import org.springframework.context.annotation.Import;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary through V29
+ * Regression tests of {@link IngredientMatcher} on the real dictionary through V31
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
  * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
  * on whole eda.ru lines: parsing, matching and conversion to grams.
@@ -45,7 +48,7 @@ class IngredientDictionaryTest {
 
     @Test
     void everyNameAndAliasMatchesItsOwnIngredient() {
-        assertThat(ingredients).as("dictionary through V29").hasSizeGreaterThanOrEqualTo(362);
+        assertThat(ingredients).as("dictionary through V31").hasSizeGreaterThanOrEqualTo(363);
         List<String> conflicts = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             List<IngredientAlias> terms = new ArrayList<>(ingredient.getAliases());
@@ -503,6 +506,75 @@ class IngredientDictionaryTest {
         Ingredient fish = byCode("hot_smoked_pink_salmon");
         assertThat(fish.getDiet()).isEqualTo(Diet.NON_VEGETARIAN);
         assertThat(fish.getAllergens()).containsExactly(Allergen.FISH);
+    }
+
+    @Test
+    void reviewedRootHasSeparatePurchaseAndEdibleWeightsAndKeepsTheSource() {
+        String url = "https://eda.rambler.ru/recepty/osnovnye-blyuda/pyure-iz-kornya-seldereya-153106";
+        String original = "Корень сельдерея, 1 штука";
+        var parsed = new ParsedRecipe("Пюре", null, null, 5, 30, List.of("Основные блюда"), List.of(),
+                null, null, List.of(original), List.of(new ParsedRecipe.Step("Корень сельдерея очистить.", null),
+                new ParsedRecipe.Step("Пюрировать погружным блендером.", null)));
+        var factory = new RecipeContentFactory(new IngredientLineParser());
+        var root = factory.create(parsed, AppLocale.RU, matcher, new MatchingStats(), url).ingredients().getFirst();
+        assertThat(root.getOriginalText()).isEqualTo(original);
+        assertThat(root.getQuantity()).isEqualByComparingTo("1");
+        assertThat(root.getUnit()).isEqualTo(MeasureUnit.PIECE);
+        assertThat(root.getGramsPerPortion()).isEqualByComparingTo("100");
+        assertThat(root.nutritionGrams()).isEqualByComparingTo("80");
+        var facts = RecipeNutritionCalculator.perPortion(List.of(root), Map.of(root.getIngredientId(), byCode("celery")));
+        assertThat(facts.orElseThrow().kcal()).isEqualByComparingTo("33.6");
+
+        var other = factory.create(parsed, AppLocale.RU, matcher, new MatchingStats(), "other").ingredients().getFirst();
+        assertThat(other.hasReviewedYield()).isFalse();
+        assertThat(other.nutritionGrams()).isEqualByComparingTo("8");
+    }
+
+    @Test
+    void restoreFillingOnlyForUnchangedCakeAndConfirmedQuantities() {
+        String url = "https://eda.rambler.ru/recepty/vypechka-deserty/nezhnij-zavarnoj-tort-so-smetannim-kremom-37694";
+        var lines = List.of("Куриное яйцо, 4 штуки", "Вода, 125 мл", "Пшеничная мука, 150 г",
+                "Сливочное масло, 90 г", "Молоко, 125 мл", "Соль,  щепотка");
+        var steps = List.of("Для крема взбиваем сметану (700 грамм, жирность выше 20%) со стаканом сахара (150 грамм).");
+        var completed = ReviewedRecipeIngredients.complete(url, lines, steps);
+        assertThat(completed).startsWith(lines.toArray(String[]::new))
+                .endsWith("Сметана жирностью выше 20%, 700 г", "Сахар, 150 г").hasSize(8);
+        assertThat(ReviewedRecipeIngredients.complete(url, completed, steps)).isSameAs(completed);
+        assertThat(ReviewedRecipeIngredients.complete(url, completed.subList(0, 7), steps)).hasSize(7);
+        assertThat(ReviewedRecipeIngredients.complete("other", lines, steps)).isSameAs(lines);
+        assertThat(ReviewedRecipeIngredients.complete(url, lines, List.of("Взбить крем."))).isSameAs(lines);
+        assertThat(code("Сметана жирностью выше 20%")).isEqualTo("sour_cream");
+        assertThat(allergens("Сметана жирностью выше 20%")).contains(Allergen.LACTOSE);
+    }
+
+    @Test
+    void gingerAleDoesNotBypassOtherAlcoholOrBecomeAMeal() {
+        assertThat(RecipeClassifier.mealCategory(List.of("Напитки"), "Пунш",
+                List.of("Имбирный эль"), List.of("Охладить."))).isEqualTo(MealCategory.DRINK);
+        assertThat(MealCategory.STANDALONE).doesNotContain(MealCategory.DRINK);
+        assertThat(DrinkClassifier.excluded("пунш", List.of("Имбирный эль", "Ром"), List.of())).isTrue();
+        assertThat(DrinkClassifier.excluded("пунш", List.of("Имбирный эль"), List.of("Добавить водку"))).isTrue();
+        assertThat(DrinkClassifier.excluded("пунш", List.of("Светлый эль"), List.of())).isTrue();
+        assertThat(DrinkClassifier.excluded("пунш", List.of("Имбирный эль алкогольный"), List.of())).isTrue();
+    }
+
+    @Test
+    void hamachiIsFishAndNotTuna() {
+        assertThat(code("Хамачи")).isEqualTo("hamachi");
+        assertThat(allergens("Хамачи")).containsExactly(Allergen.FISH);
+        assertThat(byCode("hamachi").getDiet()).isEqualTo(Diet.NON_VEGETARIAN);
+        assertThat(byCode("hamachi").nutritionPer100g().orElseThrow().kcal()).isEqualByComparingTo("146");
+    }
+
+    @Test
+    void reviewedGrenadierIsFishEvenBeforeEdibleYieldIsKnown() {
+        var line = new IngredientLineParser().parse("Черный гренадер, 1 штука", AppLocale.RU);
+        var fish = ReviewedRecipeIngredients.resolve(
+                "https://eda.rambler.ru/recepty/osnovnye-blyuda/zapechennaya-tushka-chernogo-grenadera-s-ovoschami-139359",
+                line, List.of("Потрошеную тушку черного гренадера весом примерно 600 грамм сначала промыть."));
+        assertThat(code(fish.name())).isEqualTo("white_fish");
+        assertThat(allergens(fish.name())).contains(Allergen.FISH);
+        assertThat(fish.quantity()).isEqualByComparingTo("600");
     }
 
     private static Ingredient byCode(String code) {

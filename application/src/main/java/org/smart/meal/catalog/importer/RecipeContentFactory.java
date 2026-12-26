@@ -35,10 +35,14 @@ public class RecipeContentFactory {
 
         List<RecipeIngredient> ingredients = new ArrayList<>();
         List<MatchingStats.Line> matching = new ArrayList<>();
-        for (String line : parsed.ingredientLines()) {
+        List<String> lines = parsed.ingredientLines();
+        if (locale == AppLocale.RU && sourceUrl != null) {
+            lines = ReviewedRecipeIngredients.complete(sourceUrl, lines, stepTexts);
+        }
+        for (String line : lines) {
             ParsedIngredientLine parsedLine = lineParser.parse(line, locale);
-            ParsedIngredientLine calculation = sourceUrl != null && locale == AppLocale.RU
-                    ? ReviewedRecipeIngredients.resolve(sourceUrl, parsedLine, stepTexts) : parsedLine;
+            var review = ReviewedRecipeIngredients.review(locale == AppLocale.RU ? sourceUrl : null, parsedLine, stepTexts);
+            ParsedIngredientLine calculation = review.calculation();
             Optional<Ingredient> ingredient = matcher.match(calculation.name(), locale);
             BigDecimal gramsPerPortion = gramsPerPortion(calculation, ingredient.orElse(null), servings, stepTexts);
             matching.add(new MatchingStats.Line(parsedLine.name(), parsedLine.originalText(),
@@ -50,7 +54,7 @@ public class RecipeContentFactory {
                     parsedLine.unit(),
                     gramsPerPortion,
                     parsedLine.toTaste(),
-                    truncate(parsedLine.originalText(), 1024)));
+                    truncate(parsedLine.originalText(), 1024), review.ediblePerPortion(servings)));
         }
         stats.recordRecipe(matching);
 

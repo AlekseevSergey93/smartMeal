@@ -25,7 +25,7 @@ final class DrinkClassifier {
         }
         for (String ingredient : ingredients) {
             String name = normalize(ingredient);
-            if (!name.startsWith("безалкогольн") && ALCOHOL.matcher(name).find()) {
+            if (!name.equals("имбирный эль") && !name.startsWith("безалкогольн") && ALCOHOL.matcher(name).find()) {
                 return true;
             }
         }

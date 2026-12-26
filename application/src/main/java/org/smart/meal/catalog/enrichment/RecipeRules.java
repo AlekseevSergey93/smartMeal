@@ -114,7 +114,7 @@ public class RecipeRules {
         BigDecimal grams = BigDecimal.ZERO;
         BigDecimal oil = BigDecimal.ZERO;
         for (RecipeIngredient line : recipe.getIngredients()) {
-            BigDecimal weight = line.getGramsPerPortion();
+            BigDecimal weight = line.nutritionGrams();
             if (weight == null || weight.signum() == 0) {
                 continue;
             }

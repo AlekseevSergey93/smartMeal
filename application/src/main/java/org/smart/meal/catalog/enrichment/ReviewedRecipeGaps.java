@@ -16,12 +16,22 @@ import java.util.Objects;
 /** Source omissions confirmed by comparing the list with the title and instructions. Never invent missing lines. */
 final class ReviewedRecipeGaps {
 
-    private static final Map<String, List<String>> MISSING = load();
+    private static final Map<String, List<String>> MISSING = load("/reviewed-recipe-gaps.tsv");
+    private static final Map<String, List<String>> HOLDS = load("/reviewed-recipe-holds.tsv");
 
     private ReviewedRecipeGaps() {}
 
     static boolean unresolved(Recipe recipe) {
-        List<String> expected = recipe.getSourceUrl() == null ? null : MISSING.get(recipe.getSourceUrl());
+        String url = recipe.getSourceUrl();
+        if (url == null) {
+            return false;
+        }
+        List<String> unresolved = HOLDS.get(url);
+        if (unresolved != null && recipe.getIngredients().stream().anyMatch(line ->
+                unresolved.contains(normalize(line.getOriginalText())))) {
+            return true;
+        }
+        List<String> expected = MISSING.get(url);
         if (expected == null) {
             return false;
         }
@@ -34,9 +44,9 @@ final class ReviewedRecipeGaps {
         return name.toLowerCase(Locale.ROOT).replace('ё', 'е');
     }
 
-    private static Map<String, List<String>> load() {
+    private static Map<String, List<String>> load(String path) {
         Map<String, List<String>> result = new HashMap<>();
-        var stream = ReviewedRecipeGaps.class.getResourceAsStream("/reviewed-recipe-gaps.tsv");
+        var stream = ReviewedRecipeGaps.class.getResourceAsStream(path);
         try (var reader = new BufferedReader(new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8))) {
             for (String line; (line = reader.readLine()) != null; ) {
                 if (line.isBlank() || line.startsWith("#")) {

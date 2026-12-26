@@ -28,7 +28,7 @@
 Переводы: `recipe_i18n(recipe_id, locale, title, description)`.
 
 Связи:
-- `recipe_ingredient(recipe_id, position, ingredient_id, name, quantity, unit, grams_per_portion, to_taste, original_text)` — одна строка источника; `ingredient_id` пуст, пока строка не сопоставлена; `quantity`/`unit` — на весь рецепт, `grams_per_portion` — на порцию (пуст, если вес не выводится: «1 банка», «1 головка»)
+- `recipe_ingredient(recipe_id, position, ingredient_id, name, quantity, unit, grams_per_portion, edible_grams_per_portion, to_taste, original_text)` — строка состава. Для закупки используется `grams_per_portion`. При известном выходе `edible_grams_per_portion` задаёт съедобную часть для КБЖУ. Поле `ingredient_id` пусто до сопоставления. Количество и единица указаны на весь рецепт, обе массы в граммах на порцию.
 - `recipe_step` — см. [cooking-step.md](cooking-step.md)
 - `recipe_tag(recipe_id, tag_id)` — см. [tags.md](tags.md)
 - `recipe_equipment(recipe_id, equipment_id)` — см. [equipment.md](equipment.md)
@@ -45,6 +45,8 @@
 - Теги `VEGAN`, `VEGETARIAN`, `GLUTEN_FREE` ставятся только при полностью сопоставленном составе: при неизвестной строке, подтверждённом пропуске или нулевой калорийности самостоятельного блюда такие теги не назначаются.
 
 ### Когда нужна проверка
+
+[Неоднозначная исходная строка](../../application/src/main/resources/reviewed-recipe-holds.tsv) в конкретном рецепте сохраняет проверку даже после полного расчёта USDA. Причиной может быть отсутствие выхода, неопределённый состав полуфабриката или риск пропуска аллергена. Диетические теги при этом не назначаются. Правило привязано к URL и тексту строки. [Подтверждённые пропуски](../../application/src/main/resources/reviewed-recipe-gaps.tsv) проверяются по наличию всех ожидаемых продуктов с положительной массой.
 
 1. Если `abs(расчёт по словарю − source_kcal) > source_kcal × max-kcal-deviation` при `source_kcal > 0`, запускаем [пересчёт по USDA](nutrition.md#расчёт-кбжу-блюда). Порог `smartmeal.catalog.rules.max-kcal-deviation` по умолчанию 0,25. Округление до сравнения не применяется. При полном покрытии сохраняем результат USDA независимо от оставшейся разницы с источником. При нехватке данных USDA оставляем рецепт на проверке. При нулевой или неизвестной калорийности источника сравнения нет.
 2. Ингредиент называется «Масло для фритюра», включая вариант «по вкусу». Количество, оставшееся в порции, неизвестно. В каталоге сохраняются исходная строка и расчёт по указанному весу. Долю впитавшегося масла автоматически не назначаем.
