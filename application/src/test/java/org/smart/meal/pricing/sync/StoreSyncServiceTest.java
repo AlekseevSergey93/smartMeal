@@ -285,6 +285,23 @@ class StoreSyncServiceTest {
     }
 
     @Test
+    void changingTheShelfOrBrandInvalidatesAnAutomaticMatchWithoutLosingTranslation() {
+        sync.sync(scraper(six()));
+        jdbc.update("""
+                UPDATE store_product SET name_en = name_original, match_status = 'AUTO', match_confidence = 1,
+                       ingredient_id = (SELECT id FROM ingredient WHERE code = 'beef')
+                WHERE store_id = ?""", store.id());
+        jdbc.update("UPDATE store_product SET category = 'Pet Products / Dog Food' WHERE store_id = ? AND external_id = 'A'", store.id());
+        jdbc.update("UPDATE store_product SET brand = 'Whiskas' WHERE store_id = ? AND external_id = 'B'", store.id());
+        sync.sync(scraper(six()));
+        for (String id : List.of("A", "B")) {
+            assertThat(productRow(id)).containsEntry("name_en", "Product " + id).containsEntry("match_status", null)
+                    .containsEntry("ingredient_id", null).containsEntry("match_confidence", null);
+        }
+        assertThat(productRow("C")).containsEntry("match_status", "AUTO");
+    }
+
+    @Test
     void renamedProductIsTranslatedAndMatchedAgainUnlessDecidedManually() {
         sync.sync(scraper(six()));
         jdbc.update("""

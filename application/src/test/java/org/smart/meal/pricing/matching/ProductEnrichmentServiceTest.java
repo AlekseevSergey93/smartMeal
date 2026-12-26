@@ -160,6 +160,78 @@ class ProductEnrichmentServiceTest {
     }
 
     @Test
+    void distinguishesMeatAndOffalFromPreparedFoodAndPetFood() {
+        TestStores.Store store = stores.store();
+        UUID wing = stores.product(store, "Nefeli Chicken Wings 600g").category("Fresh Poultry").insert();
+        UUID liver = stores.product(store, "Fresh Beef Liver 350 g").category("Fresh Meat / Beef").insert();
+        UUID frozen = stores.product(store, "Beef Liver Bio Bioalleva").category("Frozen").insert();
+        UUID pate = stores.product(store, "Pedigree Pate Beef Liver 300g").category("Pet Food 🦴 / Dog Food").insert();
+        UUID cat = stores.product(store, "Whiskas Beef 85g").category("Special offers").insert();
+        jdbc.update("UPDATE store_product SET brand = 'Whiskas' WHERE id = ?", cat);
+        UUID pet = stores.product(store, "Chicken Wings 600g").category("PETS 🐩 / DOGS").insert();
+        UUID cooked = stores.product(store, "Whole Chicken").category("Ready to Eat / Rotisserie").insert();
+        UUID snack = stores.product(store, "Nefeli Chicken Wings 600g").category("Snack Food").insert();
+        UUID nuggets = stores.product(store, "Nefeli Chicken Breast Nuggets 600g").category("Fresh Poultry").insert();
+
+        enrichment.enrich(store.id());
+
+        assertThat(ingredientCode(wing)).isEqualTo("chicken_wing");
+        assertThat(ingredientCode(liver)).isEqualTo("beef_liver");
+        assertThat(ingredientCode(frozen)).isEqualTo("beef_liver");
+        for (UUID id : List.of(wing, liver, frozen)) {
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        }
+        for (UUID id : List.of(cat, pet, cooked, snack, nuggets, pate)) {
+            assertThat(row(id)).containsEntry("match_status", "PENDING");
+        }
+        assertThat(ingredientCode(cat)).isNull();
+        assertThat(ingredientCode(pet)).isNull();
+        assertThat(ingredientCode(pate)).isNull();
+        assertThat(classified).doesNotContain("Whiskas Beef 85g", "Chicken Wings 600g");
+    }
+
+    @Test
+    void distinguishesMilkCreamFatContentFromSourCream() {
+        TestStores.Store store = stores.store();
+        UUID cream = stores.product(store, "MEGGLE Milk Cream 20% Fat 250ml").category("Chilled / Milk Creams").insert();
+        UUID light = stores.product(store, "Meggle Dairy Cream 10% 250ml").category("Chilled Dairy").insert();
+        UUID sour = stores.product(store, "Meggle Sour Cream 20% 200g").category("Chilled Dairy / Sour Cream").insert();
+        enrichment.enrich(store.id());
+        assertThat(ingredientCode(cream)).isEqualTo("cream_20");
+        assertThat(ingredientCode(light)).isEqualTo("cream_10");
+        assertThat(row(cream)).containsEntry("match_status", "AUTO");
+        assertThat(ingredientCode(sour)).isNotEqualTo("cream_20");
+    }
+
+    @Test
+    void leavesGapsInTheDictionaryAndExcludedSpiritsWithoutMisleadingSuggestions() {
+        TestStores.Store store = stores.store();
+        UUID nuts = stores.product(store, "Serano Cashew Nuts 200g").category("Nuts").insert();
+        UUID cocoa = stores.product(store, "Ion Cocoa Powder 125g").category("Baking").insert();
+        UUID leeks = stores.product(store, "Fresh Leeks").category("Vegetables").insert();
+        UUID liqueur = stores.product(store, "Baileys 1L").category("Beer, Wine & Spirits🍷 / Wines").insert();
+        enrichment.enrich(store.id());
+        for (UUID id : List.of(nuts, cocoa, leeks, liqueur)) {
+            assertThat(row(id)).containsEntry("match_status", "PENDING").containsEntry("ingredient_id", null);
+        }
+    }
+
+    @Test
+    void reviewedNameNeedsTheRightDepartmentAndAllWords() {
+        TestStores.Store store = stores.store();
+        UUID rice = stores.product(store, "TILDA Basmati Rice, 1 kg").category("Pantry / Rice").insert();
+        UUID dish = stores.product(store, "Tilda Basmati Rice with Curry 250g").category("Pantry / Rice").insert();
+        UUID wrongShelf = stores.product(store, "Tilda Basmati Rice 250g").category("Cakes").insert();
+        UUID extra = stores.product(store, "Tilda Basmati Rice 250g").category("Pet Products / Rice").insert();
+        enrichment.enrich(store.id());
+        assertThat(row(rice)).containsEntry("match_status", "AUTO");
+        assertThat(ingredientCode(rice)).isEqualTo("rice");
+        for (UUID id : List.of(dish, wrongShelf, extra)) {
+            assertThat(row(id)).containsEntry("match_status", "PENDING");
+        }
+    }
+
+    @Test
     void nonFoodProductsAreNotMatched() {
         TestStores.Store store = stores.store();
         UUID dishwasherSalt = stores.product(store, "Somat Salt 1.5kg").category("Home & Cleaning / DISHWASHING").insert();

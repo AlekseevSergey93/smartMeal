@@ -9,6 +9,7 @@ import {
 } from '../api/types';
 import { Async, ChipToggle, ErrorBox, MacroLine } from '../components/ui';
 import { useAsync } from '../lib/useAsync';
+import { useIngredientSearch } from '../lib/useIngredientSearch';
 
 /** Saves a section and shows "Saved" / the error next to its button. */
 function useSave() {
@@ -285,26 +286,7 @@ function RestrictionsSection({ references }: { references: CatalogReferences }) 
 function IngredientPicker({ selected, onChange }: { selected: IngredientRef[]; onChange(next: IngredientRef[]): void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<IngredientRef[]>([]);
-
-  // Debounced search: one request after the user stops typing.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setFound([]);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      catalogApi.searchIngredients(q)
-        .then((page) => active && setFound(page.content))
-        .catch(() => active && setFound([]));
-    }, 300);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
+  const found = useIngredientSearch(query);
 
   const add = (ingredient: IngredientRef) => {
     if (!selected.some((s) => s.code === ingredient.code)) onChange([...selected, ingredient]);

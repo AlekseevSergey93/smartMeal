@@ -339,6 +339,7 @@ export interface ProductMatchView {
   effectivePrice: number | null;
   ingredientCode: string | null;
   ingredientName: string | null;
+  recipeCount: number | null;
   confidence: number | null;
   status: MatchStatus;
 }
