@@ -28,6 +28,7 @@ public record ProductMatchView(
         BigDecimal effectivePrice,
         String ingredientCode,
         String ingredientName,
+        Long recipeCount,
         BigDecimal confidence,
         MatchStatus status
 ) {

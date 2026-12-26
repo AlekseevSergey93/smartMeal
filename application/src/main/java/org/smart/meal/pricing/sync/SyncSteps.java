@@ -76,7 +76,7 @@ class SyncSteps {
 
     /**
      * Details of all products of the snapshot. A renamed product loses its English name and its automatic
-     * match (it may be a different product now); manual decisions are kept. All expressions of SET see the
+     * match. Brand or department changes also invalidate automatic matches. Manual decisions are kept. SET sees the
      * old row, so {@code p.name_original} is the name before the run.
      */
     private static final String REFRESH_SEEN = """
@@ -85,12 +85,15 @@ class SyncSteps {
                 url = s.url, pack_qty = s.pack_qty, pack_unit = s.pack_unit, brand = s.brand, category = s.category,
                 promo_label = s.promo_label, promo_until = s.promo_until,
                 name_en = CASE WHEN p.name_original = s.name THEN p.name_en END,
-                match_status = CASE WHEN p.name_original = s.name OR p.match_status IN ('CONFIRMED', 'REJECTED')
-                                    THEN p.match_status END,
-                ingredient_id = CASE WHEN p.name_original = s.name OR p.match_status IN ('CONFIRMED', 'REJECTED')
-                                     THEN p.ingredient_id END,
-                match_confidence = CASE WHEN p.name_original = s.name OR p.match_status IN ('CONFIRMED', 'REJECTED')
-                                        THEN p.match_confidence END,
+                match_status = CASE WHEN p.match_status IN ('CONFIRMED', 'REJECTED')
+                    OR (p.name_original, p.brand, p.category) IS NOT DISTINCT FROM (s.name, s.brand, s.category)
+                    THEN p.match_status END,
+                ingredient_id = CASE WHEN p.match_status IN ('CONFIRMED', 'REJECTED')
+                    OR (p.name_original, p.brand, p.category) IS NOT DISTINCT FROM (s.name, s.brand, s.category)
+                    THEN p.ingredient_id END,
+                match_confidence = CASE WHEN p.match_status IN ('CONFIRMED', 'REJECTED')
+                    OR (p.name_original, p.brand, p.category) IS NOT DISTINCT FROM (s.name, s.brand, s.category)
+                    THEN p.match_confidence END,
                 name_original = s.name
             FROM store_product_snapshot s
             WHERE s.run_id = ? AND p.store_id = s.store_id AND p.external_id = s.external_id

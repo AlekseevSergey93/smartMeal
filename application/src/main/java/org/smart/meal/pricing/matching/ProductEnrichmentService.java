@@ -8,6 +8,7 @@ import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.i18n.TranslationService;
 import org.smart.meal.pricing.MatchStatus;
 import org.smart.meal.pricing.ProductClassifier;
+import org.smart.meal.pricing.StoreNotFoundException;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
 import org.smart.meal.pricing.matching.ProductMatcher.Candidate;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -118,14 +120,22 @@ public class ProductEnrichmentService {
      * matches are not recalculated here.
      */
     public RematchResult rematch() {
+        return rematch(null);
+    }
+
+    /** Restrict a pilot to one store. An unknown or empty code must never start a full run. */
+    public RematchResult rematch(String storeCode) {
         lock.lock();
         try {
             int products = 0;
             int changed = 0;
             int auto = 0;
             int pending = 0;
+            List<Store> selected = storeCode == null ? stores.findAll()
+                    : List.of(stores.findByCode(storeCode.strip().toUpperCase(Locale.ROOT))
+                            .orElseThrow(() -> new StoreNotFoundException(storeCode)));
             ProductMatcher matcher = matcher();
-            for (Store store : stores.findAll()) {
+            for (Store store : selected) {
                 List<Unmatched> matched = candidates(store, "match_status IN ('AUTO', 'PENDING')");
                 if (matched.isEmpty()) {
                     continue;
@@ -134,7 +144,7 @@ public class ProductEnrichmentService {
                 // the status guard: a decision taken meanwhile by moderation wins
                 int[] updated = jdbc.batchUpdate("""
                         UPDATE store_product SET ingredient_id = ?, match_confidence = ?, match_status = ?
-                        WHERE id = ? AND match_status IN ('AUTO', 'PENDING')
+                        WHERE id = ? AND NOT is_deleted AND match_status IN ('AUTO', 'PENDING')
                           AND (ingredient_id, match_confidence, match_status)
                               IS DISTINCT FROM (?::uuid, ?::numeric, ?::varchar)""",
                         updates(matched, decisions, true));
@@ -168,7 +178,9 @@ public class ProductEnrichmentService {
         // match_status IS NULL: a decision taken meanwhile by moderation wins
         int[] updated = jdbc.batchUpdate("""
                 UPDATE store_product SET ingredient_id = ?, match_confidence = ?, match_status = ?
-                WHERE id = ? AND match_status IS NULL""", updates(products, decisions, false));
+                WHERE id = ? AND NOT is_deleted AND match_status IS NULL
+                  AND (name_original, brand, category) IS NOT DISTINCT FROM (?, ?, ?)""",
+                updates(products, decisions, false));
         int auto = 0;
         int pending = 0;
         for (int i = 0; i < updated.length; i++) {
@@ -204,6 +216,11 @@ public class ProductEnrichmentService {
         List<Integer> uncertain = new ArrayList<>();
         for (int i = 0; i < products.size(); i++) {
             Unmatched product = products.get(i);
+            if (GroceryRules.unsuitable(product.nameOriginal(), product.brand(), product.category())
+                    || !product.nameOriginal().equals(product.text()) && GroceryRules.unsuitable(product.text(), null, null)) {
+                byRules.add(Optional.empty());
+                continue;
+            }
             AppLocale locale = product.nameEn() != null ? AppLocale.EN : store.sourceLocale();
             Optional<Candidate> candidate = matcher.byRules(product.text(), product.brand(), locale, product.category());
             byRules.add(candidate);
@@ -222,7 +239,9 @@ public class ProductEnrichmentService {
 
     /** Matcher over the current ingredient dictionary (read from the database on every call). */
     private ProductMatcher matcher() {
-        return new ProductMatcher(ingredients.nameMatcher(AppLocale.BASE), properties.matching().autoThreshold());
+        Map<String, UUID> reviewed = ingredients.findByCodes(ReviewedProducts.codes(), AppLocale.EN).stream()
+                .collect(Collectors.toMap(IngredientRef::code, IngredientRef::id));
+        return new ProductMatcher(ingredients.nameMatcher(AppLocale.BASE), properties.matching().autoThreshold(), reviewed);
     }
 
     /**
@@ -240,7 +259,8 @@ public class ProductEnrichmentService {
             updates.add(compare
                     ? new Object[]{decision.ingredientId(), confidence, status, id,
                             decision.ingredientId(), confidence, status}
-                    : new Object[]{decision.ingredientId(), confidence, status, id});
+                    : new Object[]{decision.ingredientId(), confidence, status, id,
+                            products.get(i).nameOriginal(), products.get(i).brand(), products.get(i).category()});
         }
         return updates;
     }
@@ -264,9 +284,10 @@ public class ProductEnrichmentService {
         for (int i = 0; i < indexes.size(); i++) {
             int index = indexes.get(i);
             results.get(i)
-                    .filter(c -> idsByCode.containsKey(c.ingredientCode()))
-                    .ifPresent(c -> candidates.put(index, new Candidate(idsByCode.get(c.ingredientCode()),
-                            Math.max(0, Math.min(1, c.confidence())))));
+                    .filter(c -> idsByCode.containsKey(c.ingredientCode()) && c.confidence() >= 0 && c.confidence() <= 1)
+                    .filter(c -> GroceryRules.compatible(c.ingredientCode(), products.get(index).text(),
+                            products.get(index).category()))
+                    .ifPresent(c -> candidates.put(index, new Candidate(idsByCode.get(c.ingredientCode()), c.confidence())));
         }
         return candidates;
     }
