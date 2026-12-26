@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 /**
  * nutrients(portion) = Σ grams_per_portion(i) × nutrient_100(i) / 100 (docs/domain/nutrition.md).
@@ -20,6 +21,15 @@ public final class RecipeNutritionCalculator {
     }
 
     public static Optional<NutritionFacts> perPortion(List<RecipeIngredient> lines, Map<UUID, Ingredient> ingredients) {
+        return sum(lines, ingredients, (ingredient, line) -> ingredient.nutritionPer100g());
+    }
+
+    static Optional<NutritionFacts> usdaPerPortion(List<RecipeIngredient> lines, Map<UUID, Ingredient> ingredients) {
+        return sum(lines, ingredients, UsdaRecipeNutrients::per100g);
+    }
+
+    private static Optional<NutritionFacts> sum(List<RecipeIngredient> lines, Map<UUID, Ingredient> ingredients,
+            BiFunction<Ingredient, RecipeIngredient, Optional<NutritionFacts>> lookup) {
         NutritionFacts total = NutritionFacts.ZERO;
         for (RecipeIngredient line : lines) {
             if (contributesNothing(line)) {
@@ -29,7 +39,7 @@ public final class RecipeNutritionCalculator {
                 return Optional.empty();
             }
             Ingredient ingredient = ingredients.get(line.getIngredientId());
-            Optional<NutritionFacts> per100 = ingredient == null ? Optional.empty() : ingredient.nutritionPer100g();
+            Optional<NutritionFacts> per100 = ingredient == null ? Optional.empty() : lookup.apply(ingredient, line);
             if (per100.isEmpty()) {
                 return Optional.empty();
             }

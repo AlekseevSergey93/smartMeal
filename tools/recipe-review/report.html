@@ -29,7 +29,7 @@ section{padding:0 15px 20px;max-width:90ch}.up{color:#9e3f12}.down{color:#135d91
 @media(max-width:620px){summary{grid-template-columns:repeat(3,1fr);font-size:14px}summary span:first-child{grid-column:1/-1}summary>span:not(:first-child){text-align:left}.metrics>div{width:45%}article{padding:0 9px}body{padding:16px 3%}}
 </style>
 <header><b>SmartMeal &nbsp; / &nbsp; Каталог &nbsp; / &nbsp; NEEDS_REVIEW</b><span id="date"></span></header>
-<h1>Проверка калорийности и количества ингредиентов</h1>
+<h1>Проверка калорийности, состава и количества ингредиентов</h1>
 <p>Калории указаны на порцию. Знак «+» означает, что SmartMeal насчитал больше, чем указано у «Еды». В карточке указана причина статуса.</p>
 <div class="metrics flex" id="metrics"></div>
 <main>
@@ -38,8 +38,8 @@ section{padding:0 15px 20px;max-width:90ch}.up{color:#9e3f12}.down{color:#135d91
 <div>
 <div class="flex">
 <input id="search" type="search" aria-label="Поиск" placeholder="Рецепт, ингредиент, код или ID">
-<select id="direction" aria-label="Направление"><option value="">Оба направления</option><option value="up">Расчёт выше</option><option value="down">Расчёт ниже</option></select>
-<select id="subset" aria-label="Выборка"><option value="">Все рецепты</option><option value="meal">Блюда без дублей</option><option value="amount">В допуске, проверить количество</option><option value="test">В допуске по сценарию</option><option value="fdc">Заметки по USDA</option><option value="duplicate">Дубли</option></select>
+<select id="direction" aria-label="Направление"><option value="">Любая разница</option><option value="up">Расчёт выше</option><option value="down">Расчёт ниже</option><option value="equal">Калории совпадают</option></select>
+<select id="subset" aria-label="Выборка"><option value="">Все рецепты</option><option value="meal">Блюда без дублей</option><option value="other">Только состав или количество</option><option value="test">В допуске по сценарию</option><option value="fdc">Заметки по USDA</option><option value="duplicate">Дубли</option></select>
 <select id="sort" aria-label="Сортировка"><option value="name">По названию</option><option value="kcal">По разнице в ккал</option><option value="pct">По разнице в %</option></select>
 <button id="reset">Сбросить</button>
 </div>
@@ -64,18 +64,21 @@ const num=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2})
 const rows=values.map(v=>Object.fromEntries(columns.map((c,i)=>[c,v[i]])))
 for(const r of rows) r.index=norm([r['Название'],r['Все строки'],r.ID,r['Ссылка'],r['Код продукта'],r['Дополнительно'],r['Причина статуса']].join(' '))
 rows.sort((a,b)=>a['Название'].localeCompare(b['Название'],'ru'))
-const amount=r=>!r['Причина статуса'].includes('Расхождение свыше 25%')
-const inRange=rows.filter(amount).length
+const other=r=>!r['Причина статуса'].includes('Расхождение свыше 25%')
+const missingUsda=r=>r['Причина статуса'].includes('без полного расчёта USDA')
+const deviationLabel=rows.some(missingUsda)?'не хватает данных USDA':'вне допуска 25%'
+const otherCount=rows.filter(other).length
+const directionOf=r=>r['Разница, ккал']>0?'up':r['Разница, ккал']<0?'down':'equal'
 const eligible=r=>r['Самостоятельная категория без дубля']==='Да'
 el('date').textContent=date
-for(const [v,label] of [[rows.length,'на проверке'],[rows.length-inRange,'вне допуска 25%'],[inRange,'в допуске, проверить количество'],[rows.filter(eligible).length,'блюд без дублей']]){
+for(const [v,label] of [[rows.length,'на проверке'],[rows.length-otherCount,deviationLabel],[otherCount,'только состав или количество'],[rows.filter(eligible).length,'блюд без дублей']]){
   const metric=add(el('metrics'),'div')
   add(metric,'strong',num(v))
   add(metric,'span',label)
 }
 let chosen='',page=0
 const size=25
-const filters={meal:eligible,amount,test:r=>r['Статус в сценарии']==='ACTIVE',fdc:r=>r['Дополнительно'].includes('FDC '),duplicate:r=>!!r['Дубль рецепта']}
+const filters={meal:eligible,other,test:r=>r['Статус в сценарии']==='ACTIVE',fdc:r=>missingUsda(r)||r['Дополнительно'].includes('FDC '),duplicate:r=>!!r['Дубль рецепта']}
 for(const option of Array.from(el('subset').options)){
   if(option.value && !rows.some(filters[option.value])) option.remove()
 }
@@ -95,21 +98,25 @@ function show(r){
   }
   const up=r['Разница, ккал']>0
   const difference=add(line,'span',r['Разница, %']===''?'—':(up?'+':'')+num(r['Разница, %'])+'%')
-  difference.className=up?'up':'down'
+  difference.className=directionOf(r)
   add(difference,'small',(up?'+':'')+num(r['Разница, ккал'])+' ккал')
   const box=add(card,'section')
   add(box,'b',r['Причина статуса'])
   add(box,'small',[r['Категория'],r['Основание'],'Порций — '+r['Порций'],r['Дубль рецепта']?'Дубль '+r['Дубль рецепта']:''].filter(Boolean).join(' · '))
-  add(box,'p',r['Строка для проверки']+' → '+r['Продукт']+' ('+r['Код продукта']+'). '+r['Расчёт строки'])
-  add(box,'p',r['Почему проверить']+' Других рецептов с той же мерой в сравнении — '+num(r['Других рецептов с такой строкой'])+'.')
+  if(r['Код продукта']){
+    add(box,'p',r['Строка для проверки']+' → '+r['Продукт']+' ('+r['Код продукта']+'). '+r['Расчёт строки'])
+    add(box,'p',r['Почему проверить']+' Других рецептов с той же мерой в сравнении — '+num(r['Других рецептов с такой строкой'])+'.')
+  }
   add(box,'b',r['Как проверить'])
   if(r['Дополнительно']) add(box,'p',r['Дополнительно'])
   if(r['Статус в сценарии']) add(box,'p','Сценарий для «'+r['Сценарий, продукты']+'» — '+num(r['Сценарий, ккал'])+' ккал, '+r['Статус в сценарии'])
   add(box,'p','Б/Ж/У в граммах у «Еды» — '+r['Б/Ж/У Еды, г']+'. В SmartMeal — '+r['Б/Ж/У SmartMeal, г']+'.')
   add(box,'small','Строки рецепта')
   add(box,'p',r['Все строки'])
-  add(box,'small','Основные источники калорий в SmartMeal')
-  add(box,'p',r['Крупнейшие вклады SmartMeal, ккал'])
+  if(r['Крупнейшие вклады SmartMeal, ккал']){
+    add(box,'small','Основные источники калорий в SmartMeal')
+    add(box,'p',r['Крупнейшие вклады SmartMeal, ккал'])
+  }
   const effects=r['Вклады по модели, Еда минус SmartMeal, ккал']
   if(effects){
     add(box,'small','Оценка по другим рецептам, ккал «Еды» минус расчёт SmartMeal')
@@ -124,7 +131,7 @@ function show(r){
 function render(){
   const direction=el('direction').value, test=filters[el('subset').value], q=norm(el('search').value.trim())
   const filtered=rows.filter(r=>(!chosen||r['Группа']===chosen)&&(!q||r.index.includes(q))&&(!test||test(r))
-    &&(!direction||(r['Разница, ккал']>0?'up':'down')===direction))
+    &&(!direction||directionOf(r)===direction))
   const sort=el('sort').value,key=sort==='kcal'?'Разница, ккал':'Разница, %'
   if(sort!=='name') filtered.sort((a,b)=>Math.abs(b[key])-Math.abs(a[key]))
   const start=page*size,end=Math.min(start+size,filtered.length)

@@ -163,7 +163,7 @@ public class RawRecipeImporter {
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new RecipeParseException("Invalid JSON payload: " + e.getOriginalMessage());
         }
-        return new Parsed(sourceParser, contentFactory.create(parsed, sourceParser.locale(), matcher, stats));
+        return new Parsed(sourceParser, contentFactory.create(parsed, sourceParser.locale(), matcher, stats, raw.getUrl()));
     }
 
     private record Parsed(RecipeSourceParser sourceParser, RecipeContent content) {

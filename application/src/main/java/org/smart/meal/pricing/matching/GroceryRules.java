@@ -113,7 +113,7 @@ final class GroceryRules {
     private static final Pattern CANDY = Pattern.compile("m m(?: s)? (?:chocolate|salted caramel)");
     // Unlike a pack size, the fat content selects a distinct ingredient in the recipe dictionary.
     private static final Pattern CREAM = Pattern.compile(
-            "(?:meggle )?(?:milk |dairy )?cream (10|20)\\s*%(?: fat)?(?:,? \\d+\\s*(?:l|ml|g))?", Pattern.CASE_INSENSITIVE);
+            "(?:(?:meggle )?(?:milk |dairy )?|alambra (?:milk|cooking|whipping) )cream (10|20|22|23)\\s*%(?: fat)?(?:,? \\d+\\s*(?:l|ml|g))?", Pattern.CASE_INSENSITIVE);
 
     static String dictionaryText(String text, String category, String original) {
         // The English dictionary has "green onions" but "spring onions" would match plain onion.
@@ -173,7 +173,7 @@ final class GroceryRules {
             case "bulgur" -> label.contains("couscous");
             case "chicken", "chicken_breast", "chicken_drumstick", "chicken_thigh", "chicken_leg",
                     "chicken_wing", "chicken_liver", "chicken_gizzards", "chicken_hearts", "minced_chicken",
-                    "turkey", "beef", "minced_beef", "beef_liver", "minced_pork", "pork", "lamb" ->
+                    "turkey", "beef", "minced_beef", "beef_liver", "veal_tenderloin", "minced_pork", "pork", "lamb" ->
                     !RAW_MEAT.matcher(department).find() || PREPARED.matcher(department).find()
                             || department.startsWith("cold cuts");
             case "green_onion" -> label.startsWith("leek") || label.contains(" leek");

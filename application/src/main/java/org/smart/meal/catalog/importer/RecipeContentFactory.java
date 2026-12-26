@@ -25,18 +25,22 @@ public class RecipeContentFactory {
         this.lineParser = lineParser;
     }
 
-    public RecipeContent create(ParsedRecipe parsed, AppLocale locale, IngredientMatcher matcher, MatchingStats stats) {
+    public RecipeContent create(ParsedRecipe parsed, AppLocale locale, IngredientMatcher matcher, MatchingStats stats,
+                                String sourceUrl) {
         if (parsed.servings() == null) {
             throw new RecipeParseException("Recipe has no numeric recipeYield (servings)");
         }
         int servings = parsed.servings();
+        List<String> stepTexts = parsed.steps().stream().map(ParsedRecipe.Step::text).toList();
 
         List<RecipeIngredient> ingredients = new ArrayList<>();
         List<MatchingStats.Line> matching = new ArrayList<>();
         for (String line : parsed.ingredientLines()) {
             ParsedIngredientLine parsedLine = lineParser.parse(line, locale);
-            Optional<Ingredient> ingredient = matcher.match(parsedLine.name(), locale);
-            BigDecimal gramsPerPortion = gramsPerPortion(parsedLine, ingredient.orElse(null), servings);
+            ParsedIngredientLine calculation = sourceUrl != null && locale == AppLocale.RU
+                    ? ReviewedRecipeIngredients.resolve(sourceUrl, parsedLine, stepTexts) : parsedLine;
+            Optional<Ingredient> ingredient = matcher.match(calculation.name(), locale);
+            BigDecimal gramsPerPortion = gramsPerPortion(calculation, ingredient.orElse(null), servings, stepTexts);
             matching.add(new MatchingStats.Line(parsedLine.name(), parsedLine.originalText(),
                     ingredient.map(Ingredient::getCode).orElse(null), unitLabel(parsedLine), gramsPerPortion != null));
             ingredients.add(new RecipeIngredient(
@@ -53,8 +57,6 @@ public class RecipeContentFactory {
         List<RecipeContent.StepContent> steps = parsed.steps().stream()
                 .map(s -> new RecipeContent.StepContent(s.text(), null, s.imageUrl()))
                 .toList();
-        List<String> stepTexts = parsed.steps().stream().map(ParsedRecipe.Step::text).toList();
-
         return new RecipeContent(
                 truncate(parsed.name(), 512),
                 parsed.description(),
@@ -72,11 +74,12 @@ public class RecipeContentFactory {
                 RecipeClassifier.equipment(stepTexts));
     }
 
-    private static BigDecimal gramsPerPortion(ParsedIngredientLine line, Ingredient ingredient, int servings) {
+    private static BigDecimal gramsPerPortion(ParsedIngredientLine line, Ingredient ingredient,
+                                               int servings, List<String> steps) {
         if (line.toTaste() && line.quantity() == null) {
             return BigDecimal.ZERO;
         }
-        return UnitConverter.toGrams(line.quantity(), line.unit(), ingredient)
+        return UnitConverter.recipeGrams(line, ingredient, servings, steps)
                 .map(total -> total.divide(BigDecimal.valueOf(servings), 2, RoundingMode.HALF_UP))
                 .orElse(null);
     }

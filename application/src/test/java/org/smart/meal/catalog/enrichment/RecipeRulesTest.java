@@ -19,6 +19,7 @@ import org.smart.meal.catalog.domain.Recipe;
 import org.smart.meal.catalog.domain.RecipeContent;
 import org.smart.meal.catalog.domain.RecipeIngredient;
 import org.smart.meal.i18n.AppLocale;
+import org.smart.meal.nutrition.FoodNutrients;
 import org.smart.meal.nutrition.NutritionFacts;
 
 import java.math.BigDecimal;
@@ -31,8 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RecipeRulesTest {
 
-    private final RecipeRules rules = new RecipeRules(
-            new CatalogRulesProperties(new BigDecimal("0.25"), BigDecimal.TEN, new BigDecimal("0.25"), new BigDecimal("0.20"), 30));
+    private final CatalogRulesProperties properties = new CatalogRulesProperties(
+            bd(0.25), BigDecimal.TEN, bd(0.25), bd(0.20), 30);
+    private final RecipeRules rules = new RecipeRules(properties);
+    private final RecipeRecalculator calculator = new RecipeRecalculator(properties, null, null, null);
 
     private final Ingredient egg = ingredient("egg", Diet.VEGETARIAN, Set.of(Allergen.EGGS), facts(143, 12.6, 9.5, 0.7));
     private final Ingredient tomato = ingredient("tomato", Diet.VEGAN, Set.of(), facts(18, 0.9, 0.2, 3.9));
@@ -108,6 +111,153 @@ class RecipeRulesTest {
     }
 
     @Test
+    void replacesAllMacrosAndTagsFromUsdaWithoutChangingTheSourceOrManualIngredient() {
+        var pork = ingredient("pork", Diet.NON_VEGETARIAN, Set.of(), facts(236, 10, 20, 0));
+        var recipe = recipe(MealCategory.MAIN, 30, bd(128), null);
+        recipe.replaceIngredients(List.of(new RecipeIngredient(pork.getId(), "Свиная вырезка", bd(100),
+                MeasureUnit.G, bd(100), false, "Свиная вырезка, 100 г"), toTaste(salt)));
+        for (int pass = 0; pass < 2; pass++) {
+            calculator.recalculate(recipe, byId(pork, salt));
+            assertThat(recipe.isUsdaRecalculated()).isTrue();
+            assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.ACTIVE);
+            assertThat(recipe.getSourceKcal()).isEqualByComparingTo("128");
+            assertThat(recipe.getKcalPortion()).isEqualByComparingTo("120");
+            assertThat(recipe.getProteinPortion()).isEqualByComparingTo("20.65");
+            assertThat(recipe.getFatPortion()).isEqualByComparingTo("3.53");
+            assertThat(recipe.getCarbsPortion()).isEqualByComparingTo("0");
+            assertThat(recipe.getTags()).contains(Tag.HIGH_PROTEIN);
+            assertThat(pork.nutritionPer100g().orElseThrow().kcal()).isEqualByComparingTo("236");
+        }
+        recipe.replaceIngredients(List.of(line(pork, "50")));
+        calculator.recalculate(recipe, byId(pork));
+        assertThat(recipe.isUsdaRecalculated()).isFalse();
+        assertThat(recipe.getKcalPortion()).isEqualByComparingTo("118");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"75, false", "125, false", "74.999, true", "125.001, true"})
+    void onlyStrictlyOverTheThresholdTriggersUsda(double kcal, boolean expected) {
+        var recipe = recipe(MealCategory.MAIN, 30, bd(100), null);
+        assertThat(rules.exceedsKcalDeviation(recipe, facts(kcal, 0, 0, 0))).isEqualTo(expected);
+    }
+
+    @Test
+    void acceptsCompleteFdcPortionEvenIfSourceStillDisagreesAndNeverMixesInUnverifiedValues() {
+        var cucumber = new Ingredient("cucumber", IngredientCategory.OTHER, BaseUnit.G);
+        cucumber.applyFoodNutrients(new FoodNutrients("169225", "Cucumber", facts(12, 0.59, 0.16, 2.16)));
+        var pastry = ingredient("puff_pastry", Diet.VEGETARIAN, Set.of(Allergen.GLUTEN), facts(558, 7, 38, 46));
+        var recipe = recipe(MealCategory.MAIN, 30, bd(4000), null);
+        recipe.replaceIngredients(List.of(line(cucumber, "100"), line(pastry, "50")));
+        calculator.recalculate(recipe, byId(cucumber, pastry));
+        assertThat(recipe.isUsdaRecalculated()).isTrue();
+        assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.ACTIVE);
+        assertThat(recipe.getKcalPortion()).isEqualByComparingTo("287.50");
+        assertThat(recipe.getProteinPortion()).isEqualByComparingTo("4.24");
+        assertThat(recipe.getFatPortion()).isEqualByComparingTo("19.21");
+        assertThat(recipe.getCarbsPortion()).isEqualByComparingTo("24.71");
+        assertThat(recipe.getFiberPortion()).isEqualByComparingTo("0.75");
+        assertThat(recipe.getAllergens()).contains(Allergen.GLUTEN);
+
+        var unknown = ingredient("unknown", Diet.VEGAN, Set.of(), facts(100, 5, 6, 8));
+        recipe.replaceIngredients(List.of(line(cucumber, "100"), line(pastry, "50"), line(unknown, "10")));
+        calculator.recalculate(recipe, byId(cucumber, pastry, unknown));
+        assertThat(recipe.isUsdaRecalculated()).isFalse();
+        assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        assertThat(recipe.getKcalPortion()).isEqualByComparingTo("301");
+    }
+
+    @Test
+    void fishStockDoesNotAssignBrothNutrientsToFishBonesWithTheSameCode() {
+        var fish = ingredient("fish_bones", Diet.NON_VEGETARIAN, Set.of(Allergen.FISH), facts(17, 2, 1, 0));
+        var stock = new RecipeIngredient(fish.getId(), "Рыбный бульон", bd(200), MeasureUnit.G,
+                bd(200), false, "Рыбный бульон, 200 г");
+        var bones = new RecipeIngredient(fish.getId(), "Рыбные кости", bd(200), MeasureUnit.G,
+                bd(200), false, "Рыбные кости, 200 г");
+        assertThat(RecipeNutritionCalculator.usdaPerPortion(List.of(stock), byId(fish)).orElseThrow().kcal())
+                .isEqualByComparingTo("32");
+        assertThat(RecipeNutritionCalculator.usdaPerPortion(List.of(bones), byId(fish))).isEmpty();
+    }
+
+    @Test
+    void usdaCannotValidateFryingOilOrImplausiblePortions() {
+        var pastry = ingredient("puff_pastry", Diet.VEGETARIAN, Set.of(), facts(558, 7, 38, 46));
+        var water = ingredient("water", Diet.VEGAN, Set.of(), NutritionFacts.ZERO);
+        var oil = new RecipeIngredient(UUID.randomUUID(), "Масло для фритюра", null, null,
+                BigDecimal.ZERO, true, "Масло для фритюра, по вкусу");
+        var recipe = recipe(MealCategory.MAIN, 30, bd(100), null);
+        for (var lines : List.of(List.of(line(pastry, "800")), List.of(line(pastry, "100"), line(water, "1000")),
+                List.of(line(pastry, "0.3")), List.of(line(water, "100")), List.of(line(pastry, "100"), oil))) {
+            recipe.replaceIngredients(lines);
+            calculator.recalculate(recipe, byId(pastry, water));
+            assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        }
+    }
+
+    @Test
+    void largeOilAmountsAreReviewedForMealsEvenWhenSpreadOverMultipleLines() {
+        var oil = new Ingredient("olive_oil", IngredientCategory.OIL, BaseUnit.G);
+        oil.applyFoodNutrients(new FoodNutrients("171413", "Olive oil", facts(884, 0, 100, 0)));
+        for (var category : List.of(MealCategory.MAIN, MealCategory.SAUCE)) {
+            var recipe = recipe(category, 30, bd(300), null);
+            recipe.replaceIngredients(List.of(line(oil, "60"), line(oil, "40")));
+            calculator.recalculate(recipe, byId(oil));
+            assertThat(recipe.isUsdaRecalculated()).isTrue();
+            assertThat(recipe.getStatus()).isEqualTo(category == MealCategory.MAIN
+                    ? RecipeStatus.NEEDS_REVIEW : RecipeStatus.ACTIVE);
+        }
+    }
+
+    @Test
+    void onlyStandaloneMealsRequirePositiveCalculatedEnergy() {
+        NutritionFacts zero = facts(0, 0, 0, 0);
+        for (MealCategory category : MealCategory.values()) {
+            var recipe = recipe(category, 30, BigDecimal.ZERO, null);
+            assertThat(rules.status(recipe, true, zero)).as(category.name()).isEqualTo(
+                    MealCategory.STANDALONE.contains(category) ? RecipeStatus.NEEDS_REVIEW : RecipeStatus.ACTIVE);
+        }
+        var main = recipe(MealCategory.MAIN, 10, BigDecimal.ZERO, null);
+        assertThat(rules.status(main, true, facts(150, 5, 10, 10))).isEqualTo(RecipeStatus.ACTIVE);
+        assertThat(rules.status(main, false, zero)).isEqualTo(RecipeStatus.IMPORTED);
+    }
+
+    @Test
+    void reviewedGapsRequireAllMissingLinesWithWeightAndAreScopedToOneSourceUrl() {
+        var burger = Recipe.imported("burger", RecipeSource.EDA_RU,
+                "https://eda.rambler.ru/recepty/sendvichi/mini-burgery-s-semgoy-58404", AppLocale.RU);
+        burger.applyContent(new RecipeContent("Мини-бургеры с семгой", null, 2, 20, Difficulty.EASY, Cuisine.OTHER,
+                MealCategory.SNACK, null, bd(300), null, List.of(), List.of(), Set.of()));
+        var portion = facts(300, 10, 15, 25);
+        var fish = new RecipeIngredient(UUID.randomUUID(), "СЁМГА", bd(200), MeasureUnit.G, bd(100), false, "СЁМГА, 200 г");
+        var optional = new RecipeIngredient(UUID.randomUUID(), "Оливковое масло", null, null, BigDecimal.ZERO,
+                true, "Оливковое масло, по вкусу");
+        burger.replaceIngredients(List.of(fish, optional));
+        assertThat(rules.status(burger, true, portion)).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        assertThat(rules.status(burger, false, portion)).isEqualTo(RecipeStatus.IMPORTED);
+        var other = recipe(MealCategory.SNACK, 20, bd(300), null);
+        other.replaceIngredients(List.of(fish, optional));
+        assertThat(rules.status(other, true, portion)).isEqualTo(RecipeStatus.ACTIVE);
+        var oil = new RecipeIngredient(UUID.randomUUID(), "Оливковое масло", bd(10), MeasureUnit.G,
+                bd(5), false, "Оливковое масло, 10 г");
+        burger.replaceIngredients(List.of(oil));
+        assertThat(rules.status(burger, true, portion)).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        burger.replaceIngredients(List.of(fish, oil));
+        assertThat(rules.status(burger, true, portion)).isEqualTo(RecipeStatus.ACTIVE);
+    }
+
+    @Test
+    void missingShrimpPreventsDietClaimsEvenWhenEveryListedIngredientMatches() {
+        var pasta = Recipe.imported("shrimp", RecipeSource.EDA_RU,
+                "https://eda.rambler.ru/recepty/pasta-picca/pasta-v-slivochno-chesnochnom-souse-s-krevetkami-i-sladkim-percem-57972",
+                AppLocale.RU);
+        pasta.applyContent(new RecipeContent("Паста с креветками", null, 2, 20, Difficulty.EASY, Cuisine.OTHER,
+                MealCategory.MAIN, null, bd(300), null, List.of(line(tomato, "100")), List.of(), Set.of()));
+        var portion = facts(300, 10, 15, 25);
+        assertThat(rules.status(pasta, true, portion)).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        assertThat(rules.tags(pasta, List.of(tomato), true, portion))
+                .doesNotContain(Tag.VEGAN, Tag.VEGETARIAN, Tag.GLUTEN_FREE);
+    }
+
+    @Test
     void deepFryingOilNeedsReviewEvenWhenTheAmountIsToTaste() {
         Recipe recipe = recipe(MealCategory.MAIN, 30, null, null);
         RecipeIngredient oil = new RecipeIngredient(UUID.randomUUID(), "Масло для фритюра", null, null,
@@ -145,7 +295,7 @@ class RecipeRulesTest {
         Recipe recipe = recipe(MealCategory.MAIN, 30, null, null);
         recipe.setStatus(RecipeStatus.HIDDEN);
 
-        recipe.applyCalculation(null, Set.of(), Set.of(), RecipeStatus.ACTIVE);
+        recipe.applyCalculation(null, false, Set.of(), Set.of(), RecipeStatus.ACTIVE);
 
         assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.HIDDEN);
     }

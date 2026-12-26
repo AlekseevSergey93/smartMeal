@@ -60,6 +60,13 @@ class ProductMatcherTest {
     }
 
     @Test
+    void vealTenderloinRequiresARawMeatDepartment() {
+        assertThat(GroceryRules.compatible("veal_tenderloin", "Veal Fillet", "Fresh Meat / Veal")).isTrue();
+        assertThat(GroceryRules.compatible("veal_tenderloin", "Veal Fillet", "Meat / Ready meals")).isFalse();
+        assertThat(GroceryRules.compatible("veal_tenderloin", "Veal Fillet", "Cold Cuts")).isFalse();
+    }
+
+    @Test
     void nothingToMatchAfterCleaning() {
         assertThat(matcher.byRules("500g", null, AppLocale.EN)).isEmpty();
         assertThat(queries).isEmpty();

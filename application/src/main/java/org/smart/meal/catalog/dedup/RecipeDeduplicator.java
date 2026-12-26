@@ -45,7 +45,8 @@ public class RecipeDeduplicator {
 
     public Report deduplicate() {
         List<DuplicateDetector.Item> items = loadItems();
-        DuplicateDetector.Result result = detector.detect(items);
+        Set<String> staples = Set.copyOf(jdbc.queryForList("SELECT code FROM ingredient WHERE is_staple", String.class));
+        DuplicateDetector.Result result = detector.detect(items, staples);
 
         int newReviewPairs = transactions.execute(tx -> {
             for (DuplicateDetector.DuplicateLink link : result.duplicates()) {
@@ -71,7 +72,7 @@ public class RecipeDeduplicator {
     private List<DuplicateDetector.Item> loadItems() {
         Map<UUID, Row> rows = new HashMap<>();
         jdbc.query("""
-                SELECT r.id, r.meal_category, r.created_at,
+                SELECT r.id, r.meal_category, r.source_locale, r.created_at,
                        (CASE WHEN r.source_image_url IS NOT NULL THEN 2 ELSE 0 END)
                      + (CASE WHEN r.source_kcal IS NOT NULL THEN 2 ELSE 0 END)
                      + (SELECT count(*) FROM recipe_step s WHERE s.recipe_id = r.id AND s.source_image_url IS NOT NULL)
@@ -82,7 +83,8 @@ public class RecipeDeduplicator {
             UUID id = rs.getObject("id", UUID.class);
             String category = rs.getString("meal_category");
             rows.put(id, new Row(id, category == null ? null : MealCategory.valueOf(category),
-                    rs.getObject("created_at", OffsetDateTime.class), rs.getInt("completeness")));
+                    AppLocale.fromCode(rs.getString("source_locale")), rs.getObject("created_at", OffsetDateTime.class),
+                    rs.getInt("completeness")));
         });
         if (rows.isEmpty()) {
             return List.of();
@@ -120,22 +122,24 @@ public class RecipeDeduplicator {
         });
         List<DuplicateDetector.Item> items = new ArrayList<>(rows.size());
         rows.values().forEach(r -> items.add(new DuplicateDetector.Item(
-                r.id, r.category, r.titles, r.codes, r.mainIngredient, r.completeness, r.createdAt)));
+                r.id, r.category, r.sourceLocale, r.titles, r.codes, r.mainIngredient, r.completeness, r.createdAt)));
         return items;
     }
 
     private static final class Row {
         final UUID id;
         final MealCategory category;
+        final AppLocale sourceLocale;
         final OffsetDateTime createdAt;
         final int completeness;
         final Map<AppLocale, String> titles = new EnumMap<>(AppLocale.class);
         final Set<String> codes = new HashSet<>();
         String mainIngredient;
 
-        Row(UUID id, MealCategory category, OffsetDateTime createdAt, int completeness) {
+        Row(UUID id, MealCategory category, AppLocale sourceLocale, OffsetDateTime createdAt, int completeness) {
             this.id = id;
             this.category = category;
+            this.sourceLocale = sourceLocale;
             this.createdAt = createdAt;
             this.completeness = completeness;
         }

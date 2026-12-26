@@ -1,6 +1,8 @@
 package org.smart.meal.catalog.enrichment;
 
 import org.smart.meal.catalog.Allergen;
+import org.smart.meal.catalog.IngredientCategory;
+import org.smart.meal.catalog.MealCategory;
 import org.smart.meal.catalog.RecipeStatus;
 import org.smart.meal.catalog.Tag;
 import org.smart.meal.catalog.domain.Diet;
@@ -15,8 +17,10 @@ import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -28,6 +32,10 @@ public class RecipeRules {
 
     private static final BigDecimal KCAL_PER_G_PROTEIN = BigDecimal.valueOf(4);
     private static final BigDecimal KCAL_PER_G_CARBS = BigDecimal.valueOf(4);
+    private static final BigDecimal REVIEW_PORTION_KCAL = BigDecimal.valueOf(4000);
+    private static final BigDecimal REVIEW_PORTION_GRAMS = BigDecimal.valueOf(2000);
+    private static final BigDecimal REVIEW_SINGLE_FOOD_GRAMS = BigDecimal.valueOf(1000);
+    private static final BigDecimal REVIEW_OIL_GRAMS = BigDecimal.valueOf(100);
     private static final Pattern HEALTHY_KEYWORDS =
             Pattern.compile("полезн|здоров|диетическ|\\bпп\\b|healthy|low-calorie|low calorie");
 
@@ -46,7 +54,7 @@ public class RecipeRules {
                 && HEALTHY_KEYWORDS.matcher(recipe.getSourceKeywords().toLowerCase(Locale.ROOT)).find()) {
             tags.add(Tag.HEALTHY);
         }
-        if (allLinesMatched) {
+        if (allLinesMatched && !hasCompositionGap(recipe, portion)) {
             if (matched.stream().allMatch(i -> i.getDiet() == Diet.VEGAN)) {
                 tags.add(Tag.VEGAN);
             }
@@ -89,17 +97,54 @@ public class RecipeRules {
         if (!allLinesMatched || portion == null || recipe.getMealCategory() == null) {
             return RecipeStatus.IMPORTED;
         }
-        if (recipe.getIngredients().stream().anyMatch(RecipeRules::needsQuantityReview)) {
+        if (exceedsKcalDeviation(recipe, portion) || needsReview(recipe, portion)) {
             return RecipeStatus.NEEDS_REVIEW;
         }
-        BigDecimal source = recipe.getSourceKcal();
-        if (source != null && source.signum() > 0) {
-            BigDecimal deviation = portion.kcal().subtract(source).abs().divide(source, 4, RoundingMode.HALF_UP);
-            if (deviation.compareTo(properties.maxKcalDeviation()) > 0) {
+        return RecipeStatus.ACTIVE;
+    }
+
+    /** Called only after every weighted line in a complete recipe has an FDC value. */
+    RecipeStatus usdaStatus(Recipe recipe, NutritionFacts portion, Map<UUID, Ingredient> ingredients) {
+        if (needsReview(recipe, portion) || portion.kcal().signum() <= 0
+                || portion.kcal().compareTo(REVIEW_PORTION_KCAL) >= 0) {
+            return RecipeStatus.NEEDS_REVIEW;
+        }
+        // FDC cannot verify yield, piece weights, or the share of frying oil actually consumed.
+        boolean meal = MealCategory.STANDALONE.contains(recipe.getMealCategory());
+        BigDecimal grams = BigDecimal.ZERO;
+        BigDecimal oil = BigDecimal.ZERO;
+        for (RecipeIngredient line : recipe.getIngredients()) {
+            BigDecimal weight = line.getGramsPerPortion();
+            if (weight == null || weight.signum() == 0) {
+                continue;
+            }
+            if (meal && weight.compareTo(REVIEW_SINGLE_FOOD_GRAMS) >= 0) {
                 return RecipeStatus.NEEDS_REVIEW;
             }
+            if (meal && ingredients.get(line.getIngredientId()).getCategory() == IngredientCategory.OIL) {
+                oil = oil.add(weight);
+            }
+            grams = grams.add(weight);
         }
-        return RecipeStatus.ACTIVE;
+        return grams.compareTo(BigDecimal.ONE) < 0 || grams.compareTo(REVIEW_PORTION_GRAMS) >= 0
+                || oil.compareTo(REVIEW_OIL_GRAMS) >= 0 ? RecipeStatus.NEEDS_REVIEW : RecipeStatus.ACTIVE;
+    }
+
+    private static boolean needsReview(Recipe recipe, NutritionFacts portion) {
+        return hasCompositionGap(recipe, portion)
+                || recipe.getIngredients().stream().anyMatch(RecipeRules::needsQuantityReview);
+    }
+
+    boolean exceedsKcalDeviation(Recipe recipe, NutritionFacts portion) {
+        BigDecimal source = recipe.getSourceKcal();
+        return source != null && source.signum() > 0
+                && portion.kcal().subtract(source).abs().compareTo(source.multiply(properties.maxKcalDeviation())) > 0;
+    }
+
+    private static boolean hasCompositionGap(Recipe recipe, NutritionFacts portion) {
+        return ReviewedRecipeGaps.unresolved(recipe)
+                || (portion != null && portion.kcal().signum() <= 0 && recipe.getMealCategory() != null
+                && MealCategory.STANDALONE.contains(recipe.getMealCategory()));
     }
 
     /** Keep source amounts for shopping. Never infer a replacement unit or a fraction of oil absorbed. */
