@@ -195,12 +195,22 @@ class ProductEnrichmentServiceTest {
         TestStores.Store store = stores.store();
         UUID cream = stores.product(store, "MEGGLE Milk Cream 20% Fat 250ml").category("Chilled / Milk Creams").insert();
         UUID light = stores.product(store, "Meggle Dairy Cream 10% 250ml").category("Chilled Dairy").insert();
+        UUID cooking = stores.product(store, "ALAMBRA Cooking Cream 23% Fat 200 ml").category("Chilled / Milk Creams").insert();
+        UUID vegetable = stores.product(store, "ALAMBRA Vegetable Cooking Cream 23% Fat 500 ml")
+                .category("Chilled / Milk Creams").insert();
+        UUID ghee = stores.product(store, "Khanum Butter Ghee 500gr").category("Dairy / Butter").insert();
         UUID sour = stores.product(store, "Meggle Sour Cream 20% 200g").category("Chilled Dairy / Sour Cream").insert();
         enrichment.enrich(store.id());
         assertThat(ingredientCode(cream)).isEqualTo("cream_20");
         assertThat(ingredientCode(light)).isEqualTo("cream_10");
         assertThat(row(cream)).containsEntry("match_status", "AUTO");
         assertThat(ingredientCode(sour)).isNotEqualTo("cream_20");
+        assertThat(ingredientCode(cooking)).isEqualTo("cream_23");
+        assertThat(ingredientCode(vegetable)).isNotEqualTo("cream_23");
+        assertThat(ingredientCode(ghee)).isEqualTo("ghee");
+        for (UUID id : List.of(cooking, ghee)) {
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        }
     }
 
     @Test

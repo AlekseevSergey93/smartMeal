@@ -3,7 +3,8 @@ from decimal import Decimal as D
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from review import ACTIVE, REVIEW, SCENARIOS, Line, details, diagnose, fit, simulate, split, status, write_html
+from review import (ACTIVE, REVIEW, SCENARIOS, Line, details, diagnose, fit, reviewed_gaps,
+                    simulate, source_issue, split, status, usda_profiles, verify_usda, write_html)
 
 
 class ReviewTest(unittest.TestCase):
@@ -19,6 +20,29 @@ class ReviewTest(unittest.TestCase):
         for kcal in ('125.005', '74.995'):
             self.assertEqual(REVIEW, status(D(kcal), D(100)))
         self.assertEqual(ACTIVE, status(D('15'), D(0)))
+
+    def test_usda_verification_uses_the_initial_deviation_and_checks_every_macro(self):
+        pork = Line('Свиная вырезка', 100, 'G', 100, 'pork', False, 'Свиная вырезка, 100 г')
+        foods = {'pork': dict(source='MANUAL', category='MEAT')}
+        r = dict(id='sample', category='MAIN', items=[pork], usda_recalculated=True,
+                 kcal=120, p=20.65, f=3.53, c=0, fiber=0)
+        profiles = usda_profiles()
+        self.assertEqual(D(120), verify_usda(r, foods, profiles, D('125.001'), D(100)))
+        with self.assertRaisesRegex(ValueError, 'USDA p'):
+            verify_usda(dict(r, p=1), foods, profiles, D(236), D(100))
+        with self.assertRaisesRegex(ValueError, 'coverage'):
+            verify_usda(r, foods, profiles, D(125), D(100))
+
+    def test_incomplete_profiles_and_oversized_portions_remain_distinguishable(self):
+        r = dict(id='missing', items=[self.egg], usda_recalculated=False)
+        self.assertEqual(D(143), verify_usda(r, {'egg': dict(source='MANUAL')}, {}, D(143), D(100)))
+        self.assertEqual([self.egg.key], r['missing_usda'])
+        oil = self.egg._replace(name='Масло', code='oil', grams=100)
+        r = dict(id='oil', items=[oil], category='MAIN', usda_recalculated=True,
+                 kcal=884, p=0, f=100, c=0, fiber=0)
+        foods = {'oil': dict(source='FDC', category='OIL', kcal=884, p=0, f=100, c=0, fiber=0)}
+        verify_usda(r, foods, {}, D(884), D(100))
+        self.assertIn('100.00 г', r['portion_issue'])
 
     def test_no_training_leak_from_reordered_or_scaled_composition(self):
         other = dict(self.recipe, servings=4, items=[self.sugar._replace(qty=40), self.egg._replace(qty=4)])
@@ -45,6 +69,57 @@ class ReviewTest(unittest.TestCase):
         row = details(recipe, foods, {})
         self.assertEqual('по вкусу', row['Единица'])
         self.assertEqual('Масло для фритюра', row['Причина статуса'])
+
+    def test_zero_kcal_standalone_has_a_reason_even_with_zero_source(self):
+        foods = {'salt': dict(ru='Соль', category='SPICE', kcal=0, weights={}, fdc=None)}
+        salt = Line('Соль', 400, 'G', 100, 'salt', False, 'Соль, 400 г')
+        recipe = dict(self.recipe, items=[salt], title='Тест', category='MAIN', review_amounts=True,
+                      src=0, kcal=0, total=0, p=0, f=0, c=0, url='', id='1',
+                      nutrition={k + 'Content': '0 г' for k in ('fat', 'protein', 'carbohydrate')})
+        recipe['source_issue'] = source_issue(recipe, {})
+        self.assertEqual(REVIEW, status(D(0), D(0), [salt], recipe['source_issue']))
+        row = details(recipe, foods, {})
+        self.assertIn('Нулевая калорийность', row['Причина статуса'])
+        self.assertEqual('', row['Разница, %'])
+        self.assertEqual('', row['Код продукта'])
+        self.assertIsNone(source_issue(dict(recipe, category='DRINK'), {}))
+
+    def test_source_review_requires_all_named_lines_weighed_for_that_url(self):
+        gaps = reviewed_gaps()
+        url = next(url for url in gaps if url.endswith('-58404'))
+        oil = self.sugar._replace(name='Оливковое масло')
+        fish = self.egg._replace(name='Сёмга')
+        recipe = dict(self.recipe, url=url, category='SNACK', items=[oil])
+        self.assertIsNone(source_issue(dict(recipe, url=url + '1'), gaps))
+        for line in (fish._replace(grams=0), fish._replace(taste=True), fish._replace(name='Форель')):
+            issue = source_issue(dict(recipe, items=[oil, line]), gaps)
+            self.assertEqual(gaps[url][1], issue)
+            self.assertEqual(REVIEW, status(D(55), D(55), [oil, line], issue))
+        self.assertIsNone(source_issue(dict(recipe, items=[oil, fish]), gaps))
+
+    def test_bread_weight_comes_from_the_recipe_portion(self):
+        foods = {'bread': dict(ru='Хлеб', category='GRAIN', kcal=238, weights={'PIECE': 80}, fdc=None)}
+        bread = Line('Французский багет', 1, 'PIECE', 20.83, 'bread', False, 'Французский багет, 1 штука')
+        recipe = dict(self.recipe, items=[bread], servings=12, title='Тест', category='SNACK',
+                      kcal=49.58, total=49.5754, p=0, f=0, c=0, url='', id='1',
+                      nutrition={k + 'Content': '0 г' for k in ('fat', 'protein', 'carbohydrate')})
+        self.assertIn('около 250 г на штуку', details(recipe, foods, {})['Расчёт строки'])
+
+    def test_recipe_specific_volumes_override_density_only_where_the_stored_weight_differs(self):
+        for code, unit, grams, density, expected in (
+                ('flour', 'GLASS', 32.5, .53, 'около 130 г на стакан'),
+                ('flour', 'GLASS', 40, .53, 'около 160 г на стакан'),
+                ('butter', 'TBSP', 3.55, .911, 'около 14.2 г на столовую ложку'),
+                ('butter', 'TBSP', 3.42, .911, 'Масса единицы в SmartMeal — 13.665 г'),
+                ('salmon', 'PIECE', 35, None, 'около 140 г на штуку')):
+            with self.subTest(code=code, grams=grams):
+                foods = {code: dict(ru=code, category='OTHER', kcal=100, weights={'PIECE': 300},
+                                    density=density, fdc=None)}
+                item = Line(code, 1, unit, grams, code, False, code)
+                recipe = dict(self.recipe, items=[item], servings=4, title='Тест', category='MAIN',
+                              kcal=grams, total=grams, p=0, f=0, c=0, url='', id='1',
+                              nutrition={k + 'Content': '0 г' for k in ('fat', 'protein', 'carbohydrate')})
+                self.assertIn(expected, details(recipe, foods, {})['Расчёт строки'])
 
     def test_small_sample_and_recurrent_differences(self):
         self.assertEqual('rare', diagnose(self.recipe, self.foods, {})[0])

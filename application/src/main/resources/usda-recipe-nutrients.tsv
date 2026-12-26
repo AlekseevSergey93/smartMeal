@@ -1,0 +1,263 @@
+# USDA FoodData Central. SR Legacy (2018-04), FNDDS (2021-2023), Branded (2026-10-29). Nutrients per 100 g.
+# code	line names (* = default)	FDC ID	kcal	protein	fat	carbs	fiber	USDA description
+agar	*	170090	306	6.21	0.3	80.88	7.7	Seaweed, agar, dried
+agave_syrup	*	170277	310	0.09	0.45	76.37	0.2	Sweetener, syrup, agave
+almond_milk	*	174832	15	0.4	0.96	1.31	0.2	Beverages, almond milk, unsweetened, shelf stable
+anchovies	*	174183	210	28.89	9.71	0	0	Fish, anchovy, european, canned in oil, drained solids
+apple_juice	*	173933	46	0.1	0.13	11.3	0.2	Apple juice, canned or bottled, unsweetened, without added ascorbic acid
+apricot	*	171697	48	1.4	0.39	11.12	2	Apricots, raw
+artichoke	*	169205	47	3.27	0.15	10.51	5.4	Artichokes, (globe or french), raw
+asparagus	*	168389	20	2.2	0.12	3.88	2.1	Asparagus, raw
+bacon	*	168277	393	13.66	37.13	0	0	Pork, cured, bacon, unprepared
+balsamic_cream	*	600345	250.0	0.0	0.0	66.67		BALSAMIC GLAZE
+bamboo_shoots	*	169212	19	1.72	0.4	3.22	1.4	Bamboo shoots, canned, drained solids
+bbq_sauce	*	174523	172	0.82	0.63	40.77	0.9	Sauce, barbecue
+bean_sprouts	Ростки сои|Проростки сои	169284	122	13.09	6.7	9.57	1.1	Soybeans, mature seeds, sprouted, raw
+bean_sprouts	Ростки гороха маш|Ростки маша	169957	30	3.04	0.18	5.94	1.8	Mung beans, mature seeds, sprouted, raw
+bean_sprouts	Ростки фасоли	169213	29	4.2	0.5	4.1		Beans, kidney, mature seeds, sprouted, raw
+bechamel_sauce	*	174542	72	3.95	2.56	8.29	0.1	Sauce, white, thin, prepared-from-recipe, with butter
+beef_liver	*	169451	135	20.36	3.63	3.89	0	Beef, variety meats and by-products, liver, raw
+beef_offal	Говяжье сердце	168625	112	17.72	3.94	0.14	0	Beef, variety meats and by-products, heart, raw
+beef_offal	Говяжий рубец	170599	85	12.07	3.69	0	0	Beef, variety meats and by-products, tripe, raw
+beef_offal	Телячьи почки	174356	99	15.76	3.12	0.85	0	Veal, variety meats and by-products, kidneys, raw
+beef_offal	Говяжьи почки	169449	99	17.4	3.09	0.29	0	Beef, variety meats and by-products, kidneys, raw
+beef_offal	Говяжье легкое	168628	92	16.2	2.5	0	0	Beef, variety meats and by-products, lungs, raw
+beef_offal	Говяжьи мозги	168622	143	10.86	10.3	1.05	0	Beef, variety meats and by-products, brain, raw
+beef_offal	Бараньи легкие	174359	95	16.7	2.6	0	0	Lamb, variety meats and by-products, lungs, raw
+beef_tongue	*	170196	224	14.9	16.09	3.68	0	Beef, variety meats and by-products, tongue, raw
+beer	*	168746	43	0.46	0	3.55	0	Alcoholic beverage, beer, regular, all
+bouillon_cube	Куриный бульонный кубик|Кубик куриного бульона	171563	198	14.6	4.7	23.5	0	Soup, chicken broth cubes, dry
+bouillon_cube	Кубик говяжьего бульона|Говяжий бульонный кубик	171561	170	17.3	4	16.1	0	Soup, beef broth, cubed, dry
+bran	*	169722	216	15.55	4.25	64.51	42.8	Wheat bran, crude
+brandy	*	2710699	231	0	0	0	0	Brandy
+caesar_dressing	*	169055	542	2.17	57.85	3.3	0.5	Salad dressing, caesar dressing, regular
+candy	Мягкие ириски|Ириски	167974	382	4.6	8.1	77	0	Candies, caramels
+candy	Конфеты M&M’s|Конфеты M&M's	169583	492	4.33	21.13	71.19	2.8	Candies, MARS SNACKFOOD US, M&M's Milk Chocolate Candies
+canned_beef	*	170602	250	27.1	14.93	0	0	Beef, cured, corned beef, canned
+canned_fish	Горбуша консервированная в собственном соку|Консервированная горбуша	175175	138	23.1	5.02	0	0	Fish, salmon, pink, canned, drained solids
+canned_peaches	*	168181	72	0.52	0.18	18.43	1.2	Peaches, canned, heavy syrup, drained
+canned_pineapple	*	167767	60	0.51	0.11	15.56	1.3	Pineapple, canned, juice pack, drained
+capers	*	172238	23	2.36	0.86	4.89	3.2	Capers, canned
+caraway	*	170918	333	19.77	14.59	49.9	38	Spices, caraway seed
+carrot_juice	*	170491	40	0.95	0.15	9.28	0.8	Carrot juice, canned
+caviar	*	174188	264	24.6	17.9	4	0	Fish, caviar, black and red, granular
+cheese_sauce	*	171191	174	6.71	13.29	6.83	0.5	Sauce, cheese, ready-to-serve
+chestnuts	*	170190	245	3.17	2.2	52.96	5.1	Nuts, chestnuts, european, roasted
+chia_seeds	*	170554	486	16.54	30.74	42.12	34.4	Seeds, chia seeds, dried
+chicken_gizzards	*	171456	94	17.66	2.06	0	0	Chicken, gizzard, all classes, raw
+chicken_hearts	*	171458	153	15.55	9.33	0.71	0	Chicken, heart, all classes, raw
+chicken_liver	*	171060	119	16.92	4.83	0.73	0	Chicken, liver, all classes, raw
+chocolate_spread	*	168000	539	5.41	29.73	62.36	5.4	Chocolate-flavored hazelnut spread
+cider	*	2710621	56	0	0	5.92	0	Hard cider
+cocoa_butter	*	171421	884	0	100	0	0	Oil, cocoa butter
+coconut	*	170169	354	3.33	33.49	15.23	9	Nuts, coconut meat, raw
+coconut_flakes	*	170170	660	6.88	64.53	23.65	16.3	Nuts, coconut meat, dried (desiccated), not sweetened
+coconut_milk	*	170173	197	2.02	21.33	2.81		Nuts, coconut milk, canned (liquid expressed from grated meat and water)
+coconut_milk	Кокосовые сливки|Кокосовый крем	170580	330	3.63	34.68	6.65	2.2	Nuts, coconut cream, raw (liquid expressed from grated meat)
+coconut_oil	*	171412	892	0	99.06	0	0	Oil, coconut
+coffee	Эспрессо|Эспрессо доппио	2710378	9	0.12	0.18	1.67	0	Coffee, espresso
+coffee	Свежесваренный кофе|Черный кофе|Крепкий кофе|Заваренный кофе|Крепкий черный кофе	2710375	1	0.12	0.02	0	0	Coffee, brewed
+condensed_milk	*	171275	321	7.91	8.7	54.4	0	Milk, canned, condensed, sweetened
+cookies	*	174971	464	5.35	19.55	67.34	1.3	Cookies, sugar, commercially prepared, regular (includes vanilla)
+cookies	Песочное печенье|Песочное печенье со сливочным маслом	174967	514	5.37	26.22	63.78	1.3	Cookies, shortbread, commercially prepared, plain
+corn_flakes	*	1170980	382.0	8.82	0.0	88.24	2.9	CORN FLAKES
+corn_grits	*	171670	371	8.8	1.2	79.6	1.6	Cereals, corn grits, yellow, regular and quick, unenriched, dry
+cottage_cheese	Творог|Мягкий творог|Рассыпчатый творог|Домашний творог|Деревенский творог	2705749	148	10.96	9.73	4.33	0	Cottage cheese, farmer's
+cottage_cheese	Обезжиренный творог|Мягкий обезжиренный творог|Сухой творог|Творог 0%-ный	172181	72	10.34	0.29	6.66	0	Cheese, cottage, nonfat, uncreamed, dry, large or small curd
+cottage_cheese	Зернистый творог	172179	98	11.12	4.3	3.38	0	Cheese, cottage, creamed, large or small curd
+cottage_cheese	Творог 1%-ный	173417	72	12.39	1.02	2.72	0	Cheese, cottage, lowfat, 1% milkfat
+cottage_cheese	Творог 2%-ный	172182	81	10.45	2.27	4.76	0	Cheese, cottage, lowfat, 2% milkfat
+cottage_cheese	Творог 5%-ный	2663849	91.0	9.09	4.55	3.03	0.0	5% QUARK CREAMY SOFT CHEESE
+crab	*	175164	84	18.29	0.6	0	0	Crustaceans, crab, alaska king, raw
+crab_sticks	*	174203	95	7.62	0.46	15	0.5	Crustaceans, crab, alaska king, imitation, made from surimi
+crackers	*	172746	418	9.46	8.64	74.05	2.8	Crackers, saltines (includes oyster, soda, soup)
+cream_liqueur	*	2710624	296	0.15	2.74	33.48	0	Liqueur, cream
+curry_paste	Красная паста карри	1194099	100.0	4.0	2.0	16.0	10.0	RED CURRY PASTE
+curry_paste	Зеленая паста карри	577105	65.0	4.35	0.0	13.04	4.3	MAESRI, GREEN CURRY PASTE
+custard	Ванильный пудинг	169608	130	1.45	3.78	22.6	0	Puddings, vanilla, ready-to-eat
+daikon	*	168451	18	0.6	0.1	4.1	1.6	Radishes, oriental, raw
+dried_mushrooms	Сушеные грибы шиитаке|Сухие грибы шиитаке	168436	296	9.58	0.99	75.37	11.5	Mushrooms, shiitake, dried
+dried_mushrooms	Сушеные грибы	2566318	200.0	20.0	0.0	60.0	40.0	DRIED MUSHROOM MEDLEY
+dried_mushrooms	Сушеные белые грибы	2438817	410.0	30.0	10.0	50.0	10.0	DRIED MUSHROOMS, PORCINI
+dry_peas	*	172428	364	23.12	3.89	61.63	22.2	Peas, green, split, mature seeds, raw
+duck	*	172408	404	11.49	39.34	0	0	Duck, domesticated, meat and skin, raw
+duck_breast	Филе утиной грудки|Утиная грудка без кожи|Филе утки	172410	135	18.28	5.95	0.94	0	Duck, domesticated, meat only, raw
+duck_breast	Утиная грудка|Утиная грудка с кожей	1796007	202.0	25.0	10.71	0.0		BONELESS DUCK BREAST
+duck_fat	*	1109316	857.0	0.0	92.86	0.0		DUCK FAT
+edamame	*	168411	121	11.91	5.2	8.91	5.2	Edamame, frozen, prepared
+eel	*	174193	184	18.44	11.66	0	0	Fish, eel, mixed species, raw
+egg_white_powder	*	173427	376	82.4	0.04	4.47	0	Egg, white, dried, powder, stabilized, glucose reduced
+fava_beans	*	170377	72	5.6	0.6	11.7	4.2	Broadbeans, immature seeds, raw
+feijoa	*	168176	61	0.71	0.42	15.21	6.4	Feijoa, raw
+fennel	*	169385	31	1.24	0.2	7.3	3.1	Fennel, bulb, raw
+fig	*	173021	74	0.75	0.3	19.18	2.9	Figs, raw
+filo_pastry	*	172791	299	7.1	6	52.6	1.9	Phyllo dough
+fish_bones	Рыбный бульон	172885	16	2.26	0.81	0	0	Soup, stock, fish, home-prepared
+fish_sauce	*	174531	35	5.06	0.01	3.64	0	Sauce, fish, ready-to-serve
+flax_seeds	*	169414	534	18.29	42.16	28.88	27.3	Seeds, flaxseed
+foie_gras	Паштет фуа-гра|Паштет из гусиной печени	172929	462	11.4	43.84	4.67	0	Pate, goose liver, smoked, canned
+fortified_wine	*	173176	160	0.2	0	13.69	0	Alcoholic beverage, wine, dessert, sweet
+fortified_wine	Сухой херес|Сухой вермут	175112	152	0.2	0	11.67	0	Alcoholic beverage, wine, dessert, dry
+fresh_herbs	*	170416	36	2.97	0.79	6.33	3.3	Parsley, fresh
+fresh_herbs	Свежий тимьян|Измельченный свежий тимьян|Листья тимьяна|Свежие листья тимьяна|Веточки тимьяна	173470	101	5.56	1.68	24.45	14	Thyme, fresh
+fresh_herbs	Свежий розмарин|Свежий измельченный розмарин|Листья розмарина	173473	131	3.31	5.86	20.7	14.1	Rosemary, fresh
+fruit_juice	*	2709315	51	0.29	0.26	12.1	0.2	Fruit juice, NFS
+gin	*	2710702	231	0	0	0	0	Gin
+glass_noodles	*	174258	351	0.16	0.06	86.09	0.5	Noodles, chinese, cellophane or long rice (mung beans), dehydrated
+glucose_syrup	Кукурузный сироп|Светлый кукурузный сироп	168837	283	0	0.2	76.79	0	Syrups, corn, light
+gluten_free_flour	Рисовая мука	169714	366	5.95	1.42	80.13	2.4	Rice flour, white, unenriched
+gluten_free_flour	Нутовая мука|Гороховая мука из нута	174288	387	22.39	6.69	57.82	10.8	Chickpea flour (besan)
+gluten_free_flour	Кокосовая мука	2671888	429.0	21.43	10.71	64.29	35.7	ORGANIC COCONUT FLOUR
+gluten_free_flour	Безглютеновая мука|Безглютеновая мучная смесь|Мука без глютена	2605586	370.0	7.41	1.85	77.78	0.0	GLUTEN FREE FLOUR BLEND
+gluten_free_flour	Гречневая мука	170687	335	12.62	3.1	70.59	10	Buckwheat flour, whole-groat
+gnocchi	*	2708722	135	2.44	6.33	17.2	1	Gnocchi, potato
+gnocchi	Сырные ньокки	2708721	178	8.51	11.96	9.38	0.2	Gnocchi, cheese
+goose	*	174470	371	15.86	33.62	0	0	Goose, domesticated, meat and skin, raw
+grape_leaves	*	168575	93	5.6	2.12	17.31	11	Grape leaves, raw
+grape_leaves	Консервированные виноградные листья|Маринованные виноградные листья	169393	69	4.27	1.97	11.71	9.9	Grape leaves, canned
+grapefruit	*	174673	42	0.77	0.14	10.66	1.6	Grapefruit, raw, pink and red, all areas
+grapes	*	174683	69	0.72	0.16	18.1	0.9	Grapes, red or green (European type, such as Thompson seedless), raw
+halloumi	*	1273651	312.0	24.0	24.0	0.0	0.0	HALLOUMI CHEESE
+halva	*	167996	469	12.49	21.52	60.49	4.5	Candies, halavah, plain
+hemp_seeds	*	170148	553	31.56	48.75	8.67	4	Seeds, hemp seed, hulled
+herring	Филе сельди|Сельдь|Сельдь с молоками	2706261	245	20.1	14.32	7.79	0.3	Fish, herring
+herring	Маринованная сельдь|Филе маринованной сельди	175118	262	14.19	18	9.64	0	Fish, herring, Atlantic, pickled
+hoisin_sauce	*	172886	220	3.31	3.39	44.08	2.8	Sauce, hoisin, ready-to-serve
+horseradish	*	173472	48	1.18	0.69	11.29	3.3	Horseradish, prepared
+hot_sauce	*	174527	11	0.51	0.37	1.75	0.3	Sauce, ready-to-serve, pepper or hot
+hummus	*	174289	237	7.78	17.82	15	5.5	Hummus, commercial
+ice	*	173647	0	0	0	0	0	Beverages, water, tap, drinking
+ice_cream	*	167575	207	3.5	11	23.6	0.7	Ice creams, vanilla
+instant_coffee	*	171893	353	12.2	0.5	75.4	0	Beverages, coffee, instant, regular, powder
+jam	*	169641	278	0.37	0.07	68.86	1.1	Jams and preserves
+jerusalem_artichoke	*	169236	73	2	0.01	17.44	1.6	Jerusalem-artichokes, raw
+kiwi	*	168153	61	1.14	0.52	14.66	3	Kiwifruit, green, raw
+kombu	*	168457	43	1.68	0.56	9.57	1.3	Seaweed, kelp, raw
+lamb	*	174311	230	17.91	17.07	0	0	Lamb, leg, whole (shank and sirloin), separable lean and fat, trimmed to 1/4" fat, choice, raw
+lard	*	171401	902	0	100	0	0	Lard
+lard	Сало|Свиное сало|Шпик	167811	812	2.92	88.69	0	0	Pork, fresh, backfat, raw
+lemongrass	*	168573	99	1.82	0.49	25.31		Lemon grass (citronella), raw
+liqueur	*	2710623	279	0	0.11	33.2	0	Liqueur
+lychee	*	169086	66	0.83	0.44	16.53	1.3	Litchis, raw
+mackerel	*	175119	205	18.6	13.89	0	0	Fish, mackerel, Atlantic, raw
+mandarin	*	169105	53	0.81	0.31	13.34	1.8	Tangerines, (mandarin oranges), raw
+mango	*	169910	60	0.82	0.38	14.98	1.6	Mangos, raw
+maple_syrup	*	169661	260	0.04	0.06	67.04	0	Syrups, maple
+margarine	*	171435	717	0.16	80.71	0.7	0	Margarine, regular, 80% fat, composite, stick, with salt, with added vitamin D
+marshmallow	*	167995	318	1.8	0.2	81.3	0.1	Candies, marshmallows
+marzipan	*	1132830	478.0	7.5	25.0	57.5	2.5	MARZIPAN
+melon	*	169092	34	0.84	0.19	8.16	0.9	Melons, cantaloupe, raw
+meringue	*	1230066	409.0	4.55	0.0	95.45	0.0	MERINGUES
+microgreens	Ростки пшеницы	169725	198	7.49	1.27	42.53	1.1	Wheat, sprouted
+microgreens	Проростки семян редиса	170095	43	3.81	2.53	3.6		Radish seeds, sprouted, raw
+microgreens	Ростки люцерны	168384	23	3.99	0.69	2.1	1.9	Alfalfa seeds, sprouted, raw
+microgreens	Проростки зеленого гороха|Ростки гороха	170422	124	8.8	0.68	27.11		Peas, mature seeds, sprouted, raw
+microgreens	Проростки семян подсолнуха|Ростки подсолнуха	2489898	28.0	2.21	0.0	4.42	2.2	NEW DAY FARMS, MICROGREENS SUNFLOWER & BEET
+milk_powder	*	173454	496	26.32	26.71	38.42	0	Milk, dry, whole, without added vitamin D
+millet	*	169702	378	11.02	4.22	72.85	8.5	Millet, raw
+miso	*	172442	198	12.79	6.01	25.37	5.4	Miso
+mixed_vegetables	Замороженная овощная смесь|Замороженные овощи|Овощная смесь	170471	72	3.33	0.52	13.47	4	Vegetables, mixed, frozen, unprepared
+mustard_oil	*	172337	884	0	100	0	0	Oil, mustard
+nectarine	*	169914	44	1.06	0.32	10.55	1.7	Nectarines, raw
+nettle	*	169819	42	2.71	0.11	7.49	6.9	Stinging Nettles, blanched (Northern Plains Indians)
+nori	*	168458	35	5.81	0.28	5.11	0.3	Seaweed, laver, raw
+nut_oil	Масло грецкого ореха|Масло грецких орехов	171030	884	0	100	0	0	Oil, walnut
+nut_oil	Арахисовое масло для жарки	171410	884	0	100	0	0	Oil, peanut, salad or cooking
+nut_oil	Миндальное масло	171031	884	0	100	0	0	Oil, almond
+nut_oil	Масло из фундука	171427	884	0	100	0	0	Oil, hazelnut
+okra	*	169260	33	1.93	0.19	7.45	3.2	Okra, raw
+oyster_sauce	*	174529	51	1.35	0.25	10.92	0.3	Sauce, oyster, ready-to-serve
+pancakes	*	2708342	224	8.85	11.29	22.02	0.6	Crepe, plain
+papaya	*	169926	43	0.47	0.26	10.82	1.7	Papayas, raw
+parsnip	*	170417	75	1.2	0.3	17.99	4.9	Parsnips, raw
+passion_fruit	*	169108	97	2.2	0.7	23.38	10.4	Passion-fruit, (granadilla), purple, raw
+pasta_sauce	*	171192	50	1.39	1.61	7.43	1.8	Sauce, pasta, spaghetti/marinara, ready-to-serve
+pate	*	172930	319	14.2	28	1.5	0	Pate, liver, not specified, canned
+pate	Паштет из куриной печени	172928	201	13.45	13.1	6.55	0	Pate, chicken liver, canned
+peach	*	169928	39	0.91	0.25	9.54	1.5	Peaches, yellow, raw
+pear	*	169118	57	0.36	0.14	15.23	3.1	Pears, raw
+pearl_barley	*	170284	352	9.91	1.16	77.72	15.6	Barley, pearled, raw
+pelmeni	Тортеллини с сыром	172094	307	13.5	7.23	47	1.9	Tortellini, pasta with cheese filling, fresh-refrigerated, as purchased
+persimmon	*	169941	70	0.58	0.19	18.59	3.6	Persimmons, japanese, raw
+pesto	*	171579	418	9.83	37.6	10.09	1.8	Sauce, pesto, ready-to-serve, refrigerated
+pickles	*	168558	12	0.5	0.3	2.41	1	Pickles, cucumber, dill or kosher dill
+pickles	Соленые огурцы|Соленый огурец	169379	11	0.33	0.2	2.26	1.2	Pickles, cucumber, sour
+pineapple	*	169124	50	0.54	0.12	13.12	1.4	Pineapple, raw, all varieties
+plant_milk	Рисовое молоко	171942	47	0.28	0.97	9.17	0.3	Beverages, rice milk, unsweetened
+plum	*	169949	46	0.7	0.28	11.42	1.4	Plums, raw
+pomegranate	*	169134	83	1.67	1.17	18.7	4	Pomegranates, raw
+pomegranate_juice	*	167787	54	0.15	0.29	13.13	0.1	Pomegranate juice, bottled
+pomegranate_sauce	*	2560758	333.0	0.0	0.0	77.78	0.0	POMEGRANATE MOLASSES, POMEGRANATE
+popcorn	*	167959	387	12.94	4.54	77.78	14.5	Snacks, popcorn, air-popped
+poppy_seeds	*	171330	525	17.99	41.56	28.13	19.5	Spices, poppy seed
+pork	*	167888	216	18.95	14.95	0	0	Pork, fresh, composite of trimmed retail cuts (leg, loin, shoulder, and spareribs), separable lean and fat, raw
+pork	Свиная корейка|Свиной карбонад|Карбонад|Свиные отбивные	167818	198	19.74	12.58	0	0	Pork, fresh, loin, whole, separable lean and fat, raw
+pork	Свиная вырезка	168312	120	20.65	3.53	0	0	Pork, fresh, loin, tenderloin, separable lean and fat, raw
+pork	Свиная лопатка	167843	236	17.18	17.99	0	0	Pork, fresh, shoulder, whole, separable lean and fat, raw
+pork	Свиные ребра|Свиные ребрышки	167853	277	15.47	23.4	0	0	Pork, fresh, spareribs, separable lean and fat, raw
+pork	Свиная грудинка	167812	518	9.34	53.01	0	0	Pork, fresh, belly, raw
+pork	Свиной окорок	168222	245	17.43	18.87	0	0	Pork, fresh, leg (ham), whole, separable lean and fat, raw
+potato_chips	*	169677	532	6.39	33.98	53.83	3.1	Snacks, potato chips, plain, salted
+protein_powder	Сывороточный протеин|Изолят сывороточного протеина	173177	359	58.14	1.16	29.07	0	Beverages, Whey protein powder isolate
+psyllium	*	2367897	333.0	0.0	0.0	88.89	77.8	PSYLLIUM HUSK POWDER
+puff_pastry	*	172790	551	7.3	38.1	45.1	1.5	Puff pastry, frozen, ready-to-bake
+pumpkin_seeds	*	170556	559	30.23	49.05	10.71	6	Seeds, pumpkin and squash seed kernels, dried
+quail	*	172418	192	19.63	12.05	0	0	Quail, meat and skin, raw
+quince	*	168163	57	0.4	0.1	15.3	1.9	Quinces, raw
+rabbit	*	172521	136	20.05	5.55	0	0	Game meat, rabbit, domesticated, composite of cuts, raw
+radish	*	169276	16	0.68	0.1	3.4	1.6	Radishes, raw
+rhubarb	*	167758	21	0.9	0.2	4.54	1.8	Rhubarb, raw
+rice_noodles	*	169742	364	5.95	0.56	80.18	1.6	Rice noodles, dry
+rice_paper	*	2708166	323	5.91	1.11	72.26	0.5	Rice paper
+rum	*	2710703	231	0	0	0	0	Rum
+saffron	*	170934	310	11.43	5.85	65.37	3.9	Spices, saffron
+sage	Молотый шалфей|Сушеный шалфей	170935	315	10.63	12.75	60.73	40.3	Spices, sage, ground
+sake	*	167723	134	0.5	0	5	0	Alcoholic beverage, rice (sake)
+salad_dressing	*	171019	240	0.41	21.12	12.12	0	Salad dressing, italian dressing, commercial, regular
+sausage	*	2706190	325	18.53	27.25	1.42	0	Sausage, NFS
+sausage	Сосиски|Сардельки	172968	290	10.26	25.76	4.17	0	Frankfurter, meat
+sausage	Салями	174582	378	21.07	31.65	0.72	0	Salami, dry or hard, pork, beef
+sausage	Чоризо|Колбаски чоризо	173859	296	13.63	25.1	3.78	0	Sausage, pork, chorizo, link or ground, raw
+sausage	Пепперони	174575	504	19.25	46.28	1.18	0	Pepperoni, beef and pork, sliced
+sea_cucumber	*	167618	56	13	0.4	0		Sea cucumber, yane (Alaska Native)
+shirataki	Рис ширатаки	1126525	9.0	0.0	0.0	2.68	2.7	SHIRATAKI RICE
+shortcrust_pastry	*	167932	445	2.97	25.46	51.11	1.8	Pie crust, refrigerated, regular, unbaked
+soft_drink	Кока-кола|Кола	174852	42	0	0.25	10.36	0	Beverages, carbonated, cola, regular
+soft_drink	Имбирный эль	174846	34	0	0	8.76	0	Beverages, carbonated, ginger ale
+soft_drink	Тоник	171869	34	0	0	8.8	0	Beverages, carbonated, tonic water
+soft_drink	Спрайт	173206	40	0.05	0.02	10.14	0	Beverages, carbonated, SPRITE, lemon-lime, without caffeine
+soup_bones	Говяжий бульон	172883	13	1.97	0.09	1.2	0	Soup, stock, beef, home-prepared
+soup_bones	Куриный бульон	172884	36	2.52	1.2	3.53	0	Soup, stock, chicken, home-prepared
+soy_milk	*	175215	33	2.86	1.61	1.74	0.5	Soymilk (all flavors), unsweetened, with added calcium, vitamins A and D
+soybeans	*	174270	446	36.49	19.94	30.16	9.3	Soybeans, mature seeds, raw
+sponge_cake	*	172706	290	5.4	2.7	61	0.5	Cake, sponge, commercially prepared
+sprinkles	*	1374419	375.0	0.0	0.0	100.0		RAINBOW SPRINKLES
+sriracha	*	171186	93	1.93	0.93	19.16	2.2	Sauce, hot chile, sriracha
+sugar_syrup	*	2710272	265	0	0.1	69.6	0	Syrup, NFS
+sugar_syrup	Сахарный сироп	489775	286.0	0.0	0.0	71.43	0.0	SIMPLE SYRUP
+sun_dried_tomatoes	*	168567	258	14.11	2.97	55.76	12.3	Tomatoes, sun-dried
+sun_dried_tomatoes	Вяленые помидоры в масле|Вяленые томаты в масле	169384	213	5.06	14.08	23.33	5.8	Tomatoes, sun-dried, packed in oil, drained
+sunflower_seeds	*	170562	584	20.78	51.46	20	8.6	Seeds, sunflower seed kernels, dried
+sweet_chili_sauce	*	1334696	200.0	0.0	0.0	48.0	4.0	SWEET CHILI SAUCE
+sweetener	Сахарозаменитель|Заменитель сахара	2710267	349	0.66	0	90.14	0	Sugar substitute, powder, NFS
+sweetener	Стевия в порошке	2710264	0	0	0	100	0	Sugar substitute, stevia, powder
+tallow	*	171400	902	0	100	0	0	Fat, beef tallow
+tamarind	*	167763	239	2.8	0.6	62.5	5.1	Tamarinds, raw
+tarragon	Сушеный эстрагон|Сушеный тархун	170937	295	22.77	7.24	50.22	7.4	Spices, tarragon, dried
+tea	Свежезаваренный черный чай|Заваренный черный чай|Крепкий черный чай|Заваренный чай	173227	1	0	0	0.3	0	Beverages, tea, black, brewed, prepared with tap water
+tea	Заваренный зеленый чай|Свежесваренный зеленый чай	171917	1	0.22	0	0	0	Beverages, tea, green, brewed, regular
+tequila	*	2710705	231	0	0	0	0	Tequila
+teriyaki_sauce	*	171167	89	5.93	0.02	15.56	0.1	Sauce, teriyaki, ready-to-serve
+tomato_juice	*	170545	17	0.85	0.29	3.53	0.4	Tomato juice, canned, without salt added
+tuna	*	175159	109	24.4	0.49	0	0	Fish, tuna, fresh, yellowfin, raw
+turnip	*	170465	28	0.9	0.1	6.43	1.8	Turnips, raw
+venison	*	173855	120	22.96	2.42	0	0	Game meat, deer, raw
+vodka	*	2710704	231	0	0	0	0	Vodka
+wakame	*	170496	45	3.03	0.64	9.14	0.5	Seaweed, wakame, raw
+wasabi	*	168583	109	4.8	0.63	23.54	7.8	Wasabi, root, raw
+water	*	173647	0	0	0	0	0	Beverages, water, tap, drinking
+watermelon	*	167765	30	0.61	0.15	7.55	0.4	Watermelon, raw
+wheat_groats	*	169721	339	13.68	2.47	71.13		Wheat, durum
+whey	*	171282	27	0.85	0.36	5.14	0	Whey, sweet, fluid
+whisky	*	2710700	231	0	0	0	0	Whiskey
+worcestershire_sauce	*	171610	77	0	0	19.17	0	Sauce, worcestershire

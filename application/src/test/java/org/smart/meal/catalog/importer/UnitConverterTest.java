@@ -1,12 +1,15 @@
 package org.smart.meal.catalog.importer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.smart.meal.catalog.BaseUnit;
 import org.smart.meal.catalog.domain.Ingredient;
 import org.smart.meal.catalog.IngredientCategory;
 import org.smart.meal.catalog.domain.MeasureUnit;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,6 +21,9 @@ class UnitConverterTest {
     private static final Ingredient EGG = new Ingredient("egg", IngredientCategory.OTHER, BaseUnit.PCS)
             .withPhysics(new BigDecimal("50"), null);
     private static final Ingredient CHEESE = new Ingredient("cheese", IngredientCategory.DAIRY, BaseUnit.G);
+    private static final Ingredient BREAD = new Ingredient("bread", IngredientCategory.GRAIN, BaseUnit.G)
+            .withPhysics(new BigDecimal("30"), null)
+            .withUnitWeight(MeasureUnit.PIECE, new BigDecimal("80"));
 
     @Test
     void convertsMassUnits() {
@@ -52,6 +58,66 @@ class UnitConverterTest {
     void piecesUseWeightOfOnePiece() {
         assertThat(grams("3", MeasureUnit.PIECE, EGG)).isEqualByComparingTo("150");
         assertThat(UnitConverter.toGrams(BigDecimal.ONE, MeasureUnit.PIECE, CHEESE)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Французский багет | Несколько ломтиков багета нарезать кубиками.
+            Французский багет | В каждую тарелку положить по ломтику хлеба.
+            Французский багет | Положить по паре ломтиков подсушенного на огне французского багета.
+            Французский багет | Взять 2 ломтика багета.
+            Французский багет | Порежьте багет на кубики, чтобы получилось по объему два стакана.
+            Французский багет | Взять мини-багет.
+            Французский багет | Использовать багет весом 100 г.
+            Батон             | Аккуратно вынуть мякиш из половинок батона.
+            Чиабатта          | Из небольшой чиабатты получилось 12 ломтей.
+            Чиабатта          | Одну булочку разрезать вдоль.
+            Пшеничные тортильи| Использовать лепёшки диаметром 30 см.
+            """)
+    void ambiguousBreadAmountsKeepDictionaryWeightEvenWhenClueIsInALaterStep(String name, String clue) {
+        var line = new ParsedIngredientLine(name, name, BigDecimal.ONE, MeasureUnit.PIECE, false);
+        assertThat(UnitConverter.recipeGrams(line, BREAD, 4, List.of("Подготовить ингредиенты.", clue))
+                .orElseThrow()).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void recipeWeightRequiresAnExactNameAndAMatchedBreadPiece() {
+        var line = new ParsedIngredientLine("ФРАНЦУЗСКИЙ БАГЕТ, 2 шт", "ФРАНЦУЗСКИЙ БАГЕТ",
+                BigDecimal.TWO, MeasureUnit.PIECE, false);
+        assertThat(UnitConverter.recipeGrams(line, BREAD, 4, List.of()).orElseThrow()).isEqualByComparingTo("500");
+        assertThat(UnitConverter.recipeGrams(line, null, 4, List.of())).isEmpty();
+        assertThat(UnitConverter.recipeGrams(line, EGG, 4, List.of()).orElseThrow()).isEqualByComparingTo("100");
+        var mini = new ParsedIngredientLine("Мини-чиабатта, 1 шт", "Мини-чиабатта",
+                BigDecimal.ONE, MeasureUnit.PIECE, false);
+        assertThat(UnitConverter.recipeGrams(mini, BREAD, 4, List.of()).orElseThrow()).isEqualByComparingTo("80");
+        var optional = new ParsedIngredientLine("Батон, по вкусу", "Батон", null, MeasureUnit.PIECE, true);
+        assertThat(UnitConverter.recipeGrams(optional, BREAD, 4, List.of())).isEmpty();
+        assertThat(grams("1", MeasureUnit.PIECE, BREAD)).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void keepsTheWholeLoafOnlyWhenTheRemovedCrumbGoesBackIntoTheFilling() {
+        var line = new ParsedIngredientLine("Нарезной батон, 1 штука", "Нарезной батон",
+                BigDecimal.ONE, MeasureUnit.PIECE, false);
+        var remove = "Выньте мякиш из половинок.";
+        var mix = "В миску с мякишем добавить сыр.";
+        var fill = "Этой смесью заполните половинку батона.";
+        assertThat(UnitConverter.recipeGrams(line, BREAD, 12, List.of(remove, mix, fill)))
+                .hasValueSatisfying(g -> assertThat(g).isEqualByComparingTo("400"));
+        assertThat(UnitConverter.recipeGrams(line, BREAD, 12, List.of(remove, fill)))
+                .hasValueSatisfying(g -> assertThat(g).isEqualByComparingTo("80"));
+    }
+
+    @Test
+    void conflictingSizesAndUnmatchedLinesDoNotGetEstimatedRecipeMeasures() {
+        var flour = new ParsedIngredientLine("Пшеничная мука, 1 стакан", "Пшеничная мука",
+                BigDecimal.ONE, MeasureUnit.GLASS, false);
+        var steps = List.of("Объем стакана 250 мл.", "Стакан муки (200 мл).");
+        assertThat(UnitConverter.recipeGrams(flour, FLOUR, 4, steps))
+                .hasValueSatisfying(g -> assertThat(g).isEqualByComparingTo("106"));
+        assertThat(UnitConverter.recipeGrams(flour, null, 4, List.of())).isEmpty();
+        assertThat(UnitConverter.recipeGrams(flour, MILK, 4, List.of()))
+                .hasValueSatisfying(g -> assertThat(g).isEqualByComparingTo("200"));
     }
 
     @Test

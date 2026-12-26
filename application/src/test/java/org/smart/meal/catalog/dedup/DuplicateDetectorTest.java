@@ -40,7 +40,7 @@ class DuplicateDetectorTest {
         Item copy = item("Chicken Teriyaki", teriyaki, "chicken_thigh", 2, 1);
         Item thirdCopy = item("Teriyaki chicken", teriyaki, "chicken_thigh", 1, 2);
 
-        DuplicateDetector.Result result = detector.detect(List.of(copy, thirdCopy, eda));
+        DuplicateDetector.Result result = detector.detect(List.of(copy, thirdCopy, eda), Set.of());
 
         assertThat(result.duplicates()).containsExactlyInAnyOrder(
                 new DuplicateLink(copy.id(), eda.id()),
@@ -54,7 +54,7 @@ class DuplicateDetectorTest {
         Item older = item("Omelette with tomatoes", codes, "egg", 3, 0);
         Item newer = item("Omelette with tomatoes", codes, "egg", 3, 10);
 
-        assertThat(detector.detect(List.of(newer, older)).duplicates())
+        assertThat(detector.detect(List.of(newer, older), Set.of()).duplicates())
                 .containsExactly(new DuplicateLink(newer.id(), older.id()));
     }
 
@@ -63,7 +63,7 @@ class DuplicateDetectorTest {
         Item a = item("Chicken soup", Set.of("chicken", "carrot", "onion", "potato"), "chicken", 1, 0);
         Item b = item("Chicken soup", Set.of("chicken", "rice", "lemon", "egg"), "chicken", 1, 1);
 
-        DuplicateDetector.Result result = detector.detect(List.of(a, b));
+        DuplicateDetector.Result result = detector.detect(List.of(a, b), Set.of());
 
         assertThat(result.duplicates()).isEmpty();
         assertThat(result.review()).isEmpty();
@@ -75,7 +75,7 @@ class DuplicateDetectorTest {
         Item a = item("Beef stew with potatoes", Set.of("beef", "potato", "carrot", "onion", "tomato_paste"), "beef", 1, 0);
         Item b = item("Beef stew with potato", Set.of("beef", "potato", "carrot", "onion"), "beef", 1, 1);
 
-        DuplicateDetector.Result result = detector.detect(List.of(a, b));
+        DuplicateDetector.Result result = detector.detect(List.of(a, b), Set.of());
 
         assertThat(result.duplicates()).isEmpty();
         assertThat(result.review()).singleElement().satisfies(pair -> {
@@ -87,26 +87,59 @@ class DuplicateDetectorTest {
 
     @Test
     void recipesOfDifferentBlocksAreNotCompared() {
-        Item soup = new Item(UUID.randomUUID(), MealCategory.SOUP, Map.of(AppLocale.EN, "Chicken teriyaki"),
+        Item soup = new Item(UUID.randomUUID(), MealCategory.SOUP, AppLocale.EN, Map.of(AppLocale.EN, "Chicken teriyaki"),
                 Set.of("chicken_thigh", "soy_sauce"), "chicken_thigh", 1, T0);
-        Item main = new Item(UUID.randomUUID(), MealCategory.MAIN, Map.of(AppLocale.EN, "Chicken teriyaki"),
+        Item main = new Item(UUID.randomUUID(), MealCategory.MAIN, AppLocale.EN, Map.of(AppLocale.EN, "Chicken teriyaki"),
                 Set.of("chicken_thigh", "soy_sauce"), "chicken_thigh", 1, T0);
         Item otherProtein = item("Chicken teriyaki", Set.of("chicken_thigh", "soy_sauce"), "salmon", 1, 0);
 
-        assertThat(detector.detect(List.of(soup, main, otherProtein)).duplicates()).isEmpty();
+        assertThat(detector.detect(List.of(soup, main, otherProtein), Set.of()).duplicates()).isEmpty();
+    }
+
+    @Test
+    void similarTranslationsAloneCanOnlySuggestADuplicateForSameLanguageOriginals() {
+        var ingredients = Set.of("cherry", "sugar");
+        Item sweet = new Item(UUID.randomUUID(), MealCategory.DRINK, AppLocale.RU,
+                Map.of(AppLocale.RU, "Быстрый компот из черешни на зиму",
+                        AppLocale.EN, "Quick cherry compote for winter"), ingredients, "cherry", 1, T0);
+        Item sour = new Item(UUID.randomUUID(), MealCategory.DRINK, AppLocale.RU,
+                Map.of(AppLocale.RU, "Вишневый компот на зиму", AppLocale.EN, "Cherry compote for winter"),
+                ingredients, "cherry", 1, T0);
+        var result = detector.detect(List.of(sweet, sour), Set.of());
+        assertThat(result.duplicates()).isEmpty();
+        assertThat(result.review()).hasSize(1);
+
+        Item english = new Item(UUID.randomUUID(), MealCategory.DRINK, AppLocale.EN,
+                Map.of(AppLocale.EN, "Cherry compote for winter"), ingredients, "cherry", 1, T0);
+        assertThat(detector.detect(List.of(sour, english), Set.of()).duplicates()).hasSize(1);
     }
 
     @Test
     void titlesWithoutCommonLanguageAreNotCompared() {
-        Item ru = new Item(UUID.randomUUID(), MealCategory.MAIN, Map.of(AppLocale.RU, "Курица терияки"),
+        Item ru = new Item(UUID.randomUUID(), MealCategory.MAIN, AppLocale.RU, Map.of(AppLocale.RU, "Курица терияки"),
                 Set.of("chicken_thigh", "soy_sauce"), "chicken_thigh", 1, T0);
-        Item en = new Item(UUID.randomUUID(), MealCategory.MAIN, Map.of(AppLocale.EN, "Chicken teriyaki"),
+        Item en = new Item(UUID.randomUUID(), MealCategory.MAIN, AppLocale.EN, Map.of(AppLocale.EN, "Chicken teriyaki"),
                 Set.of("chicken_thigh", "soy_sauce"), "chicken_thigh", 1, T0);
 
-        DuplicateDetector.Result result = detector.detect(List.of(ru, en));
+        DuplicateDetector.Result result = detector.detect(List.of(ru, en), Set.of());
 
         assertThat(result.duplicates()).isEmpty();
         assertThat(result.review()).isEmpty();
+    }
+
+    @Test
+    void highSimilarityCannotLinkDifferentNonStaplesViaAnotherRecipe() {
+        var plain = item("Honey oat cookies", Set.of("oats", "flour", "honey", "egg", "butter", "sugar"),
+                "flour", 2, 0);
+        var salted = item("Honey oat cookies", Set.of("oats", "flour", "honey", "egg", "butter", "sugar", "salt"),
+                "flour", 1, 1);
+        var creamy = item("Honey oat cookies",
+                Set.of("oats", "flour", "honey", "egg", "butter", "sugar", "salt", "sour_cream"), "flour", 1, 2);
+
+        var result = detector.detect(List.of(plain, salted, creamy), Set.of("salt", "sugar"));
+
+        assertThat(result.duplicates()).containsExactly(new DuplicateLink(salted.id(), plain.id()));
+        assertThat(result.review()).hasSize(2).allMatch(pair -> pair.second().equals(creamy.id()));
     }
 
     @Test
@@ -116,7 +149,7 @@ class DuplicateDetectorTest {
     }
 
     private static Item item(String title, Set<String> codes, String main, int completeness, int ageMinutes) {
-        return new Item(UUID.randomUUID(), MealCategory.MAIN, Map.of(AppLocale.EN, title), codes, main, completeness,
+        return new Item(UUID.randomUUID(), MealCategory.MAIN, AppLocale.EN, Map.of(AppLocale.EN, title), codes, main, completeness,
                 T0.plusMinutes(ageMinutes));
     }
 }
