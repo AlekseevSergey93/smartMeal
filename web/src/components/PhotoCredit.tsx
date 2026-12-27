@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { RecipeSummary } from '../api/types';
 
-export function PhotoCredit({ recipe, detailed = false }: { recipe: RecipeSummary; detailed?: boolean }) {
+export function PhotoCredit({ recipe, detailed = false }: { recipe: Pick<RecipeSummary, 'imageUrl' | 'photoCredit'>; detailed?: boolean }) {
   const { t } = useTranslation();
   const credit = recipe.photoCredit;
   if (!recipe.imageUrl || !credit) return null;

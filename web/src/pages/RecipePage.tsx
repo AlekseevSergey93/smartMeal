@@ -1,18 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { catalogApi } from '../api/endpoints';
-import type { RecipeIngredientView } from '../api/types';
+import { IngredientList } from '../components/IngredientList';
 import { Async, MacroLine } from '../components/ui';
 import { PhotoCredit } from '../components/PhotoCredit';
 import { currentLanguage } from '../i18n';
-import { formatNumber, unitLabel } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 export function RecipePage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const language = currentLanguage();
+  useEffect(() => {
+    if (!/^[a-f0-9-]{36}$/.test(id)) return;
+    const controller = new AbortController();
+    void fetch('/published/' + language + '/' + id + '.json', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(path => {
+        if (!controller.signal.aborted && typeof path === 'string'
+            && path.startsWith('/' + language + '/recipes/') && path.endsWith('-' + id)) {
+          window.location.replace(path);
+        }
+      }).catch(() => { /* Keep the application view when the publication is unavailable. */ });
+    return () => controller.abort();
+  }, [id, language]);
   const recipe = useAsync(() => catalogApi.get(id), [id]);
   const [servings, setServings] = useState(1);
   // FR-15: ingredients for one serving by default; recalculated by the server for N servings.
@@ -89,26 +102,5 @@ export function RecipePage() {
         )}
       </Async>
     </div>
-  );
-}
-
-function IngredientList({ items }: { items: RecipeIngredientView[] }) {
-  const { t } = useTranslation();
-  return (
-    <ul className="ingredients">
-      {items.map((i, index) => (
-        <li key={`${i.ingredientCode ?? i.originalText}-${index}`}>
-          <span>{i.name}</span>
-          <span className="muted">
-            {i.toTaste
-              ? t('recipe.toTaste')
-              : [i.quantity !== null ? formatNumber(i.quantity, 2) : null, i.unit ? unitLabel(t, i.unit) : null,
-                 i.grams !== null && i.unit !== 'G' ? `(${t('macros.grams', { value: formatNumber(i.grams) })})` : null]
-                .filter(Boolean).join(' ')}
-            {i.staple && <span className="chip small">{t('recipe.staple')}</span>}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }

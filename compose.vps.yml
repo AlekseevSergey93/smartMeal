@@ -92,9 +92,26 @@ services:
       - ./data/images:/data/images
       - ./data/reports:/data/reports
 
+  publication:
+    profiles: [jobs]
+    image: node:24-alpine
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ${SMARTMEAL_PUBLICATION_INPUT:-./data/publication-input}:/input:ro
+      - ./data/reports/publication.jsonl:/snapshot.jsonl:ro
+      - ./data/publication:/output
+    entrypoint: ["node", "/input/generate.cjs", "/snapshot.jsonl", "/output", "/input/web",
+                 "https://${SMARTMEAL_DOMAIN:-smartmeal.io}", "${SMARTMEAL_CONTACT:-}"]
+
   web:
     <<: *runtime
     networks: [default, edge]
+    volumes:
+      - ./data/publication:/srv/publication:ro
     image: ${SMARTMEAL_REGISTRY:?Set SMARTMEAL_REGISTRY}-web:${SMARTMEAL_RELEASE:-unreleased}
     read_only: true
     cap_drop: [ALL]

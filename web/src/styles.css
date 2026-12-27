@@ -180,3 +180,21 @@ span.chip { border: 1px solid var(--border); }
   .store .items li { flex-wrap: wrap; gap: 6px 12px; }
   .store .items .grow { flex-basis: 100%; }
 }
+
+.publication .directions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 20px;
+}
+.publication .hero { aspect-ratio: 4 / 3; }
+.publication .plan-link {
+  display: block; border-radius: var(--radius); padding: 18px 24px;
+  background: var(--accent); color: var(--accent-text); text-align: center;
+  font-weight: 600; text-decoration: none;
+}
+.publication .plan-link:hover { background: var(--accent-hover); }
+.publication [data-placement] { min-height: 280px; width: 100%; }
+@media (max-width: 760px) {
+  .publication .directions { grid-template-columns: minmax(0, 1fr); }
+}

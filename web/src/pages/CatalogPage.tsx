@@ -24,7 +24,11 @@ function readParams(params: URLSearchParams): RecipeSearchParams {
 }
 
 export function CatalogPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const published = useAsync(async () => {
+    const response = await fetch('/published/' + i18n.language + '.json');
+    return response.ok && (await response.json()) === true;
+  }, []);
   const [params, setParams] = useSearchParams();
   const search = readParams(params);
   const references = useAsync(() => catalogApi.references(), []);
@@ -51,6 +55,9 @@ export function CatalogPage() {
   return (
     <div className="stack">
       <h1>{t('catalog.title')}</h1>
+      {published.data && <a href={'/' + i18n.language + '/recipes'}>
+        {i18n.language === 'ru' ? 'Подборки по категориям и кухням' : 'Browse by category and cuisine'}
+      </a>}
       <form className="card stack" onSubmit={submit}>
         <div className="row">
           <input type="search" className="grow" placeholder={t('catalog.query')} value={query}

@@ -73,8 +73,8 @@ case "$command" in
             echo "Manual deployment required" >&2
             exit 1
         fi ;;
-    import|deploy) ;;
-    *) echo "Usage: $0 compose ... | backup | import STAGES | deploy [SHA] | auto" >&2; exit 2 ;;
+    import|deploy|publish|rollback-publication) ;;
+    *) echo "Usage: $0 compose ... | backup | import STAGES | publish [LIMIT] | rollback-publication | deploy [SHA] | auto" >&2; exit 2 ;;
 esac
 
 # Hold the lock throughout a long import, including while SSH is disconnected.
@@ -84,7 +84,30 @@ if ! flock -n 9; then
     if [[ $command = auto ]]; then exit 0; fi
     exit 1
 fi
-if [[ $command = import ]]; then
+if [[ $command = publish ]]; then
+    [[ $current != unreleased && ! -e data/deploy.pending ]]
+    limit=1000
+    if [[ -s data/publication.limit ]]; then limit=$(<data/publication.limit); fi
+    limit=${1:-$limit}
+    [[ $limit =~ ^[0-9]+$ ]]
+    install -d -m 755 -o 10001 -g 10001 data/publication
+    export SMARTMEAL_PUBLICATION_INPUT
+    SMARTMEAL_PUBLICATION_INPUT=$(mktemp -d "$PWD/data/publication-input.XXXXXXXX")
+    trap 'rm -rf -- "$SMARTMEAL_PUBLICATION_INPUT"' EXIT
+    compose run --rm --no-deps importer "--export-publication=$limit"
+    compose cp web:/opt/generate.cjs "$SMARTMEAL_PUBLICATION_INPUT/generate.cjs"
+    mkdir -p "$SMARTMEAL_PUBLICATION_INPUT/web"
+    compose cp web:/srv/web/. "$SMARTMEAL_PUBLICATION_INPUT/web/"
+    chmod -R a+rX "$SMARTMEAL_PUBLICATION_INPUT"
+    compose run --rm --no-deps publication
+    echo "$limit" > data/publication.limit
+elif [[ $command = rollback-publication ]]; then
+    cd data/publication
+    old=$(readlink previous)
+    [[ $old =~ ^release-[0-9a-f-]+$ && -s $old/sitemap.xml ]]
+    ln -s "$old" "rollback-$$"
+    mv -Tf "rollback-$$" current
+elif [[ $command = import ]]; then
     [[ $current != unreleased && ! -e data/deploy.pending ]]
     [[ ${1:-} =~ ^[A-Z_]+(,[A-Z_]+)*$ ]]
     compose run --rm --no-deps importer "--smartmeal.catalog.import.stages=$1"

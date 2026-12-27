@@ -11,7 +11,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "resolveJsonModule": true,
+    "jsx": "react-jsx",
     "lib": [
+      "DOM",
+      "DOM.Iterable",
       "ES2023"
     ],
     "types": [
@@ -20,6 +23,6 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
   },
   "include": [
-    "vite.config.ts"
+    "vite.config.ts", "ssg"
   ]
 }

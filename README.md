@@ -201,6 +201,12 @@ SMARTMEAL_IMPORT_STAGES=PILOT,DEDUP,IMAGES \
 
 REST каталога (публичный): `GET /api/v1/recipes`, `GET /api/v1/recipes/{id}`, `GET /api/v1/recipes/{id}/ingredients?servings=N`, `GET /api/v1/catalog/references`, `GET /api/v1/ingredients?q=` (поиск ингредиентов по коду, названию и алиасам). Язык — заголовок `Accept-Language` (`ru` / `en`).
 
+## Публичный каталог
+
+SmartMeal генерирует статические страницы рецептов на русском и английском языках. Пилот рассчитан на 1 000 пар с фотографиями. Сборка `npm run build` в `web/` создаёт клиент и генератор. Публикация запускается отдельно. Реклама по умолчанию выключена.
+
+[Спецификация фазы 27](docs/publication.md) · [Макеты и рекламные места](docs/publication.md#макеты-страниц) · [Локальная проверка](docs/publication.md#локальная-проверка) · [Выпуск на VDS](docs/publication.md#первая-партия-на-vds) · [Откат](docs/publication.md#обновление-и-откат)
+
 ## Документация
 
 - [docs/vision.md](docs/vision.md) — цель продукта и границы MVP

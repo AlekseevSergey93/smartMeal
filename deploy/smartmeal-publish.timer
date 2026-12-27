@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the public SmartMeal catalogue
+
+[Timer]
+Unit=smartmeal@publish.service
+OnCalendar=*-*-* 11:30:00 Asia/Nicosia
+Persistent=true
+
+[Install]
+WantedBy=timers.target
