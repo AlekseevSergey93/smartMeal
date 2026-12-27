@@ -6,6 +6,10 @@ const backend = process.env.SMARTMEAL_API_URL ?? `http://localhost:${process.env
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    manifest: true,
+    rollupOptions: { input: ['index.html', 'src/publication/client.tsx'] },
+  },
   server: {
     port: Number(process.env.SMARTMEAL_WEB_PORT ?? 5173),
     proxy: {

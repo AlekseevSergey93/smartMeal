@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { connect, event } from '../publication/measurement';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
@@ -6,6 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ErrorBox } from '../components/ui';
 
 function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+  useEffect(() => { if (mode === 'register') void connect(false); }, [mode]);
   const { t } = useTranslation();
   const { login, register, sessionExpired } = useAuth();
   const navigate = useNavigate();
@@ -21,7 +23,10 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     setError(undefined);
     try {
       if (mode === 'login') await login(email, password);
-      else await register(email, password);
+      else {
+        await register(email, password);
+        event('sign_up');
+      }
       // A new user starts with the profile: the daily target and the menu depend on it.
       navigate(mode === 'register' ? '/profile' : from ?? '/plans', { replace: true });
     } catch (err) {

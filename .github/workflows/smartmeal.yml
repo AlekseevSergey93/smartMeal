@@ -36,6 +36,7 @@ jobs:
           npm ci
           npm test
           npm run build
+          node ssg/check.mjs
       - run: |
           python3 -m unittest discover -s tools/recipe-review
           python3 -m unittest discover -s monitoring

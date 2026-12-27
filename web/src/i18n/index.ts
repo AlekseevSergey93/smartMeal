@@ -13,6 +13,8 @@ export function normalizeLanguage(value: string | null | undefined): Locale | nu
 }
 
 function initialLanguage(): Locale {
+  if (typeof document === 'undefined') return 'en';
+  if (document.querySelector('main.publication')) return normalizeLanguage(document.documentElement.lang) ?? 'en';
   let stored: string | null = null;
   try {
     stored = localStorage.getItem(STORAGE_KEY);
@@ -43,6 +45,6 @@ void i18n.use(initReactI18next).init({
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
-document.documentElement.lang = currentLanguage();
+if (typeof document !== 'undefined') document.documentElement.lang = currentLanguage();
 
 export default i18n;
