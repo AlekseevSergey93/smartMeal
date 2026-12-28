@@ -4,13 +4,14 @@ import tempfile
 import unittest
 
 from select_publication import select
+from verify_publication import activate
 
 
 class SelectionTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+        root = Path(tmp.name).resolve()
         self.source = root / "export"
         self.output = root / "selected"
         self.current = root / "current"
@@ -51,3 +52,19 @@ class SelectionTest(unittest.TestCase):
         rows = self.new[:1] + self.pair
         self.assertEqual(self.run_selection(rows, 1), self.pair)
         self.assertEqual(self.run_selection(rows, 0), rows)
+
+    def test_activation_rejects_slug_change_and_keeps_previous_release(self):
+        baseline = self.current.with_name("release-" + self.existing)
+        self.current.rename(baseline)
+        self.current.symlink_to(baseline.name)
+        stage = baseline.with_name("release-" + self.earlier)
+        stage.mkdir()
+        original = (baseline / "hashes.json").read_text()
+        (stage / "hashes.json").write_text(original.replace("old-", "new-"))
+        with self.assertRaisesRegex(ValueError, "Lost URL"):
+            activate(stage)
+        self.assertEqual(self.current.resolve(), baseline)
+        (stage / "hashes.json").write_text(original)
+        activate(stage)
+        self.assertEqual(self.current.resolve(), stage)
+        self.assertEqual(self.current.with_name("previous").resolve(), baseline)

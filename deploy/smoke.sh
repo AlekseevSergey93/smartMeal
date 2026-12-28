@@ -24,6 +24,8 @@ cleanup() {
 }
 bash deploy/init.sh
 trap cleanup EXIT
+[[ $(bash deploy/sm.sh compose --profile jobs config --format json |
+    jq -er '.services.publication.entrypoint[-2]') == https://localhost ]]
 export SMARTMEAL_WEB_PORT=0 SMARTMEAL_GRAFANA_PORT=0
 export SMARTMEAL_ADMIN_EMAILS='' SMARTMEAL_TELEGRAM_CHAT_ID=''
 export SMARTMEAL_WOLT_SCHEDULING_ENABLED=false SMARTMEAL_PRICING_CRON=- SMARTMEAL_PRICING_CLEANUPCRON=-

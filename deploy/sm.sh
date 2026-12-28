@@ -111,7 +111,7 @@ if [[ $command = publish ]]; then
     echo "$result"
     candidate=$(jq -er '.version' <<<"$result")
     [[ $candidate =~ ^release-[0-9a-f-]{36}$ ]]
-    origin=$(compose config --format json | jq -er '.services.publication.entrypoint[-2]')
+    origin=$(compose --profile jobs config --format json | jq -er '.services.publication.entrypoint[-2]')
     python3 deploy/verify_publication.py "data/publication/$candidate" "$origin" "$limit" --activate
     echo "$limit" > data/publication.limit.part
     mv -f data/publication.limit.part data/publication.limit
