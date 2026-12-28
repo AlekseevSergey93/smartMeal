@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { catalogApi } from '../api/endpoints';
@@ -7,29 +7,45 @@ import { Async, MacroLine } from '../components/ui';
 import { PhotoCredit } from '../components/PhotoCredit';
 import { currentLanguage } from '../i18n';
 import { useAsync } from '../lib/useAsync';
+import { appRecipe, event } from '../publication/measurement';
 
 export function RecipePage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const language = currentLanguage();
+  const [unpublished, setUnpublished] = useState('');
   useEffect(() => {
     if (!/^[a-f0-9-]{36}$/.test(id)) return;
     const controller = new AbortController();
     void fetch('/published/' + language + '/' + id + '.json', { signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
+      .catch(() => null)
       .then(path => {
-        if (!controller.signal.aborted && typeof path === 'string'
+        if (controller.signal.aborted) return;
+        if (typeof path === 'string'
             && path.startsWith('/' + language + '/recipes/') && path.endsWith('-' + id)) {
           window.location.replace(path);
-        }
-      }).catch(() => { /* Keep the application view when the publication is unavailable. */ });
+        } else setUnpublished(language + id);
+      });
     return () => controller.abort();
   }, [id, language]);
   const recipe = useAsync(() => catalogApi.get(id), [id]);
+  useEffect(() => {
+    if (unpublished === language + id && recipe.data?.id === id && !recipe.error) appRecipe(id);
+  }, [unpublished, language, id, recipe.data, recipe.error]);
   const [servings, setServings] = useState(1);
   // FR-15: ingredients for one serving by default; recalculated by the server for N servings.
-  const ingredients = useAsync(() => catalogApi.ingredients(id, servings), [id, servings]);
+  const ingredients = useAsync(async () => ({
+    items: await catalogApi.ingredients(id, servings), id, servings,
+  }), [id, servings]);
+  const shown = useRef({ id, servings });
+  useEffect(() => {
+    const result = ingredients.data;
+    if (!result) return;
+    if (shown.current.id === result.id && shown.current.servings !== result.servings) event('change_servings');
+    shown.current = { id: result.id, servings: result.servings };
+  }, [ingredients.data]);
 
   return (
     <div className="stack">
@@ -82,7 +98,7 @@ export function RecipePage() {
                 </label>
               </div>
               <Async state={ingredients}>
-                {(list) => <IngredientList items={list} />}
+                {(list) => <IngredientList items={list.items} />}
               </Async>
             </section>
 

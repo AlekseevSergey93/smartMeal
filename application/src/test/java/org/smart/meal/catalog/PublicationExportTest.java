@@ -60,11 +60,14 @@ class PublicationExportTest {
         assertThat(Files.readAllLines(snapshot)).hasSize(1);
         jdbc.update("INSERT INTO recipe_step_i18n VALUES (?,'en','Mix')", step);
         entities.clear();
-        exporter.run(paired);
+        exporter.run(new DefaultApplicationArguments("--export-publication=paired"));
         var rows = Files.readAllLines(snapshot);
         assertThat(rows).hasSize(2);
-        var english = json.readTree(rows.getLast());
+        var english = json.readTree(rows.getFirst());
         assertThat(english.path("locale").asText()).isEqualTo("en");
+        assertThat(json.readTree(rows.getLast()).path("locale").asText()).isEqualTo("ru");
+        exporter.run(paired);
+        assertThat(Files.readAllLines(snapshot)).isEqualTo(rows);
         assertThat(english.at("/ingredients/0/quantity").asInt()).isEqualTo(1);
         assertThat(english.at("/steps/0/text").asText()).isEqualTo("Mix");
         Files.delete(temp.resolve("cover.webp"));

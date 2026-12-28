@@ -102,9 +102,8 @@ services:
     security_opt: [no-new-privileges:true]
     volumes:
       - ${SMARTMEAL_PUBLICATION_INPUT:-./data/publication-input}:/input:ro
-      - ./data/reports/publication.jsonl:/snapshot.jsonl:ro
       - ./data/publication:/output
-    entrypoint: ["node", "/input/generate.cjs", "/snapshot.jsonl", "/output", "/input/web",
+    entrypoint: ["node", "/input/generate.cjs", "/input/selected.jsonl", "/output", "/input/web",
                  "https://${SMARTMEAL_DOMAIN:-smartmeal.io}", "${SMARTMEAL_CONTACT:-}"]
 
   web:

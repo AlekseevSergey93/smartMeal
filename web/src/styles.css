@@ -195,6 +195,27 @@ span.chip { border: 1px solid var(--border); }
 }
 .publication .plan-link:hover { background: var(--accent-hover); }
 .publication [data-placement] { min-height: 280px; width: 100%; }
+#consent:empty, .app-privacy:empty { display: none; }
+.app-privacy { max-width: 1200px; margin: auto; padding: 12px 16px 24px; }
+.analytics-choice {
+  position: fixed; z-index: 9; inset: auto 0 max(16px, env(safe-area-inset-bottom));
+  width: min(568px, calc(100% - 24px)); margin-inline: auto; padding: clamp(16px, 3vw, 24px);
+  max-height: 80dvh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 6px 32px rgb(57 49 42 / 18%);
+  font-size: 0.9375rem; font-weight: 400;
+}
+.analytics-choice p { margin: 10px 0; }
+.analytics-choice .row { column-gap: 18px; }
+.analytics-choice .row.spread { flex-wrap: nowrap; align-items: flex-start; }
+.analytics-choice button.link {
+  font-size: 1.5rem; line-height: 1; width: 40px; height: 40px; flex: none; margin: -5px -8px 0 0;
+}
+.choice-buttons {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px; margin-top: 18px;
+}
+.choice-buttons button { min-height: 44px; }
 @media (max-width: 760px) {
   .publication .directions { grid-template-columns: minmax(0, 1fr); }
 }

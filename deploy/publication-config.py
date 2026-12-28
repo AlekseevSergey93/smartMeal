@@ -22,23 +22,25 @@ def main():
     settings = json.loads(args.settings.read_text())
     ads = settings.get("ads", {})
     slots = ads.get("slots", {})
-    cmp_id = settings.get("cmp", "")
+    cmp = settings.get("cmp", "")
     analytics = settings.get("analytics", "")
     client = ads.get("client", "")
     enabled = ads.get("enabled") is True
-    if analytics and not re.fullmatch(r"G-[A-Z0-9]+", analytics):
+    if not isinstance(analytics, str) or (analytics and not re.fullmatch(r"G-[A-Z0-9]+", analytics)):
         parser.error("Invalid GA4 measurement ID")
-    if client and not re.fullmatch(r"ca-pub-\d{16}", client):
+    if not isinstance(client, str) or (client and not re.fullmatch(r"ca-pub-\d{16}", client)):
         parser.error("Invalid AdSense client")
-    if (analytics or enabled or cmp_id) and not re.fullmatch(
-            r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", cmp_id):
-        parser.error("A Cookiebot domain group ID is required")
+    if cmp not in ("", "local", "google"):
+        parser.error("Use an empty cmp to disable tracking, local for analytics, or google for Privacy & messaging")
+    if enabled and cmp != "google":
+        parser.error("Ad slots require Google CMP, separate from the local analytics choice")
     if enabled and (not client or not slots):
         parser.error("Provide the approved AdSense client and at least one slot")
-    if any(key not in ("recipe", "related") or not re.fullmatch(r"\d+", value)
-           for key, value in slots.items()):
+    if not isinstance(slots, dict) or any(
+            key not in ("recipe", "related") or not isinstance(value, str) or not re.fullmatch(r"\d+", value)
+            for key, value in slots.items()):
         parser.error("Invalid placement or slot ID")
-    public = {"cmp": cmp_id, "analytics": analytics,
+    public = {"cmp": cmp, "analytics": analytics if cmp else "",
               "ads": {"enabled": enabled, "client": client, "slots": slots}}
     if client:
         publish(args.directory, "ads.txt", f"google.com, {client[3:]}, DIRECT, f08c47fec0942fa0")

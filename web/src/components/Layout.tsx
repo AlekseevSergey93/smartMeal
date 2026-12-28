@@ -1,12 +1,20 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { LANGUAGES, currentLanguage } from '../i18n';
 import type { Locale } from '../api/types';
+import { ConsentControls } from '../publication/ConsentControls';
+import { appPage, event } from '../publication/measurement';
 
 export function Layout() {
   const { t } = useTranslation();
   const { user, isAdmin, logout, changeLanguage } = useAuth();
+  const { pathname } = useLocation();
+  const authenticated = !!user;
+  useLayoutEffect(() => {
+    appPage(!authenticated && pathname.startsWith('/plans') ? '' : pathname);
+  }, [pathname, authenticated]);
 
   return (
     <>
@@ -16,7 +24,9 @@ export function Layout() {
           <NavLink to="/recipes">{t('nav.catalog')}</NavLink>
           {user && (
             <>
-              <NavLink to="/plans">{t('nav.plans')}</NavLink>
+              <NavLink to="/plans" onClick={() => { if (pathname.startsWith('/recipes')) event('open_planner'); }}>
+                {t('nav.plans')}
+              </NavLink>
               <NavLink to="/shopping">{t('nav.shopping')}</NavLink>
               <NavLink to="/profile">{t('nav.profile')}</NavLink>
               {isAdmin && <NavLink to="/admin/matches">{t('nav.admin')}</NavLink>}
@@ -41,6 +51,7 @@ export function Layout() {
       <main>
         <Outlet />
       </main>
+      <footer className="app-privacy" hidden={pathname.startsWith('/admin/')}><ConsentControls /></footer>
     </>
   );
 }

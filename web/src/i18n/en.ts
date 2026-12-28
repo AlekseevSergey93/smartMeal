@@ -1,6 +1,18 @@
 // Static UI texts. Data (recipes, ingredients, cuisines…) is translated by the server via Accept-Language (ADR-2).
 const en = {
   app: { name: 'SmartMeal' },
+  consent: {
+    settings: 'Cookie settings',
+    title: 'Analytics cookies',
+    text: 'With your permission, Google Analytics uses cookies to help us understand how people browse recipes, sign up, and plan meals. We keep the contents of your plans and shopping lists private.',
+    choice: 'You can use the site either way and change your choice in Cookie settings.',
+    enabled: 'Analytics is currently on.',
+    disabled: 'Analytics is currently off.',
+    accept: 'Allow analytics',
+    decline: 'Decline analytics',
+    privacy: 'Privacy policy',
+    google: 'How Google uses data',
+  },
   nav: {
     catalog: 'Recipes',
     plans: 'Meal plans',
@@ -16,6 +28,7 @@ const en = {
     save: 'Save',
     saved: 'Saved',
     cancel: 'Cancel',
+    close: 'Close',
     back: 'Back',
     next: 'Next',
     prev: 'Previous',

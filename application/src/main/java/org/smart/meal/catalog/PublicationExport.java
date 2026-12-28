@@ -62,9 +62,10 @@ class PublicationExport implements ApplicationRunner {
         if (!oneShot || args.containsOption("smartmeal.catalog.import.stages")
                 || args.containsOption("refresh-recipe-prices") || args.containsOption("rematch-products")
                 || args.getOptionValues("export-publication").size() != 1) {
-            throw new IllegalArgumentException("Use --export-publication=1000 in a separate one-shot importer");
+            throw new IllegalArgumentException("Use --export-publication=paired in a separate one-shot importer");
         }
-        int limit = Integer.parseInt(args.getOptionValues("export-publication").getFirst());
+        String scope = args.getOptionValues("export-publication").getFirst();
+        int limit = "paired".equals(scope) ? Integer.MAX_VALUE : Integer.parseInt(scope);
         if (limit < 0) throw new IllegalArgumentException("Expected a non-negative publication limit");
         Files.createDirectories(reports);
         Path temporary = Files.createTempFile(reports, "publication-", ".part");
@@ -114,16 +115,22 @@ class PublicationExport implements ApplicationRunner {
             if (recipe.getStatus() != RecipeStatus.ACTIVE || recipe.getDuplicateOf() != null
                     || recipe.getSteps().isEmpty() || recipe.getIngredients().isEmpty()) continue;
             var versions = new ArrayList<RecipeDetails>();
-            for (var locale : List.of(AppLocale.RU, AppLocale.EN)) {
+            for (var locale : AppLocale.userFacing()) {
                 if (!complete(recipe, locale, names)) continue;
                 var card = queries.get(recipe.getId(), locale);
                 if (card.imageUrl() == null) continue;
                 Path photo = images.resolve(card.imageUrl().substring("/media/".length())).normalize();
                 if (photo.startsWith(images) && Files.isRegularFile(photo)) versions.add(card);
             }
-            if (versions.size() == 2 || (!paired && !versions.isEmpty())) output.add(versions);
+            // Other user-facing translations can be added independently of the first RU/EN pair.
+            if (paired ? hasVersion(versions, AppLocale.RU) && hasVersion(versions, AppLocale.EN)
+                    : !versions.isEmpty()) output.add(versions);
         }
         return output;
+    }
+
+    private static boolean hasVersion(List<RecipeDetails> versions, AppLocale locale) {
+        return versions.stream().anyMatch(card -> locale.code().equals(card.locale()));
     }
 
     private static boolean complete(Recipe recipe, AppLocale locale, Map<UUID, Map<String, String>> names) {
