@@ -40,6 +40,7 @@ jobs:
       - run: |
           python3 -m unittest discover -s tools/recipe-review
           python3 -m unittest discover -s monitoring
+          python3 -m unittest discover -s deploy -p 'test_*publication*.py'
       - name: Test production images on a disposable database
         env:
           SMARTMEAL_RELEASE: ${{ github.sha }}

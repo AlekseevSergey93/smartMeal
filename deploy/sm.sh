@@ -86,25 +86,40 @@ if ! flock -n 9; then
 fi
 if [[ $command = publish ]]; then
     [[ $current != unreleased && ! -e data/deploy.pending ]]
-    limit=1000
+    limit=30000
     if [[ -s data/publication.limit ]]; then limit=$(<data/publication.limit); fi
     limit=${1:-$limit}
-    [[ $limit =~ ^[0-9]+$ ]]
+    [[ $limit =~ ^(0|[1-9][0-9]*)$ ]]
     install -d -m 755 -o 10001 -g 10001 data/publication
     export SMARTMEAL_PUBLICATION_INPUT
     SMARTMEAL_PUBLICATION_INPUT=$(mktemp -d "$PWD/data/publication-input.XXXXXXXX")
     trap 'rm -rf -- "$SMARTMEAL_PUBLICATION_INPUT"' EXIT
-    compose run --rm --no-deps importer "--export-publication=$limit"
+    # Apply the total only after preserving the current recipe URLs.
+    scope=paired
+    if [[ $limit == 0 ]]; then scope=0; fi
+    compose run --rm --no-deps importer "--export-publication=$scope"
+    exclude=()
+    if [[ -f data/publication.exclude ]]; then exclude=(--exclude data/publication.exclude); fi
+    python3 deploy/select_publication.py data/reports/publication.jsonl "$SMARTMEAL_PUBLICATION_INPUT/selected.jsonl" \
+        data/publication/current "$limit" "${exclude[@]}"
     compose cp web:/opt/generate.cjs "$SMARTMEAL_PUBLICATION_INPUT/generate.cjs"
     mkdir -p "$SMARTMEAL_PUBLICATION_INPUT/web"
     compose cp web:/srv/web/. "$SMARTMEAL_PUBLICATION_INPUT/web/"
-    chmod -R a+rX "$SMARTMEAL_PUBLICATION_INPUT"
-    compose run --rm --no-deps publication
-    echo "$limit" > data/publication.limit
+    chown -R 10001:10001 "$SMARTMEAL_PUBLICATION_INPUT"
+    chmod -R u+rX "$SMARTMEAL_PUBLICATION_INPUT"
+    result=$(compose run --rm -T --no-deps -e SMARTMEAL_EXPECT_PAIRS="$limit" -e SMARTMEAL_STAGE_ONLY=1 publication)
+    echo "$result"
+    candidate=$(jq -er '.version' <<<"$result")
+    [[ $candidate =~ ^release-[0-9a-f-]{36}$ ]]
+    origin=$(compose config --format json | jq -er '.services.publication.entrypoint[-2]')
+    python3 deploy/verify_publication.py "data/publication/$candidate" "$origin" "$limit" --activate
+    echo "$limit" > data/publication.limit.part
+    mv -f data/publication.limit.part data/publication.limit
 elif [[ $command = rollback-publication ]]; then
     cd data/publication
     old=$(readlink previous)
-    [[ $old =~ ^release-[0-9a-f-]+$ && -s $old/sitemap.xml ]]
+    [[ $old =~ ^release-[0-9a-f-]+$ ]]
+    [[ -s $old/sitemap.xml || ( -s $old/privacy-only && -s $old/en/privacy.html && -s $old/ru/privacy.html ) ]]
     ln -s "$old" "rollback-$$"
     mv -Tf "rollback-$$" current
 elif [[ $command = import ]]; then

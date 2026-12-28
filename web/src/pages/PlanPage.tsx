@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { planApi, shoppingApi } from '../api/endpoints';
@@ -10,6 +10,7 @@ import { Async, ErrorBox, Loading, MacroLine } from '../components/ui';
 import { formatDate, formatEur, formatNumber } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 import { usePolling } from '../lib/usePolling';
+import { event } from '../publication/measurement';
 
 /** A meal position being replaced (or filled, in a manual day). */
 interface Target {
@@ -26,6 +27,19 @@ export function PlanPage() {
   const [target, setTarget] = useState<Target | null>(null);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const pendingList = useRef<string | null>(null);
+
+  async function confirm(planId: string) {
+    const confirmed = await planApi.confirm(planId);
+    if (confirmed.status === 'CONFIRMED' && event('confirm_meal_plan')) pendingList.current = planId;
+    return confirmed;
+  }
+
+  function listReady(planId: string) {
+    if (pendingList.current !== planId) return;
+    pendingList.current = null;
+    event('shopping_list_ready');
+  }
 
   /** Every change returns the plan or the variant; the plan is reloaded when its totals (budget) change. */
   async function mutate(action: () => Promise<unknown>) {
@@ -51,7 +65,7 @@ export function PlanPage() {
           const day = p.dayPlans.find((d) => d.dayNo === dayNo) ?? p.dayPlans[0];
           return (
             <>
-              <PlanHeader plan={p} busy={busy} onConfirm={() => mutate(() => planApi.confirm(p.id))} />
+              <PlanHeader plan={p} busy={busy} onConfirm={() => mutate(() => confirm(p.id))} onReady={listReady} />
               <ErrorBox error={error} />
               <div className="tabs" role="tablist">
                 {p.dayPlans.map((d) => (
@@ -94,7 +108,9 @@ export function PlanPage() {
   );
 }
 
-function PlanHeader({ plan, busy, onConfirm }: { plan: MealPlanResponse; busy: boolean; onConfirm(): void }) {
+function PlanHeader({ plan, busy, onConfirm, onReady }: {
+  plan: MealPlanResponse; busy: boolean; onConfirm(): void; onReady(planId: string): void;
+}) {
   const { t } = useTranslation();
   const incompleteDays = plan.dayPlans
     .filter((day) => !day.variants.some((v) => v.selected && v.meals.length === plan.mealsPerDay))
@@ -125,7 +141,7 @@ function PlanHeader({ plan, busy, onConfirm }: { plan: MealPlanResponse; busy: b
           )}
         </div>
       ) : (
-        <ShoppingLink planId={plan.id} />
+        <ShoppingLink planId={plan.id} onReady={onReady} />
       )}
     </section>
   );
@@ -135,10 +151,13 @@ function PlanHeader({ plan, busy, onConfirm }: { plan: MealPlanResponse; busy: b
  * The list is built asynchronously after confirmation (ADR-9): right after it there is none yet,
  * so the page polls until it appears (usually within a second) and then links to it.
  */
-function ShoppingLink({ planId }: { planId: string }) {
+function ShoppingLink({ planId, onReady }: { planId: string; onReady(planId: string): void }) {
   const { t } = useTranslation();
   const lists = usePolling(() => shoppingApi.list(planId), (result) => result.length > 0, [planId]);
   const list = lists.data?.[0];
+  useEffect(() => {
+    if (list?.mealPlanId === planId) onReady(planId);
+  }, [list, planId, onReady]);
   return (
     <div className="row">
       <span className="ok">{t('plans.confirmed')}</span>

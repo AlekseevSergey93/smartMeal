@@ -3,6 +3,18 @@ import type { Resources } from './en';
 // Typed by the EN resources: a missing or extra key fails the type check.
 const ru: Resources = {
   app: { name: 'SmartMeal' },
+  consent: {
+    settings: 'Настройки cookies',
+    title: 'Cookies для статистики',
+    text: 'С вашего разрешения Google Analytics использует cookies, чтобы мы понимали, как люди выбирают рецепты, регистрируются и планируют питание. Содержимое меню и списков покупок остаётся в SmartMeal.',
+    choice: 'Сайт работает при любом выборе. Изменить решение можно в настройках cookies.',
+    enabled: 'Сейчас статистика включена.',
+    disabled: 'Сейчас статистика выключена.',
+    accept: 'Разрешить статистику',
+    decline: 'Отклонить статистику',
+    privacy: 'Конфиденциальность',
+    google: 'Как Google использует данные',
+  },
   nav: {
     catalog: 'Рецепты',
     plans: 'Меню',
@@ -18,6 +30,7 @@ const ru: Resources = {
     save: 'Сохранить',
     saved: 'Сохранено',
     cancel: 'Отмена',
+    close: 'Закрыть',
     back: 'Назад',
     next: 'Вперёд',
     prev: 'Назад',

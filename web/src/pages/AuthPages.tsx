@@ -1,5 +1,5 @@
-import { connect, event } from '../publication/measurement';
-import { useEffect, useState, type FormEvent } from 'react';
+import { event } from '../publication/measurement';
+import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
@@ -7,7 +7,6 @@ import { useAuth } from '../auth/AuthContext';
 import { ErrorBox } from '../components/ui';
 
 function AuthForm({ mode }: { mode: 'login' | 'register' }) {
-  useEffect(() => { if (mode === 'register') void connect(false); }, [mode]);
   const { t } = useTranslation();
   const { login, register, sessionExpired } = useAuth();
   const navigate = useNavigate();

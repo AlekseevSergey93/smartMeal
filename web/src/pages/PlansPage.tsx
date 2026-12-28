@@ -8,6 +8,7 @@ import { Async, ChipToggle, ErrorBox } from '../components/ui';
 import { formatDate, today } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 import { MacroInputs } from './ProfilePage';
+import { event } from '../publication/measurement';
 
 const PERIODS = [1, 3, 7];
 
@@ -92,6 +93,7 @@ function GenerateForm() {
     };
     try {
       const plan = await planApi.generate(request);
+      event('generate_meal_plan');
       navigate(`/plans/${plan.id}`);
     } catch (err) {
       setError(err);

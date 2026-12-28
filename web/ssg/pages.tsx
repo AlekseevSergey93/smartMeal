@@ -5,6 +5,7 @@ import { IngredientList, amount } from '../src/components/IngredientList';
 import { MacroLine } from '../src/components/ui';
 import { PhotoCredit } from '../src/components/PhotoCredit';
 import i18n from '../src/i18n';
+import { PrivacyPolicy, privacyStyle } from './privacy';
 
 export type Card = Pick<RecipeDetails, 'id' | 'title' | 'imageUrl' | 'photoCredit' | 'category' | 'cuisine'> & {
   lang: Locale;
@@ -15,6 +16,7 @@ type Page = {
   title: string;
   description: string;
   alternates?: string[];
+  privacy?: boolean;
   recipe?: RecipeDetails;
   children: ReactNode;
 };
@@ -38,7 +40,7 @@ export function schema(r: RecipeDetails, origin: string, description: string) {
 }
 
 export function renderPage(page: Page, origin: string, script: string, css: string[]) {
-  const { path, title, description, alternates = [], recipe: r, children } = page;
+  const { path, title, description, alternates = [], privacy, recipe: r, children } = page;
   const lang = i18n.language;
   const ru = lang === 'ru';
   const url = origin + path;
@@ -60,27 +62,34 @@ export function renderPage(page: Page, origin: string, script: string, css: stri
       {r && <script type="application/ld+json" dangerouslySetInnerHTML={{
         __html: JSON.stringify(schema(r, origin, description)).replaceAll('<', '\\u003c'),
       }} />}
-      {css.map(file => <link key={file} rel="stylesheet" href={'/' + file} />)}
-      <script type="module" src={'/' + script} />
+      {privacy ? <>
+        <meta httpEquiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+        <style>{privacyStyle}</style>
+      </> : <>
+        {css.map(file => <link key={file} rel="stylesheet" href={'/' + file} />)}
+        <script type="module" src={'/' + script} />
+      </>}
     </head>
     <body>
       <header className="topbar">
-        <a className="brand" href={'/' + lang + '/recipes'}>SmartMeal</a>
-        <nav>
+        <a className="brand" href={privacy ? '/' : '/' + lang + '/recipes'}>SmartMeal</a>
+        {!privacy && <nav>
           <a href={'/' + lang + '/recipes'}>{t('nav.catalog')}</a>
           <a href="/recipes" data-search="">{t('common.search')}</a>
           <a href="/plans" data-plan="">{t('nav.plans')}</a>
           <a href="/register">{t('nav.register')}</a>
-        </nav>
+        </nav>}
         <div className="topbar-end">{alternates.map(href =>
-          <a key={href} aria-current={href === path ? 'page' : undefined} href={href}>{href.split('/')[1].toUpperCase()}</a>)}</div>
+          <a key={href} aria-current={href === path ? 'page' : undefined} href={href}>
+            {privacy ? (href.startsWith('/ru/') ? 'Русский' : 'English') : href.split('/')[1].toUpperCase()}
+          </a>)}</div>
       </header>
       <main className="stack publication">{children}</main>
-      <footer className="topbar">
+      {!privacy && <footer className="topbar">
         <a href={'/' + lang + '/about'}>{ru ? 'О проекте и контакты' : 'About & contact'}</a>
         <a href={'/' + lang + '/privacy'}>{ru ? 'Конфиденциальность' : 'Privacy'}</a>
-        <button type="button" className="link" hidden id="consent">{ru ? 'Настроить cookies' : 'Cookie settings'}</button>
-      </footer>
+        <div id="consent" />
+      </footer>}
     </body>
   </html>);
 }
@@ -157,21 +166,22 @@ export function recipePage(r: RecipeDetails, path: string, alternates: string[],
 
 export function infoPage(lang: Locale, type: 'privacy' | 'about', email: string, alternates: string[]): Page {
   const ru = lang === 'ru';
-  const privacy = type === 'privacy';
-  const title = privacy ? (ru ? 'Конфиденциальность' : 'Privacy') : (ru ? 'О SmartMeal' : 'About SmartMeal');
-  const description = privacy
-    ? (ru ? 'Как SmartMeal обрабатывает данные посетителей каталога.' : 'How SmartMeal handles visitor data in the recipe catalogue.')
-    : (ru ? 'Подберите рецепт, пересчитайте порции и составьте меню на неделю.' : 'Find recipes, adjust portions and plan meals for your week.');
-  return { path: '/' + lang + '/' + type, title, description, alternates, children: <section className="card stack">
+  const path = '/' + lang + '/' + type;
+  if (type === 'privacy') {
+    const title = ru ? 'Политика конфиденциальности' : 'Privacy policy';
+    const description = ru ? 'Как SmartMeal обрабатывает данные и использует файлы cookie.'
+      : 'How SmartMeal handles your data and uses cookies.';
+    return { path, title, description, alternates, privacy: true, children: <article>
+      <h1>{title}</h1>
+      <PrivacyPolicy lang={lang} email={email} />
+    </article> };
+  }
+  const title = ru ? 'О SmartMeal' : 'About SmartMeal';
+  const description = ru ? 'Подберите рецепт, пересчитайте порции и составьте меню на неделю.' : 'Find recipes, adjust portions and plan meals for your week.';
+  return { path, title, description, alternates, children: <section className="card stack">
     <h1>{title}</h1><p>{description}</p>
-    {privacy ? <>
-      <p>{ru ? 'Для показа страниц сервер получает IP-адрес и сведения о браузере. Язык приложения хранится в браузере. Для чтения рецептов аккаунт не нужен.'
-        : 'Our server receives your IP address and browser information to deliver pages. Your browser stores the app language. Reading recipes requires no account.'}</p>
-      <p>{ru ? 'Если включены дополнительные сервисы, Cookiebot сохраняет ваш выбор. С согласия на статистику Google Analytics получает сведения о просмотрах, регионе, устройстве, изменении порций, переходах в меню и регистрации. При согласии на рекламу Google AdSense может использовать cookies и идентификаторы для показа и измерения рекламы. Изменить выбор можно внизу страницы.'
-        : 'When optional services are enabled, Cookiebot records your choices. With statistics consent, Google Analytics receives page views, region, device, serving changes, planner visits and sign-ups. With marketing consent, Google AdSense may use cookies and identifiers to serve and measure ads. Change your choices in the footer.'}</p>
-      <a href="https://policies.google.com/technologies/partner-sites">{ru ? 'Как Google использует данные' : 'How Google uses data'}</a>
-    </> : <p>{ru ? 'SmartMeal объединяет рецепты с расчётом пищевой ценности на порцию и планированием питания. Значения приблизительные. Проверяйте состав продуктов и аллергены перед приготовлением.'
-      : 'SmartMeal combines recipes, estimated nutrition per serving and meal planning. Check ingredients and allergens before cooking.'}</p>}
+    <p>{ru ? 'SmartMeal объединяет рецепты с расчётом пищевой ценности на порцию и планированием питания. Значения приблизительные. Проверяйте состав продуктов и аллергены перед приготовлением.'
+      : 'SmartMeal combines recipes, estimated nutrition per serving and meal planning. Check ingredients and allergens before cooking.'}</p>
     <a href={'mailto:' + email}>{email}</a>
   </section> };
 }

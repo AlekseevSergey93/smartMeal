@@ -2,11 +2,14 @@ import { createRoot } from 'react-dom/client';
 import type { RecipeIngredientView } from '../api/types';
 import { IngredientList } from '../components/IngredientList';
 import i18n from '../i18n';
-import { connect, event } from './measurement';
+import { event, publishedPage } from './measurement';
+import { ConsentControls } from './ConsentControls';
 
 const lang = document.documentElement.lang;
 void i18n.changeLanguage(lang);
-void connect(true);
+publishedPage();
+const controls = document.getElementById('consent');
+if (controls) createRoot(controls).render(<ConsentControls />);
 for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-plan], [data-search], a[href="/register"]')) {
   link.addEventListener('click', () => {
     try { localStorage.setItem('smartmeal.language', lang); } catch { /* storage disabled */ }
