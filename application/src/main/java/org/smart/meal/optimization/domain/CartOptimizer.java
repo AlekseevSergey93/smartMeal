@@ -2,6 +2,8 @@ package org.smart.meal.optimization.domain;
 
 import com.google.ortools.Loader;
 import org.smart.meal.identity.UserPlanningProfile;
+import org.smart.meal.optimization.domain.CartPlan.Availability;
+import org.smart.meal.optimization.domain.CartPlan.Availability.Reason;
 import org.smart.meal.pricing.PurchaseStore;
 import org.smart.meal.pricing.StoreOffer;
 import org.smart.meal.pricing.StoreOffers;
@@ -12,7 +14,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -22,12 +23,7 @@ import java.util.stream.Collectors;
 
 /** Single-store comparisons and constrained multi-store purchases (ADR-6). */
 public final class CartOptimizer {
-    public static final int MAX_OPTIONS = 3;
     private static final Duration SEARCH_BUDGET = Duration.ofMillis(700);
-
-    private static final Comparator<CartOption> CHEAPEST = Comparator.comparing(CartOption::total)
-            .thenComparing(o -> o.stores().size())
-            .thenComparing(o -> o.stores().stream().map(s -> s.store().code()).collect(Collectors.joining(",")));
 
     static {
         Loader.loadNativeLibraries();
@@ -48,16 +44,49 @@ public final class CartOptimizer {
         }
         Objects.requireNonNull(visitPenalty, "visitPenalty");
         long deadline = System.nanoTime() + budget.toNanos();
+        Map<UUID, Availability> availability = new HashMap<>();
+        List<StoreCart> stores = prepare(items, offers, visitPenalty, availability);
+        if (stores.isEmpty()) {
+            return new CartPlan(List.of(), List.of(), List.copyOf(items), availability, false);
+        }
 
-        // One cheapest pack selection per item and store. Keep the IDs before filtering by minimum
-        // order so an unreachable minimum cannot turn an incomplete cart into a full one.
+        StoreSetSearch main = new StoreSetSearch(stores, maxStores, visitPenalty, deadline);
+        Set<UUID> baseline = main.singleStoreItems();
+        boolean limited = main.scan();
+
+        // Dropping items from an existing split can break minimum orders and free delivery.
+        // Price exactly the single-store list again, including its own feasible stores and fees.
+        StoreSetSearch comparison = null;
+        if (maxStores > 1 && stores.stream().flatMap(s -> s.lines().stream())
+                .anyMatch(l -> !baseline.contains(l.item().itemId()))) {
+            List<StoreCart> subset = stores.stream().map(store -> StoreCart.of(store.store(), store.lines().stream()
+                            .filter(l -> baseline.contains(l.item().itemId())).toList(), visitPenalty))
+                    .filter(s -> !s.lines().isEmpty() && s.meetsMinimum()).toList();
+            comparison = new StoreSetSearch(subset, maxStores, visitPenalty, deadline);
+            limited |= comparison.scan();
+        }
+        // Both searches have usable results before the first potentially expensive CP-SAT call.
+        limited |= main.refine();
+        if (comparison != null) {
+            limited |= comparison.refine();
+        }
+
+        List<CartOption> options = main.options();
+        List<CartOption> sameItems = comparison != null && options.stream().anyMatch(o -> o.savings() == null)
+                ? comparison.options() : List.of();
+        return new CartPlan(options, sameItems, options.getFirst().missingFrom(items), availability, limited);
+    }
+
+    private static List<StoreCart> prepare(List<PurchaseItem> items, StoreOffers offers, BigDecimal visitPenalty,
+                                           Map<UUID, Availability> availability) {
         Map<UUID, Map<UUID, List<StoreOffer>>> byStore = new HashMap<>();
         for (StoreOffer offer : offers.offers()) {
             byStore.computeIfAbsent(offer.storeId(), id -> new HashMap<>())
                     .computeIfAbsent(offer.ingredientId(), id -> new ArrayList<>()).add(offer);
         }
-        Set<UUID> buyable = new HashSet<>();
         List<StoreCart> stores = new ArrayList<>();
+        Map<UUID, List<String>> eligible = new HashMap<>();
+        Map<UUID, List<String>> belowMinimum = new HashMap<>();
         for (PurchaseStore store : offers.stores().stream().sorted(Comparator.comparing(PurchaseStore::code)).toList()) {
             Map<UUID, List<StoreOffer>> products = byStore.get(store.id());
             if (products == null) {
@@ -67,125 +96,104 @@ public final class CartOptimizer {
             for (PurchaseItem item : items) {
                 List<StoreOffer> choices = products.get(item.ingredientId());
                 if (choices != null) {
-                    PackSelector.cheapest(item, choices).ifPresent(line -> {
-                        buyable.add(item.itemId());
-                        lines.add(line);
-                    });
+                    PackSelector.cheapest(item, choices).ifPresentOrElse(lines::add, () ->
+                            availability.put(item.itemId(), new Availability(Reason.UNKNOWN_PACK, List.of())));
                 }
             }
             if (!lines.isEmpty()) {
                 StoreCart cart = StoreCart.of(store, lines, visitPenalty);
-                if (!store.online() || store.minOrder() == null || cart.goods().compareTo(store.minOrder()) >= 0) {
+                boolean feasible = cart.meetsMinimum();
+                if (feasible) {
                     stores.add(cart);
+                }
+                for (CartLine line : lines) {
+                    (feasible ? eligible : belowMinimum).computeIfAbsent(line.item().itemId(), id -> new ArrayList<>())
+                            .add(store.name());
                 }
             }
         }
-
-        // A single-store comparison is independent of the time spent searching for splits.
-        Candidates candidates = new Candidates(buyable.size());
-        for (StoreCart store : stores) {
-            candidates.add(CartOption.of(List.of(store)));
+        for (PurchaseItem item : items) {
+            UUID id = item.itemId();
+            if (eligible.containsKey(id)) {
+                availability.put(id, new Availability(Reason.OTHER_STORES, List.copyOf(eligible.get(id))));
+            } else if (belowMinimum.containsKey(id)) {
+                availability.put(id, new Availability(Reason.MINIMUM_ORDER, List.copyOf(belowMinimum.get(id))));
+            } else {
+                availability.putIfAbsent(id, new Availability(
+                        item.ingredientId() == null ? Reason.UNMATCHED : Reason.NO_OFFER, List.of()));
+            }
         }
-        candidates.finishSingles();
-        int limit = Math.min(maxStores, Math.min(stores.size(), buyable.size()));
-        boolean limited = limit >= 2 && new StoreSetSearch(stores, limit, visitPenalty, candidates, deadline).run();
-
-        if (candidates.covered < buyable.size() && !candidates.best.isEmpty()) {
-            CartOption partial = candidates.best.getFirst();
-            Set<UUID> included = partial.stores().stream().flatMap(store -> store.lines().stream())
-                    .map(line -> line.item().itemId()).collect(Collectors.toSet());
-            return new CartPlan(List.of(partial), missing(items, included), limited);
-        }
-        return new CartPlan(candidates.withSavings(), missing(items, buyable), limited);
-    }
-
-    private static List<PurchaseItem> missing(List<PurchaseItem> items, Set<UUID> included) {
-        return items.stream().filter(item -> !included.contains(item.itemId())).toList();
+        return stores;
     }
 
     static long cents(BigDecimal amount) {
         return amount.movePointRight(2).longValueExact();
     }
 
-    /** At most three full options (one reserved for the baseline), or one partial option. */
+    /** Winner for each upper bound. A four-store cart must never displace a two-store winner at limit two. */
     static final class Candidates {
-        private final int required;
-        private final List<CartOption> best = new ArrayList<>();
-        private CartOption baseline;
-        private int covered;
-        private long ceiling = Long.MAX_VALUE;
+        private final CartOption[] best;
+        private final int[] covered;
+        private final long[] costs;
 
-        Candidates(int required) {
-            this.required = required;
-        }
-
-        void finishSingles() {
-            if (!best.isEmpty() && covered == required) {
-                baseline = best.getFirst();
-                ceiling = cents(baseline.total()) - 1;
+        Candidates(List<StoreCart> stores, int limit) {
+            best = new CartOption[limit + 1];
+            covered = new int[best.length];
+            costs = new long[best.length];
+            for (StoreCart store : stores) {
+                add(CartOption.of(List.of(store)));
             }
         }
 
-        boolean competitive(int count, long cost) {
-            return count > covered || count == covered && cost <= ceiling;
+        Set<UUID> singleStoreItems() {
+            return best[1].itemIds();
         }
 
-        boolean covers(int count) {
-            return covered >= count;
+        boolean competitive(int size, int count, long cost) {
+            // At identical coverage and price, a smaller set always wins. Two sets
+            // of the same size can still be distinguished by their store codes.
+            return count > covered[size] || count == covered[size] &&
+                    (cost < costs[size] || cost == costs[size] && best[size].stores().size() == size);
+        }
+
+        boolean covers(int size, int count) {
+            return covered[size] >= count;
         }
 
         void add(CartOption option) {
+            int size = option.stores().size();
             int count = option.stores().stream().mapToInt(store -> store.lines().size()).sum();
-            if (!competitive(count, cents(option.total()))) {
-                return;
-            }
-            if (count > covered) {
-                covered = count;
-                best.clear();
-                ceiling = Long.MAX_VALUE;
-            }
-            // CP-SAT may improve a previously found allocation for the same stores.
-            for (int i = 0; i < best.size(); i++) {
-                CartOption previous = best.get(i);
-                if (sameStores(previous, option)) {
-                    if (previous.total().compareTo(option.total()) <= 0) {
-                        return;
-                    }
-                    best.remove(i);
+            long cost = cents(option.total());
+            for (int limit = size; limit < best.length; limit++) {
+                if (count < covered[limit] || count == covered[limit] &&
+                        (cost > costs[limit] || cost == costs[limit] && tieBreak(option, best[limit]) >= 0)) {
                     break;
                 }
-            }
-            best.add(option);
-            best.sort(CHEAPEST);
-            int capacity = count < required ? 1 : MAX_OPTIONS;
-            if (best.size() > capacity) {
-                // Splits must be cheaper than baseline, which always keeps its place.
-                int last = best.size() - 1;
-                best.remove(best.getLast() == baseline ? last - 1 : last);
-            }
-            if (baseline != null) {
-                ceiling = Math.min(cents(baseline.total()) - 1,
-                        best.size() == MAX_OPTIONS ? cents(best.get(MAX_OPTIONS - 2).total()) : Long.MAX_VALUE);
-            } else if (best.size() == capacity) {
-                ceiling = cents(best.getLast().total());
+                covered[limit] = count;
+                costs[limit] = cost;
+                best[limit] = option;
             }
         }
 
-        private boolean sameStores(CartOption a, CartOption b) {
-            if (a.stores().size() != b.stores().size()) {
-                return false;
-            }
-            for (int i = 0; i < a.stores().size(); i++) {
-                if (!a.stores().get(i).store().id().equals(b.stores().get(i).store().id())) {
-                    return false;
+        private static int tieBreak(CartOption a, CartOption b) {
+            int size = Integer.compare(a.stores().size(), b.stores().size());
+            return size != 0 ? size : codes(a).compareTo(codes(b));
+        }
+
+        private static String codes(CartOption option) {
+            return option.stores().stream().map(s -> s.store().code()).collect(Collectors.joining(","));
+        }
+
+        List<CartOption> options(Set<UUID> baseline) {
+            List<CartOption> options = new ArrayList<>();
+            for (int i = best.length - 1; i > 0; i--) {
+                CartOption option = best[i];
+                if (option != best[i - 1]) {
+                    BigDecimal savings = baseline.equals(option.itemIds()) ? best[1].total().subtract(option.total()) : null;
+                    options.add(new CartOption(option.stores(), option.goods(), option.storeCosts(), option.total(), savings));
                 }
             }
-            return true;
-        }
-
-        List<CartOption> withSavings() {
-            return best.stream().map(o -> new CartOption(o.stores(), o.goods(), o.storeCosts(), o.total(),
-                    baseline == null ? null : baseline.total().subtract(o.total()))).toList();
+            return List.copyOf(options);
         }
     }
 }

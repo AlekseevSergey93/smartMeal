@@ -17,6 +17,10 @@ public record StoreCart(PurchaseStore store, List<CartLine> lines, BigDecimal go
         lines = List.copyOf(lines);
     }
 
+    boolean meetsMinimum() {
+        return !store.online() || store.minOrder() == null || goods.compareTo(store.minOrder()) >= 0;
+    }
+
     static StoreCart of(PurchaseStore store, List<CartLine> lines, BigDecimal visitPenalty) {
         BigDecimal goods = lines.stream().map(CartLine::cost).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);

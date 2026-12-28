@@ -153,9 +153,19 @@ span.chip { border: 1px solid var(--border); }
 .items li:last-child { border-bottom: none; }
 .items li > span:last-of-type { white-space: nowrap; }
 .items li.excluded > label span { text-decoration: line-through; color: var(--muted); }
-.cart-option { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
-.cart-option summary { cursor: pointer; }
-.store { margin-top: 10px; }
+.cart-choices { display: grid; gap: 8px; }
+.cart-option {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 12px; align-items: baseline;
+  padding: 12px 14px; text-align: left; border-color: var(--border);
+}
+.cart-option[aria-pressed="true"], button.cart-option[aria-pressed="true"]:enabled:hover {
+  background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 3px 0 var(--accent);
+}
+.cart-option small { display: block; }
+.cart-price { text-align: right; }
+.cart-stores { grid-column: 1 / -1; }
+.cart-missing { padding-left: 18px; margin: 8px 0 0; }
+.cart-missing li + li { margin-top: 6px; }
 
 @media (prefers-reduced-motion: no-preference) {
   a, button, .recipe-card { transition: color 150ms, background-color 150ms, border-color 150ms; }
@@ -177,6 +187,8 @@ span.chip { border: 1px solid var(--border); }
 @media (max-width: 720px) {
   .recipe-head { grid-template-columns: minmax(0, 1fr); }
   main > .stack { gap: 18px; }
+  .cart-option { grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px; }
+  .cart-price { grid-area: 1 / 2 / 3; }
   .store .items li { flex-wrap: wrap; gap: 6px 12px; }
   .store .items .grow { flex-basis: 100%; }
 }

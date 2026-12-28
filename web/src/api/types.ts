@@ -301,12 +301,21 @@ export interface StoreCartResponse {
   lines: CartLineResponse[];
 }
 
+export interface MissingItemResponse {
+  shoppingItemId: string;
+  name: string;
+  grams: number | null;
+  reason: 'UNMATCHED' | 'NO_OFFER' | 'UNKNOWN_PACK' | 'MINIMUM_ORDER' | 'OTHER_STORES';
+  stores: string[];
+}
+
 export interface CartOptionResponse {
   total: number;
   goods: number;
   storeCosts: number;
   savings: number | null;
   stores: StoreCartResponse[];
+  missing: MissingItemResponse[];
 }
 
 export interface CartOptionsResponse {
@@ -314,7 +323,8 @@ export interface CartOptionsResponse {
   maxStores: number;
   searchLimited: boolean;
   options: CartOptionResponse[];
-  missing: { shoppingItemId: string; name: string }[];
+  comparison: CartOptionResponse[];
+  missing: MissingItemResponse[];
 }
 
 // pricing (admin moderation)

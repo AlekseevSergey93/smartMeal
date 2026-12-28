@@ -41,11 +41,42 @@ class CartOptimizerTest {
 
         assertThat(plan.searchLimited()).isFalse();
         assertThat(plan.missing()).isEmpty();
-        assertThat(plan.options()).singleElement().satisfies(option -> {
+        assertThat(plan.options()).hasSize(2).first().satisfies(option -> {
             assertThat(option.total()).isEqualByComparingTo("17.00");
             assertThat(option.savings()).isNull();
             assertThat(option.stores().getFirst().goods()).isEqualByComparingTo("10.00");
         });
+    }
+
+    @Test
+    void firstPassAlreadyCoversTheListWhenCheapSharedItemsCanFillShortOrders() {
+        PurchaseStore small = online("A", "0", null, "10.00");
+        PurchaseStore produce = online("C", "0", null, "12.00");
+        UUID milk = UUID.randomUUID();
+        UUID mint = UUID.randomUUID();
+        PurchaseItem meat = item(chicken, "100");
+        PurchaseItem grain = item(rice, "100");
+        PurchaseItem drink = item(milk, "100");
+        PurchaseItem herb = item(mint, "100");
+        // Buying rice and milk from B leaves both other orders short.
+        var stores = List.of(
+                cart(small, line(small, meat, "6"), line(small, grain, "4")),
+                cart(b, line(b, grain, "3"), line(b, drink, "2"), line(b, item(spice, "100"), "1")),
+                cart(produce, line(produce, herb, "9"), line(produce, drink, "3")));
+        var search = new StoreSetSearch(stores, 3, BigDecimal.ZERO, Long.MAX_VALUE);
+        assertThat(search.scan()).isFalse();
+        // Inspect the result before any CP-SAT call.
+        assertThat(search.options()).extracting(o -> o.stores().size()).containsExactly(3, 2, 1);
+        assertThat(search.options().getFirst().stores()).extracting(s -> s.goods().toPlainString())
+                .containsExactly("10.00", "1.00", "12.00");
+    }
+
+    private static StoreCart cart(PurchaseStore store, CartLine... lines) {
+        return StoreCart.of(store, List.of(lines), BigDecimal.ZERO);
+    }
+
+    private static CartLine line(PurchaseStore store, PurchaseItem item, String price) {
+        return PackSelector.line(item, offer(store, item.ingredientId(), "100", price)).orElseThrow();
     }
 
     @Test
@@ -58,7 +89,7 @@ class CartOptimizerTest {
 
         CartPlan plan = CartOptimizer.optimize(items, offers, 2, BigDecimal.ZERO);
 
-        assertThat(plan.options()).singleElement().satisfies(option -> {
+        assertThat(plan.options()).hasSize(2).first().satisfies(option -> {
             assertThat(option.total()).isEqualByComparingTo("17");
             assertThat(option.storeCosts()).isEqualByComparingTo("0");
         });
@@ -84,7 +115,7 @@ class CartOptimizerTest {
                 offer(sklavenitis, spice, "100", "63"), offer(fresh, spice, "100", "53")));
         StoreOffers input = new StoreOffers(List.of(metro, sklavenitis, fresh), offers);
         CartPlan singles = CartOptimizer.optimize(items, input, 1, BigDecimal.ZERO);
-        assertThat(singles.options()).extracting(o -> o.total().toPlainString()).containsExactly("200.00", "205.00");
+        assertThat(singles.options()).extracting(o -> o.total().toPlainString()).containsExactly("200.00");
 
         CartPlan plan = CartOptimizer.optimize(items, input, 5, BigDecimal.ZERO);
         assertThat(plan.missing()).isEmpty();
@@ -110,7 +141,8 @@ class CartOptimizerTest {
         }
 
         CartPlan plan = CartOptimizer.optimize(items, new StoreOffers(stores, offers), 5, BigDecimal.ZERO);
-        assertThat(plan.options()).singleElement().satisfies(option -> {
+        assertThat(plan.options()).extracting(o -> o.stores().size()).containsExactly(5, 4, 3, 2, 1);
+        assertThat(plan.options()).first().satisfies(option -> {
             assertThat(option.stores()).hasSize(5);
             assertThat(option.total()).isEqualByComparingTo("15");
             assertThat(option.savings()).isNull();
@@ -149,9 +181,7 @@ class CartOptimizerTest {
 
         // A+B: 12.00 + 1.50 + 6 = 19.50 is dearer than B: 14.00 + 3 = 17.00; A: 19.50 + 3 = 22.50
         assertThat(plan.options()).extracting(o -> stores(o).toString(), o -> o.total().toPlainString())
-                .containsExactly(
-                        tuple("[B]", "17.00"),
-                        tuple("[A]", "22.50"));
+                .containsExactly(tuple("[B]", "17.00"));
 
         // cheaper by two stores: chicken in B, rice in A
         StoreOffers twoStores = new StoreOffers(List.of(a, b), List.of(
@@ -160,7 +190,7 @@ class CartOptimizerTest {
         plan = CartOptimizer.optimize(items, twoStores, 2, PENALTY);
 
         // A+B: 12.00 + 6.00 + 6 = 24.00 is not cheaper than B alone: 12.00 + 9.00 + 3 = 24.00
-        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[B]", "[A]");
+        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[B]");
 
         StoreOffers bigSavings = new StoreOffers(List.of(a, b), List.of(
                 offer(a, chicken, "1000", "12.00"), offer(a, rice, "500", "2.00"),
@@ -174,8 +204,8 @@ class CartOptimizerTest {
         assertThat(best.savings()).isEqualByComparingTo("4.00");
         assertThat(best.stores().get(0).lines()).extracting(l -> l.item().ingredientId()).containsExactly(rice);
         assertThat(best.stores().get(1).lines()).extracting(l -> l.item().ingredientId()).containsExactly(chicken);
-        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[A, B]", "[B]", "[A]");
-        assertThat(plan.options().get(2).savings()).isEqualByComparingTo("-5.00");
+        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[A, B]", "[B]");
+        assertThat(plan.options().getLast().savings()).isEqualByComparingTo("0");
     }
 
     @Test
@@ -188,7 +218,7 @@ class CartOptimizerTest {
         CartPlan plan = CartOptimizer.optimize(items, offers, 1, PENALTY);
 
         assertThat(plan.options()).allMatch(CartOption::singleStore);
-        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[B]", "[A]");
+        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[B]");
         assertThatThrownBy(() -> CartOptimizer.optimize(items, offers, 0, PENALTY))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> CartOptimizer.optimize(items, offers, 6, PENALTY))
@@ -196,7 +226,7 @@ class CartOptimizerTest {
     }
 
     @Test
-    void atMostThreeOptionsAlwaysWithTheBestSingleStore() {
+    void keepsOneWinnerPerLimitBreakingTiesByCode() {
         PurchaseStore c = offline("C");
         UUID oil = UUID.randomUUID();
         List<PurchaseItem> items = List.of(item(chicken, "1000"), item(rice, "1000"), item(oil, "1000"));
@@ -209,7 +239,6 @@ class CartOptimizerTest {
         CartPlan plan = CartOptimizer.optimize(items, offers, 3, PENALTY);
 
         // A+B+C: 15 + 9 = 24; pairs: 30 + 6 = 36 (three of them); single stores: 45 + 3 = 48 (A first by code).
-        // The third place goes to the best single store instead of the third pair.
         assertThat(plan.options()).extracting(o -> stores(o).toString(), o -> o.total().toPlainString())
                 .containsExactly(
                         tuple("[A, B, C]", "24.00"),
@@ -257,7 +286,11 @@ class CartOptimizerTest {
         CartPlan nothing = CartOptimizer.optimize(items,
                 new StoreOffers(List.of(online), offers.offers().subList(2, 4)), 2, PENALTY);
         assertThat(nothing.options()).isEmpty();
-        assertThat(nothing.missing()).isEmpty();
+        assertThat(nothing.missing()).containsExactlyElementsOf(items);
+        assertThat(nothing.availability().values()).allSatisfy(a -> {
+            assertThat(a.reason()).isEqualTo(CartPlan.Availability.Reason.MINIMUM_ORDER);
+            assertThat(a.stores()).containsExactly("WEB");
+        });
     }
 
     @Test
@@ -268,12 +301,12 @@ class CartOptimizerTest {
 
         CartPlan plan = CartOptimizer.optimize(items, offers, 2, PENALTY);
 
-        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[A, B]");
+        assertThat(plan.options()).extracting(o -> stores(o).toString()).containsExactly("[A, B]", "[B]");
         assertThat(plan.options().get(0).savings()).as("no single store sells everything").isNull();
         CartPlan partial = CartOptimizer.optimize(items, offers, 1, PENALTY);
         assertThat(partial.options()).singleElement().satisfies(option -> {
             assertThat(stores(option)).containsExactly("B");
-            assertThat(option.savings()).isNull();
+            assertThat(option.savings()).isEqualByComparingTo("0");
         });
         assertThat(partial.missing()).containsExactly(items.getFirst());
     }
@@ -292,7 +325,7 @@ class CartOptimizerTest {
         assertThat(plan.options()).singleElement().satisfies(option -> {
             assertThat(stores(option)).containsExactly("A");
             assertThat(option.total()).isEqualByComparingTo("13");
-            assertThat(option.savings()).isNull();
+            assertThat(option.savings()).isEqualByComparingTo("0");
         });
         assertThat(plan.missing()).containsExactly(items.getLast());
     }
@@ -313,6 +346,71 @@ class CartOptimizerTest {
         CartPlan empty = CartOptimizer.optimize(List.of(unmatched), offers, 2, PENALTY);
         assertThat(empty.options()).isEmpty();
         assertThat(empty.missing()).containsExactly(unmatched);
+        assertThat(empty.availability().get(unmatched.itemId()).reason())
+                .isEqualTo(CartPlan.Availability.Reason.UNMATCHED);
+
+        StoreOffer loose = new StoreOffer(UUID.randomUUID(), a.id(), spice, "Loose spice", null, PENALTY, null);
+        CartPlan unknown = CartOptimizer.optimize(List.of(notSold), new StoreOffers(List.of(a), List.of(loose)), 2, PENALTY);
+        assertThat(unknown.availability().get(notSold.itemId()).reason())
+                .isEqualTo(CartPlan.Availability.Reason.UNKNOWN_PACK);
+    }
+
+    @Test
+    void repricesTheSameSubsetWithoutCountingMissingItemsAsSavings() {
+        PurchaseStore c = offline("C");
+        UUID unavailable = UUID.randomUUID();
+        List<PurchaseItem> items = List.of(item(chicken, "100"), item(rice, "100"),
+                item(spice, "10"), item(unavailable, "15"));
+        StoreOffers offers = new StoreOffers(List.of(a, b, c), List.of(
+                offer(a, chicken, "100", "8"), offer(a, rice, "100", "2"),
+                offer(b, chicken, "100", "4"), offer(c, spice, "10", "1")));
+
+        CartPlan plan = CartOptimizer.optimize(items, offers, 4, BigDecimal.ZERO);
+        assertThat(plan.options()).extracting(o -> stores(o).toString(), o -> o.total().toPlainString())
+                .containsExactly(tuple("[A, B, C]", "7.00"), tuple("[A, C]", "11.00"), tuple("[A]", "10.00"));
+        assertThat(plan.options().getFirst().savings()).isNull();
+        assertThat(plan.missing()).containsExactly(items.getLast());
+        assertThat(plan.comparison()).extracting(o -> stores(o).toString(), o -> o.total().toPlainString(),
+                        o -> o.savings().toPlainString())
+                .containsExactly(tuple("[A, B]", "6.00", "4.00"), tuple("[A]", "10.00", "0.00"));
+        assertThat(plan.comparison()).allSatisfy(o ->
+                assertThat(o.missingFrom(items)).containsExactly(items.get(2), items.get(3)));
+        assertThat(plan.availability().get(items.get(2).itemId()).stores()).containsExactly("C");
+        assertThat(plan.availability().get(items.getLast().itemId()).reason())
+                .isEqualTo(CartPlan.Availability.Reason.NO_OFFER);
+    }
+
+    @Test
+    void comparisonRechecksMinimumOrdersAfterRemovingTheExtraItem() {
+        PurchaseStore online = online("B", "0", null, "8");
+        List<PurchaseItem> items = List.of(item(chicken, "100"), item(rice, "100"), item(spice, "10"));
+        StoreOffers offers = new StoreOffers(List.of(a, online), List.of(
+                offer(a, chicken, "100", "8"), offer(a, rice, "100", "2"),
+                offer(online, chicken, "100", "4"), offer(online, spice, "10", "7")));
+
+        CartPlan plan = CartOptimizer.optimize(items, offers, 2, BigDecimal.ZERO);
+
+        assertThat(plan.options().getFirst().total()).isEqualByComparingTo("13");
+        assertThat(plan.options().getFirst().savings()).isNull();
+        assertThat(plan.comparison()).containsExactly(plan.options().getLast());
+    }
+
+    @Test
+    void sameCountWithDifferentProductsCannotBeSubtracted() {
+        PurchaseStore web = online("WEB", "0", null, "30");
+        PurchaseStore left = online("LEFT", "0", null, "2");
+        PurchaseStore right = online("RIGHT", "0", null, "2");
+        UUID oil = UUID.randomUUID();
+        List<PurchaseItem> items = List.of(item(chicken, "100"), item(rice, "100"),
+                item(spice, "10"), item(oil, "100"));
+        // WEB requires all three of its lines. The split also buys three, replacing spice with oil.
+        StoreOffers offers = new StoreOffers(List.of(web, left, right), List.of(
+                offer(web, chicken, "100", "10"), offer(web, rice, "100", "10"), offer(web, spice, "10", "10"),
+                offer(left, chicken, "100", "1"), offer(left, oil, "100", "1"), offer(right, rice, "100", "2")));
+        CartPlan plan = CartOptimizer.optimize(items, offers, 2, BigDecimal.ZERO);
+        assertThat(stores(plan.options().getFirst())).containsExactly("LEFT", "RIGHT");
+        assertThat(plan.options().getFirst().savings()).isNull();
+        assertThat(plan.comparison()).containsExactly(plan.options().getLast());
     }
 
     @Test
@@ -369,7 +467,7 @@ class CartOptimizerTest {
         CartPlan plan = CartOptimizer.optimize(items, new StoreOffers(stores, offers), 5, PENALTY);
         long millis = (System.nanoTime() - started) / 1_000_000;
 
-        assertThat(plan.options()).isNotEmpty().hasSizeLessThanOrEqualTo(3);
+        assertThat(plan.options()).isNotEmpty().hasSizeLessThanOrEqualTo(5);
         assertThat(plan.options()).anyMatch(CartOption::singleStore);
         assertThat(millis).as("NFR-06: cart optimization ≤ 1 s").isLessThan(1000);
     }

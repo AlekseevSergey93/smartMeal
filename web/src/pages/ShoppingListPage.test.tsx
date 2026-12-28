@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ShoppingListPage } from './ShoppingListPage';
 import { mockFetch } from '../test/http';
-import type { ShoppingItemResponse, ShoppingListResponse } from '../api/types';
+import type {
+  CartOptionResponse, CartOptionsResponse, MissingItemResponse, ShoppingItemResponse, ShoppingListResponse,
+} from '../api/types';
 import { setLanguage } from '../i18n';
 
 const item = (id: string, name: string, include: boolean, staple = false): ShoppingItemResponse => ({
@@ -18,115 +20,130 @@ const list = (chickenIncluded: boolean): ShoppingListResponse => ({
   staples: [item('salt', 'Salt', false, true)],
 });
 
+const missing: MissingItemResponse = {
+  shoppingItemId: 'saffron', name: 'Saffron', grams: 2, reason: 'NO_OFFER', stores: [],
+};
+
+function option(entries: [string, string[], number][], savings: number | null,
+                omitted: MissingItemResponse[] = []): CartOptionResponse {
+  const total = entries.reduce((sum, [, , goods]) => sum + goods, 0);
+  return {
+    total, goods: total, storeCosts: 0, savings, missing: omitted,
+    stores: entries.map(([name, products, goods]) => ({
+      storeCode: name, storeName: name, online: true, feesExcluded: name.includes('Wolt'), goods, storeCost: 0,
+      lines: products.map(product => ({
+        shoppingItemId: product, itemName: product, grams: 100, productId: name + product,
+        productName: name + ' ' + product, packGrams: 100, packs: 1,
+        packPrice: goods / products.length, cost: goods / products.length, url: 'https://metro.example/p/1',
+      })),
+    })),
+  };
+}
+
+function show(cart: Partial<CartOptionsResponse>) {
+  const calls = mockFetch({
+    'GET /api/v1/shopping-lists/l1': list(true),
+    'PATCH /api/v1/shopping-lists/l1/items/chicken': list(false),
+    'GET /api/v1/shopping-lists/l1/cart-options': {
+      shoppingListId: 'l1', maxStores: 2, options: [], missing: [], comparison: [], searchLimited: false, ...cart,
+    },
+  });
+  render(
+    <MemoryRouter initialEntries={['/shopping/l1']}>
+      <Routes><Route path="/shopping/:id" element={<ShoppingListPage />} /></Routes>
+    </MemoryRouter>,
+  );
+  return calls;
+}
+
 beforeEach(() => setLanguage('en'));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ShoppingListPage', () => {
-  it('shows only positive savings alongside the split purchase in Russian', async () => {
+  it('shows the best price and groups limits that result in the same stores in Russian', async () => {
     await setLanguage('ru');
-    const store = (name: string, goods: number) => ({
-      storeCode: name, storeName: name, online: true, feesExcluded: false, goods, storeCost: 0, lines: [],
+    show({
+      maxStores: 4,
+      options: [
+        option([['METRO', ['Рис'], 80], ['Sklavenitis', ['Сыр'], 60], ['Fresh Market', ['Мята'], 40]], 20),
+        option([['METRO', ['Рис', 'Мята'], 130], ['Sklavenitis', ['Сыр'], 60]], 10),
+        option([['METRO', ['Рис', 'Мята', 'Сыр'], 200]], 0),
+      ],
     });
-    mockFetch({
-      'GET /api/v1/shopping-lists/l1': list(true),
-      'GET /api/v1/shopping-lists/l1/cart-options': {
-        shoppingListId: 'l1', maxStores: 5, missing: [], searchLimited: false,
-        options: [
-          { total: 180, goods: 180, storeCosts: 0, savings: 20,
-            stores: [store('METRO', 80), store('Sklavenitis', 60), store('Fresh Market', 40)] },
-          { total: 200, goods: 200, storeCosts: 0, savings: 0, stores: [store('METRO', 200)] },
-          { total: 205, goods: 205, storeCosts: 0, savings: -5, stores: [store('Sklavenitis', 205)] },
-        ],
-      },
-    });
-    render(
-      <MemoryRouter initialEntries={['/shopping/l1']}>
-        <Routes><Route path="/shopping/:id" element={<ShoppingListPage />} /></Routes>
-      </MemoryRouter>,
-    );
     await userEvent.click(await screen.findByRole('button', { name: 'Найти самую выгодную закупку' }));
-    const saving = await screen.findByText(/Экономия/);
-    expect(saving).toHaveTextContent(/Экономия 20,00\s*€/);
-    expect(saving.closest('summary')).toHaveTextContent(/180,00.*METRO \+ Sklavenitis \+ Fresh Market/);
-    expect(screen.getByText(/Вариант 2.*200,00/)).toBeVisible();
-    expect(screen.getByText(/Вариант 3.*205,00/)).toBeVisible();
+    const best = await screen.findByRole('button', { pressed: true });
+    expect(best).toHaveTextContent(/3 магазина.*лимите до 4.*Лучшая цена.*180,00.*Экономия 20,00\s*€/);
+    expect(best).toHaveTextContent(/METRO \+ Sklavenitis \+ Fresh Market/);
+    expect(screen.getByRole('button', { name: /2 магазина/ })).toHaveTextContent(/190,00.*Экономия 10,00/);
+    expect(screen.getByRole('button', { name: /1 магазин/ })).toHaveTextContent(/200,00/);
+    expect(screen.getAllByText(/Экономия/)).toHaveLength(2);
   });
 
-  it('labels a Wolt total that excludes delivery and service fees', async () => {
-    mockFetch({
-      'GET /api/v1/shopping-lists/l1': list(true),
-      'GET /api/v1/shopping-lists/l1/cart-options': {
-        shoppingListId: 'l1', maxStores: 1, missing: [], searchLimited: false,
-        options: [{ total: 18, goods: 18, storeCosts: 0, savings: 0, stores: [{
-          storeCode: 'SKLAVENITIS_WOLT_YPSONAS', storeName: 'Sklavenitis Ypsonas (Wolt)',
-          online: true, feesExcluded: true, goods: 18, storeCost: 0, lines: [],
-        }] }],
-      },
+  it('keeps totals with different coverage separate from savings and switches the detailed purchase', async () => {
+    await setLanguage('ru');
+    const seeds: MissingItemResponse = { ...missing, name: 'Семечки', shoppingItemId: 'seeds', grams: 50,
+      reason: 'OTHER_STORES', stores: ['Loizos'] };
+    const common = option([['Metro', ['Рис', 'Сыр'], 10]], 0, [seeds, missing]);
+    show({
+      maxStores: 3, missing: [missing],
+      options: [
+        option([['Metro', ['Рис'], 2], ['Fresh', ['Сыр'], 4], ['Loizos', ['Семечки'], 1]], null, [missing]),
+        option([['Metro', ['Рис', 'Сыр'], 10], ['Loizos', ['Семечки'], 1]], null, [missing]),
+        common,
+      ],
+      comparison: [option([['Metro', ['Рис'], 2], ['Fresh', ['Сыр'], 4]], 4, [seeds, missing]), common],
     });
-    render(
-      <MemoryRouter initialEntries={['/shopping/l1']}>
-        <Routes><Route path="/shopping/:id" element={<ShoppingListPage />} /></Routes>
-      </MemoryRouter>,
-    );
-    await userEvent.click(await screen.findByRole('button', { name: 'Find the cheapest purchase' }));
-    expect(await screen.findByText(/Wolt delivery and service fees are excluded/)).toBeVisible();
-    expect(screen.queryByText(/reached its time limit/)).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Найти самую выгодную закупку' }));
+    const best = await screen.findByRole('button', { pressed: true });
+    expect(best).toHaveTextContent(/3 магазина.*3 из 4.*Больше всего позиций.*7,00/);
+    expect(best).not.toHaveTextContent(/Экономия/);
+    expect(screen.getByText(/Сравниваем только позиции из Metro/)).toHaveTextContent('2 из 4');
+    expect(screen.getByText(/В каталогах магазинов/)).toBeVisible();
+    await userEvent.click(screen.getAllByRole('button', { name: /1 магазин/ })[0]);
+    expect(screen.getByText(/Есть в других магазинах/).closest('li')).toHaveTextContent(/Семечки.*50.*Loizos/);
+    const split = screen.getByRole('button', { name: /Экономия 4,00/ });
+    await userEvent.click(split);
+    expect(split).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Вне сравнения/)).toHaveTextContent(/Семечки, Saffron/);
+    expect(screen.getByText(/Состав покупки/)).toHaveTextContent(/2 магазина.*6,00/);
+    expect(screen.queryByText(/Есть в других магазинах/)).not.toBeInTheDocument();
   });
 
-  it('warns when search was limited and skips savings without a comparable single store', async () => {
-    mockFetch({
-      'GET /api/v1/shopping-lists/l1': list(true),
-      'GET /api/v1/shopping-lists/l1/cart-options': {
-        shoppingListId: 'l1', maxStores: 5, missing: [], searchLimited: true,
-        options: [{ total: 17, goods: 17, storeCosts: 0, savings: null, stores: [
-          { storeCode: 'A', storeName: 'A', online: true, goods: 10, storeCost: 0, lines: [] },
-          { storeCode: 'B', storeName: 'B', online: true, goods: 7, storeCost: 0, lines: [] },
-        ] }],
-      },
-    });
-    render(
-      <MemoryRouter initialEntries={['/shopping/l1']}>
-        <Routes><Route path="/shopping/:id" element={<ShoppingListPage />} /></Routes>
-      </MemoryRouter>,
-    );
+  it('flags excluded fees and a timeout without claiming an optimum', async () => {
+    show({ maxStores: 5, searchLimited: true, options: [
+      option([['Sklavenitis (Wolt)', ['Eggs'], 10], ['B', ['Milk'], 7]], 1),
+      option([['B', ['Eggs', 'Milk'], 18]], 0),
+    ] });
     await userEvent.click(await screen.findByRole('button', { name: 'Find the cheapest purchase' }));
     expect(await screen.findByText(/reached its time limit/)).toBeVisible();
-    expect(screen.getByText(/Option 1.*€17.00/)).toBeVisible();
-    expect(screen.queryByText(/Savings/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Wolt delivery and service fees are excluded/)).toBeVisible();
+    expect(screen.getByRole('button', { pressed: true })).toHaveTextContent(/2 stores.*€17.00/);
+    expect(screen.queryByText(/Best price|Same choice/)).not.toBeInTheDocument();
   });
 
-  it('excludes an item and shows cart options with links and savings', async () => {
-    const calls = mockFetch({
-      'GET /api/v1/shopping-lists/l1': list(true),
-      'PATCH /api/v1/shopping-lists/l1/items/chicken': list(false),
-      'GET /api/v1/shopping-lists/l1/cart-options': {
-        shoppingListId: 'l1', maxStores: 2, missing: [{ shoppingItemId: 'x', name: 'Saffron' }],
-        options: [{
-          total: 12.4, goods: 9.9, storeCosts: 2.5, savings: 3.1,
-          stores: [{
-            storeCode: 'METRO', storeName: 'METRO', online: false, goods: 9.9, storeCost: 2.5,
-            lines: [{ shoppingItemId: 'salt', itemName: 'Salt', grams: 500, productId: 'pr1', productName: 'Sea salt 500g',
-              packGrams: 500, packs: 1, packPrice: 9.9, cost: 9.9, url: 'https://metro.example/p/1' }],
-          }],
-        }],
-      },
-    });
-    render(
-      <MemoryRouter initialEntries={['/shopping/l1']}>
-        <Routes><Route path="/shopping/:id" element={<ShoppingListPage />} /></Routes>
-      </MemoryRouter>,
-    );
+  it('explains why even a single order is infeasible without quoting a zero price', async () => {
+    show({ missing: [
+      { ...missing, reason: 'MINIMUM_ORDER', stores: ['Market'] },
+      { ...missing, shoppingItemId: 'rice', name: 'Rice', reason: 'UNKNOWN_PACK' },
+    ] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Find the cheapest purchase' }));
+    expect(await screen.findByText(/No cart could be built/)).toBeVisible();
+    expect(screen.getByText(/Below the minimum order/)).toHaveTextContent('Market');
+    expect(screen.getByText(/Pack weight/)).toBeVisible();
+    expect(screen.queryByText(/€|Savings/)).not.toBeInTheDocument();
+  });
 
+  it('shows product links and clears the calculation after excluding an item', async () => {
+    const calls = show({ options: [option([['METRO', ['Chicken breast'], 12.4]], 0, [missing])], missing: [missing] });
     expect(await screen.findByText('Check at home')).toBeInTheDocument();
-    const [chicken] = await screen.findAllByRole('checkbox');
+    await userEvent.click(screen.getByRole('button', { name: 'Find the cheapest purchase' }));
+    expect(await screen.findByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://metro.example/p/1');
+    expect(screen.getByText('Items 1 of 2')).toBeVisible();
+    expect(screen.getByText('Saffron')).toBeInTheDocument();
+    const [chicken] = screen.getAllByRole('checkbox');
     await userEvent.click(chicken);
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ include: false }));
     await waitFor(() => expect(chicken).not.toBeChecked());
-
-    await userEvent.click(screen.getByRole('button', { name: 'Find the cheapest purchase' }));
-    expect(await screen.findByText(/Savings/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://metro.example/p/1');
-    expect(screen.getByText(/cart covers 1 of 2 items/)).toBeVisible();
-    expect(screen.getByText('Saffron')).toBeInTheDocument();
+    expect(screen.queryByText('Saffron')).not.toBeInTheDocument();
   });
 });

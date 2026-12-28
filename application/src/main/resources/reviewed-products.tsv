@@ -21,6 +21,9 @@ BAKING	vanilla	dr oetker madagascan vanilla extract
 BAKING	yeast	allinson easy bake yeast|blossom instant dry yeast|yeast yiotis dry instant
 CHOCOLATE	chocolate	galaxy smooth milk chocolate|cadbury chocolate dairy milk|ion milk chocolate long|bakandys milk couverture
 CHOCOLATE	chocolate	ion milk chocolate|lacta milk chocolate|cadbury dairy milk|galaxy milk chocolate
+CURRY	curry_paste	patak s curry paste mild|patak s extra hot curry paste|pataks curry paste mild|pataks curry paste extra hot
+CURRY	curry_paste	pataks balti curry paste|pasco hot curry paste hot spicy|pasco mild curry paste mild
+CURRY	curry_paste	pantai green curry paste|pantai yellow curry paste|pantai panang curry paste|blue dragon thai red curry paste|blue dragon thai green curry paste
 DAIRY	almond_milk	delta almond drink|alpro almond drink sugar free roasted|alpro almond drink sugar free unroasted|policom mand or barista almond milk
 DAIRY	almond_milk	delta almond milk no added sugar|rude health organic almond drink|delta almond milk|alpro almond milk
 DAIRY	butter	kerrygold butter salted|butter kerrygold pure irish salted
@@ -34,6 +37,9 @@ DAIRY	cheese_hard	valio edam sliced free|valio gouda sliced free|redda edam slic
 DAIRY	cheese_hard	kerrygold mature cheddar|kerrygold white cheddar sliced|valio edam slices free|valio edam light lactose free slices free
 DAIRY	cottage_cheese	arla cottage cheese protein|cottage cheese dirollo|milochka cottage cheese fat
 DAIRY	cottage_cheese	cottage cheese classic lithuanian svalya nonfat|cottage cheese classic lithuanian svalya
+DAIRY	condensed_milk	milkmaid sweetened condensed milk|nestle milkmaid sweetened condensed milk|nestle milkmaid condensed milk|nestle sweetened condensed milk
+DAIRY	condensed_milk	nounou sweetened condensed milk|royal sweetened condensed milk|royale sweetened condensed milk|my kouzina sweetened condensed milk
+DAIRY	condensed_milk	mana sweetened condensed milk|steinhauer sweet condensed milk|condensed milk with sugar fat|condensed milk with sugar fat ichneia
 DAIRY	cream	charalambides christis uht fresh cream|lanitis dairy cream|cucina d oro cooking cream|charalambides christis dairy cream
 DAIRY	cream	charalambides christis uht light fresh cream
 DAIRY	cream	marata milk cream|marata cream
@@ -136,6 +142,7 @@ GRAIN	rice	bens long grain parboiled rice|tilda basmati
 GRAIN	rice	natural life jasmine rice|bens original long grain parboiled rice min|parboiled rice|sushi rice
 GRAIN	rice	tilda basmati rice|ben s rice|carolina rice|bens long grain rice minutes
 GRAIN	semolina	semolina yarmarka|semolina art foods|semolina βιο βιοαγρός
+GROATS	wheat_groats	dari celini wheat grits|belotzerkovnaja wheat cereals|wheat groats крупа пшеничная|wheat groats in sachets крупа пшеничная в пакетиках
 MEAT	beef	beef cubes frozen halal with bones
 MEAT	beef	beef pieces βio for pan pot bioalleva|beef fillets βio bioalleva|beef muscle βio bioalleva|beef steak bio without bone bioalleva
 MEAT	beef	beef ram steak|french striploin steak
@@ -174,6 +181,8 @@ NUTS	dried_fruit	snackin good dried prunes|medjoul dates|serano tunisian deglet 
 NUTS	flax_seeds	natural life flax seeds
 NUTS	peanuts	serano roasted salted peanuts|serano roasted salted blanched peanuts|pellito salted roasted peanuts
 NUTS	poppy_seeds	ola bio blue poppy seeds|poppy seeds βιο βιοαγρός
+NUTS	pumpkin_seeds	amalia raw pumpkin seeds|amalia pumpkin seeds|serano pumpkin seeds|s charilaou bio pumpkin seeds
+NUTS	pumpkin_seeds	charilaou pumpkin seeds|charilaou pumpkin seeds organic|agia skepi pumpkin seeds bio|eubio pumpkin seeds bio|pumpkin seed bio dennree
 NUTS	sesame	serano sesame seeds
 NUTS	sunflower_seeds	serano roasted sunflower seeds
 NUTS	walnuts	amalia walnuts|serano walnut kernels|serano walnut
@@ -302,6 +311,7 @@ PRODUCE	grapes	grapes crimson imported|alion mix grapes|grapes imported white|gr
 PRODUCE	green_onion	spring onions bunch|fresh spring onions bunch|spring onion bunch
 PRODUCE	kiwi	yellow kiwi
 PRODUCE	lemon	lemons yellow|bio lemons may be green
+PRODUCE	lemongrass	fresh lemongrass|alion fresh lemongrass
 PRODUCE	lettuce	iceberg|iceberg lettuce chopped salad|alion mix lettuces|alion salad heart of lettuce
 PRODUCE	lettuce	lettuce bunch
 PRODUCE	lettuce	lettuce hearts|alion lettuce hearts|gardenfresh lettuce hearts|gardenfresh prepacked lettuce hearts
