@@ -38,6 +38,7 @@ function checkPolicy(lang) {
 }
 const recipe = {
   status: 'ACTIVE', code: 'sup_123', title: 'Onion soup', locale: 'en', imageUrl: '/media/soup.webp',
+  sourceUrl: 'https://source.example.org/recipes/onion-soup',
   cookTimeMin: 15, category: { code: 'SOUP', name: 'Soup' }, cuisine: { code: 'FRENCH', name: 'French' },
   allergens: [], equipment: [], ingredients: [{ name: 'Onion', quantity: 75, unit: 'G', grams: 75 }],
   steps: [{ number: 1, text: 'Mix \u2028 and \u2029 </script><script>bad()</script>' }],
@@ -82,6 +83,10 @@ try {
   const path = JSON.parse(text('published/en/' + id + '.json'));
   assert.equal(path, '/en/recipes/onion-soup-' + id);
   const html = text(path + '.html');
+  const ruPath = JSON.parse(text('published/ru/' + id + '.json'));
+  for (const page of [html, text(ruPath + '.html')]) {
+    assert.doesNotMatch(page, /source\.example\.org|Original recipe|Исходный рецепт/);
+  }
   const doc = new JSDOM(html).window.document;
   assert.equal(doc.querySelector('h1').textContent, 'Onion soup');
   assert.equal(doc.querySelector('link[rel=canonical]').href, 'https://example.org' + path);

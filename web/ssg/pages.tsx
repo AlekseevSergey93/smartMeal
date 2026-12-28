@@ -154,8 +154,6 @@ export function recipePage(r: RecipeDetails, path: string, alternates: string[],
           </li>)}</ol>
         </section>
       </div>
-      {r.sourceUrl?.startsWith('https://') && <a className="small muted" href={r.sourceUrl} rel="noopener noreferrer">
-        {ru ? 'Исходный рецепт' : 'Original recipe'} · {new URL(r.sourceUrl).hostname}</a>}
     </article>
     <a className="plan-link" data-plan="" href="/plans">{ru ? 'Составить меню на неделю' : 'Plan your week'} →</a>
     <aside data-placement="recipe" hidden />
