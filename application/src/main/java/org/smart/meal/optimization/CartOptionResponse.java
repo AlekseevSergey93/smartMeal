@@ -8,9 +8,9 @@ import java.util.List;
  *
  * @param total      goods + store costs
  * @param storeCosts delivery of online orders and visit penalties of offline stores
- * @param savings    how much cheaper than the best single-store option (0 for it); {@code null} when no
- *                   single store sells everything
+ * @param savings    difference from the single-store price, null for a different selection of items
+ * @param missing    requested positions outside this option's total
  */
 public record CartOptionResponse(BigDecimal total, BigDecimal goods, BigDecimal storeCosts, BigDecimal savings,
-                                 List<StoreCartResponse> stores) {
+                                 List<StoreCartResponse> stores, List<MissingItemResponse> missing) {
 }

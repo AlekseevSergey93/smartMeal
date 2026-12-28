@@ -123,12 +123,16 @@ class CartOptionControllerTest {
         // the unmatched line is sold nowhere
         assertThat(cart.get("missing")).extracting(m -> m.get("name").asText()).containsExactly("соус понзу");
 
+        assertThat(cart.at("/missing/0/reason").asText()).isEqualTo("UNMATCHED");
+        assertThat(cart.at("/missing/0/grams").decimalValue()).isEqualByComparingTo("30");
+        assertThat(cart.get("comparison")).isEmpty();
+
         // both: chicken online 3.00 (promo) + delivery 2.50, eggs in the market 0.50 + visit 3.00 = 9.00;
         // online only: 3.00 + 4.00 + 2.50 = 9.50; market only: 8.00 + 0.50 + 3.00 = 11.50
         JsonNode options = cart.get("options");
         assertThat(options).extracting(o -> money(o.get("total")),
                         o -> money(o.get("savings")), o -> o.get("stores").size())
-                .containsExactly(tuple("9.00", "0.50", 2), tuple("9.50", "0.00", 1), tuple("11.50", "-2.00", 1));
+                .containsExactly(tuple("9.00", "0.50", 2), tuple("9.50", "0.00", 1));
 
         JsonNode best = options.get(0);
         assertThat(best.get("goods").decimalValue()).isEqualByComparingTo("3.50");
@@ -162,6 +166,24 @@ class CartOptionControllerTest {
     }
 
     @Test
+    void returnsIndividualMissingReasonsAndASeparateSameItemsComparison() throws Exception {
+        jdbc.update("DELETE FROM store_product WHERE store_id = ? AND name_original = 'Eggs 10 pcs'", online.id());
+        jdbc.update("DELETE FROM store_product WHERE store_id = ? AND name_original = 'Chicken Fillet 1kg'", market.id());
+
+        JsonNode cart = json(perform(get(url()), null).andExpect(status().isOk()));
+        assertThat(cart.get("options")).hasSize(2);
+        assertThat(cart.at("/options/0/savings").isNull()).isTrue();
+        assertThat(cart.at("/options/0/missing")).isEqualTo(cart.get("missing"));
+        assertThat(cart.at("/options/1/missing")).hasSize(2);
+        assertThat(cart.at("/options/1/missing")).anySatisfy(item -> {
+            assertThat(item.get("reason").asText()).isEqualTo("OTHER_STORES");
+            assertThat(item.get("stores").get(0).asText()).isEqualTo("Test store " + online.code());
+        });
+        assertThat(cart.get("comparison")).hasSize(1);
+        assertThat(cart.at("/comparison/0/total").decimalValue()).isEqualByComparingTo("3.50");
+    }
+
+    @Test
     void followsUserPreferencesAndExcludedPositions() throws Exception {
         perform(put("/api/v1/me/preferences"), """
                 {"cuisines": [], "mealsPerDay": 3, "maxStores": 2, "visitPenaltyEur": 10.00}""")
@@ -172,7 +194,7 @@ class CartOptionControllerTest {
         JsonNode options = json(perform(get(url()), null).andExpect(status().isOk())).get("options");
         assertThat(options).extracting(o -> money(o.get("total")),
                         o -> o.get("stores").get(0).get("storeCode").asText())
-                .containsExactly(tuple("9.50", online.code()), tuple("18.50", market.code()));
+                .containsExactly(tuple("9.50", online.code()));
 
         perform(put("/api/v1/me/preferences"), """
                 {"cuisines": [], "mealsPerDay": 3, "maxStores": 1, "visitPenaltyEur": 0.00}""")
@@ -180,7 +202,7 @@ class CartOptionControllerTest {
         // free visits, but one store only: market 8.50 < online 9.50
         options = json(perform(get(url()), null).andExpect(status().isOk())).get("options");
         assertThat(options).extracting(o -> money(o.get("total")))
-                .containsExactly("8.50", "9.50");
+                .containsExactly("8.50");
 
         // excluded positions are not bought: eggs only
         JsonNode list = json(perform(get("/api/v1/shopping-lists/" + listId), null));

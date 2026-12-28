@@ -121,6 +121,39 @@ class ProductEnrichmentServiceTest {
     }
 
     @Test
+    void rematchesReviewedShelfNamesWithoutPromotingSimilarProductsOrOverridingModeration() {
+        TestStores.Store store = stores.store();
+        UUID wheat = stores.product(store, "Dari Celini Wheat Grits 800g")
+                .category("FOODS OF THE WORLD / Eastern Europe").match("whey", "PENDING", "0.125").insert();
+        UUID grass = stores.product(store, "Fresh Lemongrass 100g")
+                .category("ASIAN CUISINE / ASIAN VEGETABLES").match("lemongrass", "PENDING", "0.5").insert();
+        UUID paste = stores.product(store, "Patak's Curry Paste Mild 283gr")
+                .category("SAUCES, OILS & DIPS / SAUCES").match("curry_paste", "PENDING", "0.5").insert();
+        UUID milk = stores.product(store, "MILKMAID Sweetened Condensed Milk 397g")
+                .category("Food Cupboard / Milk & Creamers").insert();
+        UUID seeds = stores.product(store, "Amalia Raw Pumpkin Seeds 200g").category("NUTS / Raw Nuts").insert();
+        UUID rejected = stores.product(store, "Alion Fresh Lemongrass, 100 g")
+                .category("Vegetables / Herbs").match(null, "REJECTED", null).insert();
+        UUID tea = stores.product(store, "Fresh Lemongrass Tea 100g").category("Herbs").insert();
+        UUID oil = stores.product(store, "Amalia Pumpkin Seed Oil 200ml").category("Nuts").insert();
+        UUID cookies = stores.product(store, "Cookies with Condensed Milk 180g").category("Milk").insert();
+
+        enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+
+        Map.of(wheat, "wheat_groats", grass, "lemongrass", paste, "curry_paste",
+                milk, "condensed_milk", seeds, "pumpkin_seeds").forEach((id, code) -> {
+            assertThat(ingredientCode(id)).isEqualTo(code);
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        });
+        assertThat(row(rejected)).containsEntry("match_status", "REJECTED");
+        for (UUID id : List.of(tea, oil, cookies)) {
+            assertThat(row(id)).doesNotContainEntry("match_status", "AUTO");
+        }
+        assertThat(enrichment.rematch(store.code()).changed()).isZero();
+    }
+
+    @Test
     void uncertainRuleMatchIsSuggestedForModeration() {
         TestStores.Store store = stores.store();
         UUID beetroot = stores.product(store, "Steamed Beetroot 500g").insert();

@@ -49,15 +49,22 @@ public class CartOptionService {
         StoreOffers offers = storeOffers.find(ingredientIds, locale);
 
         CartPlan plan = CartOptimizer.optimize(items, offers, user.maxStores(), user.visitPenaltyEur());
-        return new CartOptionsResponse(listId, user.maxStores(),
-                plan.options().stream().map(CartOptionService::option).toList(),
-                plan.missing().stream().map(i -> new MissingItemResponse(i.itemId(), i.name())).toList(),
-                plan.searchLimited());
+        List<CartOptionResponse> options = options(plan.options(), items, plan);
+        return new CartOptionsResponse(listId, user.maxStores(), options, options(plan.comparison(), items, plan),
+                options.isEmpty() ? missing(plan.missing(), plan) : options.getFirst().missing(), plan.searchLimited());
     }
 
-    private static CartOptionResponse option(CartOption option) {
-        return new CartOptionResponse(option.total(), option.goods(), option.storeCosts(), option.savings(),
-                option.stores().stream().map(CartOptionService::store).toList());
+    private static List<CartOptionResponse> options(List<CartOption> options, List<PurchaseItem> items, CartPlan plan) {
+        return options.stream().map(o -> new CartOptionResponse(o.total(), o.goods(), o.storeCosts(), o.savings(),
+                o.stores().stream().map(CartOptionService::store).toList(), missing(o.missingFrom(items), plan))).toList();
+    }
+
+    private static List<MissingItemResponse> missing(List<PurchaseItem> items, CartPlan plan) {
+        return items.stream().map(item -> {
+            var availability = plan.availability().get(item.itemId());
+            return new MissingItemResponse(item.itemId(), item.name(), item.grams(),
+                    availability.reason().name(), availability.stores());
+        }).toList();
     }
 
     private static StoreCartResponse store(StoreCart cart) {

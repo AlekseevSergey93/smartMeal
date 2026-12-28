@@ -24,7 +24,11 @@ class CartOptimizerExhaustiveTest {
     private static final int STORES = 4;
     private static final int VISIT = 250;
 
-    private record Result(String stores, int covered, int cents) {}
+    private record Result(String stores, int mask, int cents) {
+        int covered() {
+            return Integer.bitCount(mask);
+        }
+    }
     private static final Comparator<Result> ORDER = Comparator.comparingInt(Result::covered).reversed()
             .thenComparingInt(Result::cents).thenComparingInt(r -> r.stores().length()).thenComparing(Result::stores);
 
@@ -58,29 +62,62 @@ class CartOptimizerExhaustiveTest {
             for (int limit = 1; limit <= STORES; limit++) {
                 CartPlan actual = CartOptimizer.optimize(items, new StoreOffers(stores, offers), limit, eur(VISIT));
                 assertThat(actual.searchLimited()).isFalse();
-                assertThat(actual.options().stream().map(option -> new Result(
-                        option.stores().stream().map(c -> c.store().code()).collect(Collectors.joining()),
-                        option.stores().stream().mapToInt(c -> c.lines().size()).sum(),
-                        option.total().movePointRight(2).intValueExact())).toList())
-                        .as("trial %d, limit %d", trial, limit).isEqualTo(expected(reference, limit));
+                List<Result> expected = expected(reference, limit);
+                assertThat(results(actual.options(), items))
+                        .as("trial %d, limit %d", trial, limit).isEqualTo(expected);
+                if (expected.isEmpty()) {
+                    assertThat(actual.comparison()).isEmpty();
+                    continue;
+                }
+                Result single = expected.getLast();
+                for (int i = 0; i < expected.size(); i++) {
+                    Result option = expected.get(i);
+                    BigDecimal savings = actual.options().get(i).savings();
+                    if (single.mask() == option.mask()) {
+                        assertThat(savings).isEqualByComparingTo(eur(single.cents() - option.cents()));
+                    } else {
+                        assertThat(savings).isNull();
+                    }
+                }
+                if (expected.stream().anyMatch(r -> r.mask() != single.mask())) {
+                    int[][] subset = new int[ITEMS][STORES];
+                    for (int i = 0; i < ITEMS; i++) {
+                        if ((single.mask() & (1 << i)) != 0) {
+                            subset[i] = prices[i];
+                        }
+                    }
+                    Map<String, Result> fixed = new HashMap<>();
+                    assign(subset, stores, 0, 0, new int[STORES], fixed);
+                    assertThat(results(actual.comparison(), items)).isEqualTo(expected(fixed, limit));
+                } else {
+                    assertThat(actual.comparison()).isEmpty();
+                }
             }
         }
     }
 
-    private static void assign(int[][] prices, List<PurchaseStore> stores, int item, int covered,
+    private static List<Result> results(List<CartOption> options, List<PurchaseItem> items) {
+        return options.stream().map(option -> new Result(
+                option.stores().stream().map(c -> c.store().code()).collect(Collectors.joining()),
+                option.stores().stream().flatMap(c -> c.lines().stream())
+                        .mapToInt(line -> 1 << items.indexOf(line.item())).sum(),
+                option.total().movePointRight(2).intValueExact())).toList();
+    }
+
+    private static void assign(int[][] prices, List<PurchaseStore> stores, int item, int mask,
                                int[] goods, Map<String, Result> reference) {
         if (item < ITEMS) {
-            assign(prices, stores, item + 1, covered, goods, reference);
+            assign(prices, stores, item + 1, mask, goods, reference);
             for (int s = 0; s < STORES; s++) {
                 if (prices[item][s] != 0) {
                     goods[s] += prices[item][s];
-                    assign(prices, stores, item + 1, covered + 1, goods, reference);
+                    assign(prices, stores, item + 1, mask | (1 << item), goods, reference);
                     goods[s] -= prices[item][s];
                 }
             }
             return;
         }
-        if (covered == 0) {
+        if (mask == 0) {
             return;
         }
         StringBuilder codes = new StringBuilder();
@@ -101,25 +138,18 @@ class CartOptimizerExhaustiveTest {
                 total += 350;
             }
         }
-        Result result = new Result(codes.toString(), covered, total);
+        Result result = new Result(codes.toString(), mask, total);
         reference.merge(result.stores(), result, (a, b) -> ORDER.compare(a, b) < 0 ? a : b);
     }
 
     private static List<Result> expected(Map<String, Result> reference, int limit) {
-        List<Result> ranked = reference.values().stream().filter(r -> r.stores().length() <= limit)
-                .sorted(ORDER).toList();
-        if (ranked.isEmpty() || ranked.getFirst().covered() < ITEMS) {
-            return ranked.stream().limit(1).toList();
+        List<Result> winners = new ArrayList<>();
+        for (int k = limit; k >= 1; k--) {
+            int maxStores = k;
+            reference.values().stream().filter(r -> r.stores().length() <= maxStores)
+                    .min(ORDER).filter(r -> !winners.contains(r)).ifPresent(winners::add);
         }
-        List<Result> full = ranked.stream().filter(r -> r.covered() == ITEMS).toList();
-        List<Result> singles = full.stream().filter(r -> r.stores().length() == 1).toList();
-        if (singles.isEmpty()) {
-            return full.stream().limit(3).toList();
-        }
-        List<Result> selected = new ArrayList<>(full.stream()
-                .filter(r -> r.cents() < singles.getFirst().cents()).limit(2).toList());
-        selected.addAll(singles);
-        return selected.stream().limit(3).toList();
+        return winners;
     }
 
     private static BigDecimal eur(int cents) {

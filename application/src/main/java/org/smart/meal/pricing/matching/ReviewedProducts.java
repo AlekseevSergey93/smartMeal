@@ -22,6 +22,8 @@ final class ReviewedProducts {
         DAIRY("dairy|milk|yogurt|yoghurt|butter|cheese|cream|chilled|refrigerated|eggs"),
         BAKING("baking|bakery|flour|sugar|pantry|cupboard|bread|cereals"),
         GRAIN("pasta|rice|grain|legume|pulse|pantry|cupboard|cereal|noodle|asian|eastern european|lentils|flour"),
+        GROATS("grain|legume|cereal|rice|eastern europe"),
+        CURRY("sauce|paste|asian|indian|condiment"),
         SPICE("spice|herb|seasoning|pepper|salt|baking|pantry|cupboard"),
         PANTRY("pantry|cupboard|canned|tins|tinned|preserves|stock|broth|bouillon|paste|sauce|oil|vinegar|"
                 + "condiment|mustard|asian|dressing|olive|pickle|noodle|vegan|organic|bio|pasta|far east"),
