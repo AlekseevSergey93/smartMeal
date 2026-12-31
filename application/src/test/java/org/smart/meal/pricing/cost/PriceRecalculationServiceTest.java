@@ -113,6 +113,32 @@ class PriceRecalculationServiceTest {
     }
 
     @Test
+    void scoresWhatGoesIntoTheCartAndRequiresAConvertiblePackOnlyForPositiveWeights() {
+        TestStores.Store store = stores.store();
+        stores.product(store, "Feta").match("feta", "CONFIRMED", "1").insert();
+        stores.product(store, "Tomatoes").pack("500", "G").match("tomato", "AUTO", "1").insert();
+        UUID missingMain = recipes.recipe("MAIN", 500)
+                .ingredients("chicken_breast", "salt", "olive_oil", "sugar", "black_pepper").insert();
+        UUID weighed = recipes.recipe("SALAD", 300).ingredients("feta", "tomato", "tomato", "salt").insert();
+        UUID toTaste = recipes.recipe("MAIN", 300).ingredients("feta").insert();
+        UUID missingToTaste = recipes.recipe("MAIN", 300).ingredients("rice").insert();
+        UUID mixed = recipes.recipe("MAIN", 300).ingredients("feta", "feta").insert();
+        UUID unmatched = recipes.recipe("MAIN", 300).ingredients("no_such_code").insert();
+        jdbc.update("""
+                UPDATE recipe_ingredient SET grams_per_portion = 0, to_taste = true
+                WHERE recipe_id IN (?, ?, ?) AND position = 0
+                """, toTaste, missingToTaste, mixed);
+        recalculation.recalculate();
+
+        assertThat(score(missingMain)).isEqualByComparingTo("0");
+        assertThat(score(weighed)).isEqualByComparingTo("0.5");
+        assertThat(score(toTaste)).isEqualByComparingTo("1");
+        assertThat(score(missingToTaste)).isEqualByComparingTo("0");
+        assertThat(score(mixed)).isEqualByComparingTo("0");
+        assertThat(score(unmatched)).isEqualByComparingTo("0");
+    }
+
+    @Test
     void costsOfAPreviousCalculationAreReplaced() {
         TestStores.Store store = stores.store();
         stores.product(store, "Feta 400g").pack("400", "G").price("4.00").match("feta", "AUTO", "1").insert();

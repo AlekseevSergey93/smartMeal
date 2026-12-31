@@ -69,12 +69,12 @@ class CartOptionControllerTest {
         stores = new TestStores(jdbc);
         stores.deleteTestStores();
         TestRecipes recipes = new TestRecipes(jdbc);
-        UUID omelet = recipes.recipe("BREAKFAST", 600).cuisine(CUISINE).insert();
+        UUID omelet = recipes.recipe("BREAKFAST", 600).cuisine(CUISINE).availability("1").insert();
         line(omelet, 0, "egg", "яйца", "100");
         line(omelet, 1, null, "соус понзу", "30");
-        UUID stew = recipes.recipe("MAIN", 700).cuisine(CUISINE).insert();
+        UUID stew = recipes.recipe("MAIN", 700).cuisine(CUISINE).availability("1").insert();
         line(stew, 0, "chicken_breast", "куриное филе", "250");
-        UUID salad = recipes.recipe("MAIN", 650).cuisine(CUISINE).insert();
+        UUID salad = recipes.recipe("MAIN", 650).cuisine(CUISINE).availability("1").insert();
         line(salad, 0, "chicken_breast", "куриная грудка", "250");
         token = registerAndLogin();
         listId = awaitListId(confirmDay(omelet, stew, salad));

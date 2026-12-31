@@ -41,7 +41,7 @@ public class PriceRecalculationService {
         lock.lock();
         try {
             PortionCostComputation.Prices prices = computation.prices();
-            int scored = availability.updateScores(prices.available());
+            int scored = availability.updateScores(prices.available(), prices.pricePerGram().keySet());
             Map<UUID, BigDecimal> portionCosts = computation.portionCosts(recipeIngredients.plannableRecipeIds(), prices);
             costs.replaceAll(portionCosts);
             return new Result(prices.pricePerGram().size(), scored, portionCosts.size());

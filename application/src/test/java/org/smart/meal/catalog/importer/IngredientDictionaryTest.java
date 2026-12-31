@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary through V31
+ * Regression tests of {@link IngredientMatcher} on the real dictionary through V32
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
  * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
  * on whole eda.ru lines: parsing, matching and conversion to grams.
@@ -48,7 +48,7 @@ class IngredientDictionaryTest {
 
     @Test
     void everyNameAndAliasMatchesItsOwnIngredient() {
-        assertThat(ingredients).as("dictionary through V31").hasSizeGreaterThanOrEqualTo(363);
+        assertThat(ingredients).as("dictionary through V32").hasSizeGreaterThanOrEqualTo(403);
         List<String> conflicts = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             List<IngredientAlias> terms = new ArrayList<>(ingredient.getAliases());
@@ -91,7 +91,14 @@ class IngredientDictionaryTest {
             Халва,                          halva
             Конфеты,                        candy
             Миндальная эссенция,            flavoring
-            Итальянская салатная заправка,  salad_dressing
+            Итальянская салатная заправка,  italian_dressing
+            Грибной бульон,                 mushroom_broth
+            Рыбный бульон,                  fish_broth
+            Рыбные кости,                   fish_bones
+            Харисса,                        harissa
+            Аджика,                         adjika
+            Печенье савоярди,               savoiardi
+            Песочное печенье,               shortbread
             Ньокки,                         gnocchi
             Соус болоньезе,                 pasta_sauce
             Соус маринара,                  pasta_sauce
@@ -185,7 +192,7 @@ class IngredientDictionaryTest {
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource(textBlock = """
             Печенье,                        cookies
-            Овсяное печенье,                cookies
+            Овсяное печенье,                oat_cookies
             Печень,                         beef_liver
             Утиная печень,                  chicken_liver
             Печень трески,                  cod_liver

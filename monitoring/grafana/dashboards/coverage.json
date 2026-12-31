@@ -1,0 +1,322 @@
+{
+  "uid": "sm-coverage",
+  "title": "Доступность блюд в магазинах",
+  "tags": [
+    "smartmeal"
+  ],
+  "schemaVersion": 40,
+  "timezone": "Asia/Nicosia",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "templating": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "smartmeal"
+      ],
+      "asDropdown": true,
+      "title": "SmartMeal",
+      "keepTime": true,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Полное совпадение · каталог",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT round(100.0 * sum(fully_matched) / nullif(sum(total - no_purchases), 0), 2) AS value FROM monitoring.recipe_coverage",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "description": "Доля активных рецептов без дублей, требующих покупок. Для каждого небазового ингредиента нужен товар хотя бы в одном включённом магазине. Учитываются позиции по вкусу. Для положительного веса нужна измеримая упаковка. Лимит магазинов и минимальный заказ проверяются отдельно в корзине."
+    },
+    {
+      "id": 2,
+      "title": "Полное совпадение · блюда для меню",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT round(100.0 * sum(fully_matched) / nullif(sum(total - no_purchases), 0), 2) AS value FROM monitoring.recipe_coverage WHERE standalone",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "description": "Доля активных рецептов без дублей, требующих покупок. Для каждого небазового ингредиента нужен товар хотя бы в одном включённом магазине. Учитываются позиции по вкусу. Для положительного веса нужна измеримая упаковка. Лимит магазинов и минимальный заказ проверяются отдельно в корзине. Только самостоятельные блюда с КБЖУ до личных ограничений."
+    },
+    {
+      "id": 3,
+      "title": "Все товары найдены",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(fully_matched) AS value FROM monitoring.recipe_coverage",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "Доля активных рецептов без дублей, требующих покупок. Для каждого небазового ингредиента нужен товар хотя бы в одном включённом магазине. Учитываются позиции по вкусу. Для положительного веса нужна измеримая упаковка. Лимит магазинов и минимальный заказ проверяются отдельно в корзине."
+    },
+    {
+      "id": 4,
+      "title": "Не хватает товаров",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT sum(partial + unmatched) AS value FROM monitoring.recipe_coverage",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "Хотя бы один ингредиент не найден. Блюда без оценки показаны в таблице отдельно."
+    },
+    {
+      "id": 5,
+      "title": "По категориям · все активные рецепты без дублей",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 13
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "smartmeal-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "smartmeal-db"
+          },
+          "rawSql": "SELECT CASE WHEN grouping(meal_category) = 1 THEN 'Всего' ELSE CASE meal_category WHEN 'BREAKFAST' THEN 'Завтраки' WHEN 'MAIN' THEN 'Основные блюда' WHEN 'SNACK' THEN 'Закуски' WHEN 'DESSERT' THEN 'Десерты' WHEN 'SALAD' THEN 'Салаты' WHEN 'SOUP' THEN 'Супы' WHEN 'SAUCE' THEN 'Соусы' WHEN 'MARINADE' THEN 'Маринады' WHEN 'PRESERVE' THEN 'Заготовки' WHEN 'DRINK' THEN 'Напитки' ELSE 'Без категории' END END AS \"Категория\",\n  sum(total) AS \"Активных\", sum(no_purchases) AS \"Без покупок\",\n  sum(total-no_purchases) AS \"С покупками\", round(100.0 * sum(fully_matched) / nullif(sum(total - no_purchases), 0), 2) AS \"Покрытие\",\n  sum(fully_matched) AS \"Все найдены\", sum(partial) AS \"Частично\",\n  sum(unmatched) AS \"Нет товаров\", sum(unknown) AS \"Без оценки\"\nFROM monitoring.recipe_coverage\nGROUP BY ROLLUP(meal_category) ORDER BY grouping(meal_category) DESC, sum(total) DESC",
+          "format": "table",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 105
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Покрытие"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "continuous-Blues"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Доля активных рецептов без дублей, требующих покупок. Для каждого небазового ингредиента нужен товар хотя бы в одном включённом магазине. Учитываются позиции по вкусу. Для положительного веса нужна измеримая упаковка. Лимит магазинов и минимальный заказ проверяются отдельно в корзине. Знаменатель равен числу рецептов с покупками, включая те, которые ещё ждут расчёта."
+    }
+  ],
+  "timepicker": {
+    "hidden": true
+  },
+  "description": "Текущее состояние после пересчёта доступности по включённым магазинам. Один рецепт учитывается один раз."
+}

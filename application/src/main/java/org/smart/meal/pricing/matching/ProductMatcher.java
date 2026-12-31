@@ -22,6 +22,10 @@ import java.util.regex.Pattern;
  */
 public class ProductMatcher {
 
+    // Keep product words in "Cream150g" and "Whiz210g". Leave counts, multipacks and pasta numbers intact
+    // for WITH_DIGITS to remove in full (x6, 8x330ml, No73).
+    private static final Pattern GLUED_SIZE = Pattern.compile(
+            "(?<![\\p{L}\\d])(\\p{L}{2,})(?=\\d+(?:[.,]\\d+)?(?:kg|gr?|ml|lt?)\\b)", Pattern.CASE_INSENSITIVE);
     /** Pack sizes, counts, percentages, ranges: "500g", "X6", "1,5%", "63-73", "(80pcs)". */
     private static final Pattern WITH_DIGITS = Pattern.compile("\\S*\\d\\S*");
     private static final Pattern NOT_LETTERS = Pattern.compile("[^\\p{L}]+");
@@ -85,7 +89,7 @@ public class ProductMatcher {
 
     /** Product name without the brand, pack sizes, numbers and percentages — the text to match. */
     static String clean(String name, String brand) {
-        String text = WITH_DIGITS.matcher(name).replaceAll(" ");
+        String text = WITH_DIGITS.matcher(GLUED_SIZE.matcher(name).replaceAll("$1 ")).replaceAll(" ");
         if (brand != null) {
             for (String word : NOT_LETTERS.split(brand)) {
                 if (!word.isEmpty()) {

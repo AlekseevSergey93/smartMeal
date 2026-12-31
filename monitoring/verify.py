@@ -79,7 +79,7 @@ assert all(route["receiver"] != "smartmeal-telegram"
            for route in api("/api/v1/provisioning/policies")["routes"])
 for uid in ("smartmeal-db", "smartmeal-prom"):
     assert api("/api/datasources/uid/" + uid + "/health")["status"] == "OK"
-for uid in ("night", "stores", "prices", "errors", "server", "images", "cover-search"):
+for uid in ("night", "stores", "prices", "errors", "server", "images", "cover-search", "coverage"):
     dashboard = api("/api/dashboards/uid/sm-" + uid)["dashboard"]
     for panel in dashboard["panels"]:
         query(panel["targets"])

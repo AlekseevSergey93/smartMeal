@@ -27,7 +27,7 @@ import java.util.Set;
  * @param variantsPerDay     variants kept per day
  * @param maxSharedRecipes   max recipes two variants of a day may have in common
  * @param repeatIntervalDays a recipe is planned again no earlier than this many days later
- * @param minAvailability    min availability score of a recipe (not calculated yet = passes)
+ * @param minAvailability    minimum share of purchasable items, excluding staples
  * @param alternativesLimit  default number of replacement candidates
  */
 @ConfigurationProperties(prefix = "smartmeal.planning")
@@ -41,7 +41,7 @@ public record PlanningProperties(
         @DefaultValue("3") int variantsPerDay,
         @DefaultValue("1") int maxSharedRecipes,
         @DefaultValue("3") int repeatIntervalDays,
-        @DefaultValue("0.8") BigDecimal minAvailability,
+        @DefaultValue("1") BigDecimal minAvailability,
         @DefaultValue("10") int alternativesLimit
 ) {
 
