@@ -10,6 +10,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PackParserTest {
 
     @Test
+    void pricesDrainedChickpeasAndTheWholeBagOfPitas() {
+        assertThat(PackParser.forPricing(Pack.of("400", PackUnit.G), "CAMPAGNA Chickpeas 400g"))
+                .isEqualTo(Pack.of("240", PackUnit.G));
+        assertThat(PackParser.forPricing(Pack.of("500", PackUnit.G), "CAMPAGNA Chickpeas 400g")).isNull();
+        assertThat(PackParser.forPricing(Pack.of("1", PackUnit.PCS), "K3 Greek Pita Bread 10cm X8 360g"))
+                .isEqualTo(Pack.of("360", PackUnit.G));
+        assertThat(PackParser.forPricing(Pack.of("600", PackUnit.G), "Fitides Cyprus Pitta Bread X5 600g"))
+                .isEqualTo(Pack.of("600", PackUnit.G));
+    }
+
+    @Test
     void woltPackLabelRefinesTheSellingUnitButConflictingWeightsAreUnknown() {
         Pack piece = Pack.of("1", PackUnit.PCS);
         assertThat(PackParser.forPricing(piece, "Milk 1.5L")).isEqualTo(Pack.of("1500", PackUnit.ML));

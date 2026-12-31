@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary through V32
+ * Regression tests of {@link IngredientMatcher} on the real dictionary through V34
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
  * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
  * on whole eda.ru lines: parsing, matching and conversion to grams.
@@ -48,7 +48,7 @@ class IngredientDictionaryTest {
 
     @Test
     void everyNameAndAliasMatchesItsOwnIngredient() {
-        assertThat(ingredients).as("dictionary through V32").hasSizeGreaterThanOrEqualTo(403);
+        assertThat(ingredients).as("dictionary through V34").hasSizeGreaterThanOrEqualTo(412);
         List<String> conflicts = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             List<IngredientAlias> terms = new ArrayList<>(ingredient.getAliases());
@@ -348,7 +348,6 @@ class IngredientDictionaryTest {
             Французский багет, 12 штук        |  4 | Обжарить кусочки багета.                   | 240
             Нарезной батон, 4 штуки           |  2 | Поджарить ломтики.                         | 160
             Чиабатта, 2 штуки                 |  2 | Разрезать вдоль.                           | 80
-            Пита, 2 штуки                     |  4 | Разогреть.                                | 40
             Хлеб, 1 штука                     |  2 | Нарезать.                                 | 40
             """)
     void preservesSourceAndShoppingIngredientWhenWeighingBread(String line, int servings, String step,
@@ -404,6 +403,25 @@ class IngredientDictionaryTest {
         assertThat(item.getIngredientId()).isEqualTo(byCode(code).getId());
         assertThat(item.getOriginalText()).isEqualTo(line);
         assertThat(item.getGramsPerPortion()).isEqualByComparingTo(grams);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Пита, 2 штуки                | 4 | Разогреть.                                     | pita             | 40
+            Тахини, 1 чайная ложка       | 2 | Добавить тахини.                               | tahini           | 2.5
+            Кунжутная паста, 30 мл       | 2 | Добавить пасту.                                | tahini           | 15
+            Нутовая мука, 1 стакан       | 2 | Просеять.                                      | chickpea_flour   | 38.3
+            Нут, 250 г                   | 4 | Нут вымыть и замочить на ночь. Варёный нут.    | chickpeas_dry    | 62.5
+            Нут, 1 стакан                | 2 | Отварить нут.                                  | chickpeas_dry    | 83.3
+            Нут, 1 банка                 | 2 | Слить воду.                                    | chickpeas_canned | 120
+            Нут, 100 г                   | 1 | Консервированный нут промыть.                 | chickpeas_canned | 100
+            Нут, 100 г                   | 1 | Варёный нут залить водой.                     | chickpeas_cooked | 100
+            Нут, 100 г                   | 1 | Замочить фасоль на 10 минут. Добавить нут.    | chickpeas        | 100
+            Нут, 100 г                   | 1 | Добавьте варёный или консервированный нут.     | chickpeas        | 100
+            Консервированный нут, 100 г  | 1 | Замочить нут.                                 | chickpeas_canned | 100
+            """)
+    void distinguishesPreparationAndKeepsSourceLine(String line, int count, String step, String code, String grams) {
+        assertRecipeMeasure(line, count, step, code, grams);
     }
 
     @Test

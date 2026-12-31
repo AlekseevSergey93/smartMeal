@@ -253,6 +253,29 @@ class ProductEnrichmentServiceTest {
     }
 
     @Test
+    void rematchesChickpeaPreparationsPitaAndSesamePaste() {
+        TestStores.Store store = stores.store();
+        UUID dry = stores.product(store, "Mitsides Large Chickpeas 500g").category("Pulses & Legumes").insert();
+        UUID can = stores.product(store, "CAMPAGNA Chickpeas 400g").category("Canned Food").insert();
+        UUID ready = stores.product(store, "Halvatzi Steam Chickpeas 300gr").category("Pulses").insert();
+        UUID bread = stores.product(store, "K3 Greek Pita Bread 10cm X8 360g").category("Bakery").insert();
+        UUID paste = stores.product(store, "Armeftis White Tahini 240gr").category("Tahini & Halvas").insert();
+        UUID dip = stores.product(store, "Ambrosia Tahini 250g").category("Chilled Dips").insert();
+        UUID unknown = stores.product(store, "Chickpeas 400g").category("Canned / Legumes").insert();
+        UUID frozen = stores.product(store, "Chickpeas 500g").category("Frozen / Legumes").insert();
+        enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+        Map.of(dry, "chickpeas_dry", can, "chickpeas_canned", ready, "chickpeas_cooked",
+                bread, "pita", paste, "tahini").forEach((id, code) -> {
+            assertThat(ingredientCode(id)).isEqualTo(code);
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        });
+        for (UUID id : List.of(dip, unknown, frozen)) {
+            assertThat(row(id)).doesNotContainEntry("match_status", "AUTO");
+        }
+    }
+
+    @Test
     void distinguishesMilkCreamFatContentFromSourCream() {
         TestStores.Store store = stores.store();
         UUID cream = stores.product(store, "MEGGLE Milk Cream 20% Fat 250ml").category("Chilled / Milk Creams").insert();
