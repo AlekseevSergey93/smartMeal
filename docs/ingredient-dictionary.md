@@ -384,3 +384,25 @@ python3 tools/recipe-review/verify_usda.py data/review-audit/usda-sr.zip \
 | Безглютеновое печенье | [167593 · Glutino, Gluten Free Cookies, Vanilla Creme](https://fdc.nal.usda.gov/food-details/167593/nutrients) |
 | Гречневое печенье | [Этикетка](https://prohleb.ru/pechene-sdobnoe-grechnevoe/) |
 | Рисовое печенье | [Этикетка](https://megamarket.ru/catalog/details/pechene-russkiy-desert-risovoe-100-g-100068364394/) |
+
+### Нут, пита и тахини · V34
+
+[Миграция](../application/src/main/resources/db/migration/V34__chickpeas_pita_tahini.sql) разделяет девять видов. Сохраняются исходные строки, порции, единицы, исключения пользователей и аллергены. У питы остаётся глютен, у тахини кунжут. Паста требуется для покупки, даже если семена кунжута считаются базовым продуктом. Исключения и списки покупок, созданные до миграции, не теряют старых идентификаторов.
+
+Для строки «Нут» [правило импорта](../application/src/main/java/org/smart/meal/catalog/importer/ChickpeaPreparation.java) проверяет банку как единицу измерения и указания в начале приготовления. Например, если сначала нут замачивают, а позже кладут уже отваренным, покупать нужно сухой. Неопределённый вид остаётся на коде `chickpeas` без автоматического товара и без профиля консервов. Рецепт получает NEEDS_REVIEW. После исправления источника повторный импорт использует то же правило. Неясная масса питы в [рецепте с кабачком](https://eda.rambler.ru/recepty/osnovnye-blyuda/lepeshka-s-pryanym-kabachkom-57270) требует отдельной проверки.
+
+| Вид | Источник на 100 г | Как считаются меры |
+|---|---|---|
+| Сухой нут | [USDA 173756](https://fdc.nal.usda.gov/food-details/173756/nutrients) | 200 г на чашку 240 мл |
+| Варёный нут | [USDA 173757](https://fdc.nal.usda.gov/food-details/173757/nutrients) | 164 г на чашку 240 мл |
+| Консервированный нут | [USDA 173800](https://fdc.nal.usda.gov/food-details/173800/nutrients) | Сохранили меру банки 240 г и 0,8 г/мл. Для [Campagna 400 г](https://www.alphamega.com.cy/en/groceries/food-cupboard/cans-soup/canned-pulses/campagna-chick-peas-400-g) учитывается 240 г после слива |
+| Пюре из нута | [USDA 173757](https://fdc.nal.usda.gov/food-details/173757/nutrients) | Приближение для измельчённого варёного нута без добавок. Хумус остаётся отдельной позицией |
+| Проростки нута | [Этикетка METRO](https://online.metro-cc.ru/products/prorostki-nuta-75g) | Граммы |
+| Коричневый нут | [Bharat Bazaar](https://ashaindia.ru/nut-korichnevyy-chana-kala-bharat-bazaar-500g/) | Сухой продукт, граммы |
+| Нутовая мука | [USDA 174288](https://fdc.nal.usda.gov/food-details/174288/nutrients) | [92 г на чашку](https://app.onepassapps.com/cups-to-grams/chickpea-flour) |
+| Пита | [USDA 172816](https://fdc.nal.usda.gov/food-details/172816/nutrients) | Для рецепта сохранена оценка 80 г за штуку из V19. Вес покупной упаковки нужен отдельно |
+| Тахини | [USDA 170189](https://fdc.nal.usda.gov/food-details/170189/nutrients) | [15 г в столовой ложке](https://app.onepassapps.com/cups-to-grams/tahini), 5 г в чайной |
+
+Для русских рецептов стакан равен 200 мл. Плотности округляются до тысячных г/мл. Профили USDA можно обновлять по идентификаторам FDC. Значения с этикеток внесены вручную. Для переоценки неоднозначных случаев нужны подтверждения формы продукта или его веса.
+
+При запуске с непустой очередью пересчёт берёт блокировку записи в таблицу рецептов до чтения строк. Это предотвращает взаимную блокировку при параллельном обновлении цен. Обычное чтение доступно. При пустой очереди блокировка не нужна.

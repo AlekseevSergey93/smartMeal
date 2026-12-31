@@ -64,6 +64,7 @@ public class ProductMatcher {
         }
         String query = locale == AppLocale.EN ? GroceryRules.dictionaryText(text, category, name) : text;
         return dictionary.match(query, locale)
+                .filter(m -> !GroceryRules.requiresReview(m.ingredient().code()))
                 .filter(m -> locale != AppLocale.EN || GroceryRules.compatible(m.ingredient().code(), text, category))
                 .map(m -> new Candidate(m.ingredient().id(), locale == AppLocale.EN
                         ? GroceryRules.confidence(m.ingredient().code(), text, category, m.coverage()) : m.coverage()));

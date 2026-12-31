@@ -56,7 +56,10 @@ public class RecipeRecalculator {
         // reverse the decision on the next RECALCULATE.
         RecipeStatus status = rules.status(recipe, allMatched, portion);
         boolean usdaRecalculated = false;
-        if (status == RecipeStatus.NEEDS_REVIEW && rules.exceedsKcalDeviation(recipe, portion)) {
+        // The unresolved parent has no meaningful nutrition until dry/cooked/canned is established.
+        if (matched.stream().anyMatch(i -> "chickpeas".equals(i.getCode()))) {
+            status = RecipeStatus.NEEDS_REVIEW;
+        } else if (status == RecipeStatus.NEEDS_REVIEW && rules.exceedsKcalDeviation(recipe, portion)) {
             var usda = RecipeNutritionCalculator.usdaPerPortion(lines, ingredientsById);
             if (usda.isPresent()) {
                 portion = usda.get();

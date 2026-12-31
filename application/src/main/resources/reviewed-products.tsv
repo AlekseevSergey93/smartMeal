@@ -1,7 +1,13 @@
 department	ingredient_code	names
 BAKING	baking_powder	royal baking powder|baking powder royal
 BAKING	bread	royale white sliced bread|karamolegkos wheat sliced toast bread|royale allinsons wholemeal sliced bread|pema pumpernickel bread
-BAKING	bread	royale wholemeal sliced bread|greek pita bread|fitides pitta bread small
+BAKING	bread	royale wholemeal sliced bread
+PITA	pita	greek pita bread|fitides pitta bread small|fitides large pitta bread|artozym arabic pitta breads|artozym arabic large pitta bread|artozym traditional cyprus pitta bread|fitides lebanese pitta breads|fitides small lebanese pitta breads|fitides large lebanese pitta breads|fitides cypriot pitta bread small|fitides cypriot pitta bread large|artozym medium pitta bread|fitides large greek pitta breads|fitides cyprus pitta bread|fitides pita bread large|fitides large pafitiki pitta bread|fitides pafitiki pitta bread large|sergiou athienitikes pitta breads|sergiou athienitikes small pitta breads|sergiou paphitikes pitta breads
+TAHINI	tahini	armeftis tahini sesame paste|armeftis white tahini|organic tahini agia skepi bio|cypressa sesame paste tahini|m kosmidis tahini bio|tahini unhulled bio terrasana|tahini white bio terrasana|tahini βιο diet food|tahini βιο wholegrain βιοαγρός|tahini βιο wholegrain βιοφρέσκο|m kosmidis whole grain sesame tahini bio|rikkos pure tahini|df tahini raw|df original raw tahini|green foods bio tahini|bio sun wholemeal tahini
+DRY_PULSES	chickpeas_dry	sklavenitis chickpeas thick imported|kaouris chick peas|mitsides large chickpeas|natural life chickpeas|chickpeas bio biosun|chickpeas βιο βιοαγρός|chickpeas|chick peas whole|bio chickpeas|lisko chickpeas
+CANNED_PULSES	chickpeas_canned	campagna chickpeas|campagna chick peas
+COOKED_PULSES	chickpeas_cooked	agrokipos halvatzi prepacked greek cooked chickpeas|halvatzi steam chickpeas|agrokipos halvatzi chickpeas|farmer s fresh steamed chickpeas
+GRAIN	chickpea_flour	chickpeas flour βιο βιοαγρός|chickpeas flour bio βιοαγρός
 BAKING	chocolate	bakandys dark chocolate couverture|bakandys couverture dark chocolate|yiotis cooking white chocolate couverture|nestle dessert cooking milk chocolate couverture
 BAKING	chocolate	nestle dessert cooking dark chocolate couverture|cadbury bournville classic dark chocolate|nestle dessert couverture milk chocolate|parpis dark chocolate couverture
 BAKING	chocolate	parpis white chocolate couverture|parpis milk chocolate couverture|yiotis couverture chocolate drops
