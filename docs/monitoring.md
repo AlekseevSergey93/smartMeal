@@ -31,6 +31,17 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f monitor
 
 Проверьте панель «Доступность источников» и интерфейсы сервера на дашборде «Сеть и сервер». Полный отказ единственного хоста останавливает и отправку уведомлений. Для контроля такого отказа нужен внешний наблюдатель.
 
+### Доступность блюд на действующем VDS
+
+После выпуска V33 и [повторного сопоставления](domain/pricing.md#разовая-команда-на-vds) обновите из того же коммита `monitoring/grant.sh` и `monitoring/grafana/dashboards/coverage.json`. Для уже существующей роли достаточно выдать право чтения нового представления из `/opt/smartmeal`.
+
+```bash
+sudo bash deploy/sm.sh compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_meal \
+  -c 'GRANT SELECT ON monitoring.recipe_coverage TO smartmeal_grafana'
+```
+
+Grafana подхватывает файл из каталога дашбордов. На Mac запустите `bash deploy/grafana.sh` и откройте [Доступность блюд в магазинах](http://127.0.0.1:13000/d/sm-coverage).
+
 ## Telegram
 
 Пока `SMARTMEAL_TELEGRAM_CHAT_ID=` в локальном `.env` пуст, все события остаются в Grafana. После настройки в Telegram уходят критические события, сообщения об их устранении и однократное уведомление о завершении очереди обложек. Предупреждения остаются в Grafana. Проверка правил выполняется каждые 30 секунд. Первое сообщение группы отправляется после ожидания 10 секунд, повтор активного события возможен через 4 часа.
