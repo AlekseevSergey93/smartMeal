@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+DASHBOARDS = ("night", "stores", "prices", "errors", "server", "images", "cover-search", "coverage")
 COMPOSE = ["docker", "compose", "-p", "smartmeal-phase13-test",
            "-f", "docker-compose.yml", "-f", "docker-compose.monitoring.yml",
            "-f", "monitoring/compose.test.yml"]
@@ -45,7 +46,7 @@ def ready():
     rules = [r for g in api("/api/prometheus/grafana/api/v1/rules")["data"]["groups"] for r in g["rules"]]
     assert len(rules) == 18 and all(r.get("health") == "ok" for r in rules), [
         (r["name"], r.get("lastError")) for r in rules if r.get("health") != "ok"]
-    assert len(api("/api/search?type=dash-db")) == 7
+    assert {d["uid"] for d in api("/api/search?type=dash-db")} == {"sm-" + uid for uid in DASHBOARDS}
 
 
 def query(targets):
@@ -79,7 +80,7 @@ assert all(route["receiver"] != "smartmeal-telegram"
            for route in api("/api/v1/provisioning/policies")["routes"])
 for uid in ("smartmeal-db", "smartmeal-prom"):
     assert api("/api/datasources/uid/" + uid + "/health")["status"] == "OK"
-for uid in ("night", "stores", "prices", "errors", "server", "images", "cover-search"):
+for uid in DASHBOARDS:
     dashboard = api("/api/dashboards/uid/sm-" + uid)["dashboard"]
     for panel in dashboard["panels"]:
         query(panel["targets"])
@@ -89,6 +90,7 @@ subprocess.run(COMPOSE + ["exec", "-T", "postgres", "psql", "-X", "-U", "smart_m
                           "-v", "ON_ERROR_STOP=1"], cwd=ROOT, check=True, text=True, input="""
 SET ROLE smartmeal_grafana;
 SELECT count(*) FROM monitoring.nights;
+SELECT count(*) FROM monitoring.recipe_coverage;
 DO $$
 BEGIN
  IF EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace

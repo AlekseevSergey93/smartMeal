@@ -23,6 +23,11 @@ final class ReviewedProducts {
         BAKING("baking|bakery|flour|sugar|pantry|cupboard|bread|cereals"),
         GRAIN("pasta|rice|grain|legume|pulse|pantry|cupboard|cereal|noodle|asian|eastern european|lentils|flour"),
         GROATS("grain|legume|cereal|rice|eastern europe"),
+        BISCUITS("biscuit|cookie|baking|eastern europe|italian gourmet sweets"),
+        ADJIKA("sauce|eastern europe"),
+        BROTH("frozen|brothe-él"),
+        GAME("small game|fresh meat|frozen meat|^frozen$"),
+        OILS("oil|organic|bio|pantry|health food"),
         CURRY("sauce|paste|asian|indian|condiment"),
         SPICE("spice|herb|seasoning|pepper|salt|baking|pantry|cupboard"),
         PANTRY("pantry|cupboard|canned|tins|tinned|preserves|stock|broth|bouillon|paste|sauce|oil|vinegar|"
@@ -38,7 +43,7 @@ final class ReviewedProducts {
         private final Pattern pattern;
 
         Department(String pattern) {
-            this.pattern = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE);
+            this.pattern = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         }
     }
 
@@ -57,7 +62,7 @@ final class ReviewedProducts {
 
     static Optional<String> lookup(String name, String category) {
         Review review = NAMES.get(normalize(name));
-        return review != null && review.department().pattern.matcher(category).find()
+        return review != null && review.department().pattern.matcher(category.strip()).find()
                 ? Optional.of(review.code()) : Optional.empty();
     }
 

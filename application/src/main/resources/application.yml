@@ -172,8 +172,8 @@ smartmeal:
     variants-per-day: 3
     max-shared-recipes: 1       # between two variants of a day
     repeat-interval-days: 3     # a recipe again no earlier than 3 days later (confirmed plans included)
-    # Recipes with a calculated availability score below it are skipped; not calculated yet = allowed
-    min-availability: 0.8
+    # All default shopping items must be available. Unscored recipes wait for pricing.
+    min-availability: 1
     alternatives-limit: 10
   pricing:
     # Opt in on the production server only. Local copies have independent database locks.

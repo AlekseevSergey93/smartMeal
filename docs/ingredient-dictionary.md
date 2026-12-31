@@ -331,3 +331,56 @@ python3 tools/recipe-review/verify_usda.py data/review-audit/usda-sr.zip \
 - В салате 193583 шаги дают 300 г тыквы и две столовые ложки рикотты. При 246 г на чашку из [FDC 170851](https://fdc.nal.usda.gov/food-details/170851/nutrients) это 30,75 г. Масса руколы отсутствует. У гренадера 139359 в шагах 600 г на потрошёную тушку. Привязка исправлена с сиропа на белую рыбу. Съедобный выход неизвестен.
 
 [Таблица USDA](../application/src/main/resources/usda-recipe-nutrients.tsv) содержит 271 профиль и 269 разных FDC ID. Десять новых строк сверены с теми же тремя архивами, что в V30. Помимо корня и корнишона добавлены молотый анис, овсяное молоко, бобовые проростки, чёрная патока, растворимый эспрессо и три молочных профиля. При пересчёте сливок 10% используется молочная смесь 10% [601696](https://fdc.nal.usda.gov/food-details/601696/nutrients), для сливок 20% ближайший профиль 19,1% [170857](https://fdc.nal.usda.gov/food-details/170857/nutrients). Для сметаны с явным требованием «выше 20%» выбран образец с 23,33% [490617](https://fdc.nal.usda.gov/food-details/490617/nutrients). Значения словаря не менялись. У сливок 22% и 23% другие профили. Свежий эстрагон и шалфей остаются без подтверждённых значений USDA, кости нельзя оценить по готовому бульону.
+
+## Разделение ингредиентов для списка покупок · V32
+
+[Миграция](../application/src/main/resources/db/migration/V32__shopping_ingredients.sql) добавляет 40 кодов. Для существующей строки должны совпасть родительский код и полное исходное название. Грибной и рыбный бульон, харисса, конкретные заправки, савоярди и другие виды выпечки получают собственные коды. Кости и обрезки сохраняют прежний код. Сырые строки, количества, выход, связи дублей, сохранённые планы и списки покупок сохраняются. Исключения пользователя копируются с родительских ингредиентов.
+
+`RecipeRecalculationRunner` один раз обрабатывает затронутые рецепты перед командами импорта. Сюда входят блюда с овощным бульоном, поскольку в подобранном товаре есть [сельдерей](https://fetch.com.cy/s/broth-el/p/broth-el-signature-veggie-broth-with-onion-carrot-celery-leeks-tomatoes-mushroom-parsley-ginger-pepper-thyme). Удаление заданий и штатный пересчёт КБЖУ, тегов, аллергенов и статусов выполняются в одной транзакции. При ошибке задания сохраняются до следующего старта. После релиза нужен [повтор сопоставления](domain/pricing.md#разовая-команда-на-vds) для уже загруженных товаров, оценки доступности и кэша стоимости.
+
+### Источники пищевой ценности на 100 г
+
+Числовые ссылки ведут на записи USDA FoodData Central. Для остальных использованы опубликованные данные маркировки. Значения из маркировки хранятся как `MANUAL` и сами по себе не подтверждают полный расчёт USDA. Если клетчатка не указана, в справочнике остаётся NULL. Профиль описывает представителя вида. Например, для Oreo взято шоколадное печенье с кремовой начинкой, для бисквитного печенья — бисквитные палочки, для заправок IDEAL — соответствующие вкусы заправок. Профиль питания не даёт разрешения на подмену одного товара другим.
+
+| Вид | Источник |
+|---|---|
+| Грибной бульон | [1748348 · MUSHROOM STOCK, MUSHROOM](https://fdc.nal.usda.gov/food-details/1748348/nutrients) |
+| Рыбный бульон | [172885 · Soup, stock, fish, home-prepared](https://fdc.nal.usda.gov/food-details/172885/nutrients) |
+| Харисса | [464429 · HARISSA SAUCE](https://fdc.nal.usda.gov/food-details/464429/nutrients) |
+| Зелёная острая аджика | [Этикетка](https://tradewithgeorgia.com/products/green-ajika) |
+| Мегрельская аджика | [Этикетка](https://perek.us/food/kinto/adzhika-megrelskaya) |
+| Итальянская салатная заправка | [171019 · Salad dressing, italian dressing, commercial, regular](https://fdc.nal.usda.gov/food-details/171019/nutrients) |
+| Французская салатная заправка | [171414 · Salad dressing, french dressing, commercial, regular](https://fdc.nal.usda.gov/food-details/171414/nutrients) |
+| Греческая салатная заправка | [387797 · GREEK DRESSING](https://fdc.nal.usda.gov/food-details/387797/nutrients) |
+| Укропный дрессинг | [497636 · DILL DRESSING](https://fdc.nal.usda.gov/food-details/497636/nutrients) |
+| Соус «Винегрет» | [171417 · Salad dressing, home recipe, vinegar and oil](https://fdc.nal.usda.gov/food-details/171417/nutrients) |
+| Малиновый соус «Винегрет» | [1106575 · RASPBERRY VINAIGRETTE, RASPBERRY](https://fdc.nal.usda.gov/food-details/1106575/nutrients) |
+| Салатная заправка «Пряные травы» IDEAL | [582920 · HERB DRESSING & MARINADE](https://fdc.nal.usda.gov/food-details/582920/nutrients) |
+| Салатная заправка «Ароматный чеснок» IDEAL | [2532692 · GARLIC DRESSING](https://fdc.nal.usda.gov/food-details/2532692/nutrients) |
+| Печенье савоярди | [357904 · TORINO, LADY FINGERS, ITALIAN SAVOIARDI](https://fdc.nal.usda.gov/food-details/357904/nutrients) |
+| Бисквитное печенье | [357492 · LADY FINGERS](https://fdc.nal.usda.gov/food-details/357492/nutrients) |
+| Бисквитное печенье в шоколаде | [Этикетка](https://milka.com/cz/produkty/milka-choco-cow-120g-40303/) |
+| Печенье Oreo | [172718 · Cookies, chocolate sandwich, with creme filling, regular](https://fdc.nal.usda.gov/food-details/172718/nutrients) |
+| Печенье Biscoff | [392778 · LOTUS BISCOFF COOKIES](https://fdc.nal.usda.gov/food-details/392778/nutrients) |
+| Печенье «Юбилейное» | [Этикетка](https://markerplus.ru/product/pechene-yubileynoe-tradicionnoe-112g/) |
+| Печенье «Топлёное молоко» | [Этикетка](https://izobiliegroup.ru/catalog/saxarnyie-pechenya/saxarnoe-pechene-so-vkusom-toplenoe-moloko) |
+| Песочное печенье | [174967 · Cookies, shortbread, commercially prepared, plain](https://fdc.nal.usda.gov/food-details/174967/nutrients) |
+| Сливочное печенье | [174950 · Cookies, butter, commercially prepared, enriched](https://fdc.nal.usda.gov/food-details/174950/nutrients) |
+| Миндальное печенье | [391997 · ALMOND COOKIES](https://fdc.nal.usda.gov/food-details/391997/nutrients) |
+| Амаретти | [1126984 · AMARETTI CRISP ALMOND COOKIES, AMARETTI](https://fdc.nal.usda.gov/food-details/1126984/nutrients) |
+| Шоколадное печенье | [387373 · CHOCOLATE COOKIES](https://fdc.nal.usda.gov/food-details/387373/nutrients) |
+| Овсяное печенье | [172725 · Cookies, oatmeal, commercially prepared, regular](https://fdc.nal.usda.gov/food-details/172725/nutrients) |
+| Имбирное печенье | [174956 · Cookies, gingersnaps](https://fdc.nal.usda.gov/food-details/174956/nutrients) |
+| Пряники | [1134074 · GINGERBREAD COOKIES, GINGERBREAD](https://fdc.nal.usda.gov/food-details/1134074/nutrients) |
+| Тульские пряники | [Этикетка](https://medovye.com/catalog/tulskie_pryaniki/traditsionnye-tulski-pryaniki/tulskiy-pryanik-serdechko/) |
+| Шоколадные пряники | [1162154 · CHOCOLATE COATED FINE NUREMBERG GINGERBREAD (OBLATEN-LEBKUCHEN) COOKIES, CHOCOLATE COATED](https://fdc.nal.usda.gov/food-details/1162154/nutrients) |
+| Печенье из муки грубого помола | [Этикетка](https://papadopoulou.gr/en/product/digestive-bicuits/) |
+| Вафельные коржи | [Этикетка](https://metro.zakaz.ua/ru/products/korzhi-fain-laif-90g-ukrayina--04820284566278/) |
+| Шоколадные вафельные коржи | [Этикетка](https://ru.kolobok.eu/oplatkove-listy-assorti-s-kakao-90g-lekorna--u040011.html) |
+| Медовые коржи | [Этикетка](https://cheroka.ru/products/korzhi-dlya-torta-zavarnye-medovik-cheroka/) |
+| Вафли | [172736 · Cookies, sugar wafers with creme filling, regular](https://fdc.nal.usda.gov/food-details/172736/nutrients) |
+| Ванильные вафли | [174974 · Cookies, vanilla wafers, higher fat](https://fdc.nal.usda.gov/food-details/174974/nutrients) |
+| Шоколадные вафли | [172714 · Cookies, chocolate wafers](https://fdc.nal.usda.gov/food-details/172714/nutrients) |
+| Безглютеновое печенье | [167593 · Glutino, Gluten Free Cookies, Vanilla Creme](https://fdc.nal.usda.gov/food-details/167593/nutrients) |
+| Гречневое печенье | [Этикетка](https://prohleb.ru/pechene-sdobnoe-grechnevoe/) |
+| Рисовое печенье | [Этикетка](https://megamarket.ru/catalog/details/pechene-russkiy-desert-risovoe-100-g-100068364394/) |

@@ -112,6 +112,9 @@ final class GroceryRules {
     private static final Pattern LIVER = Pattern.compile("(?:fresh )?(?:beef|veal|calf|ox) liver(?: kg| gr| g)?");
     private static final Pattern CANDY = Pattern.compile("m m(?: s)? (?:chocolate|salted caramel)");
     // Unlike a pack size, the fat content selects a distinct ingredient in the recipe dictionary.
+    private static final Pattern DRINKING_CREAM_10 = Pattern.compile(
+            "(?:drinking cream for coffee \"svalya\" sterilized 10\\s*% \\d+\\s*ml"
+                    + "|ultra-pasteurized drinking cream\\s*10\\s*% \"galichina\" \\d+\\s*g)", Pattern.CASE_INSENSITIVE);
     private static final Pattern CREAM = Pattern.compile(
             "(?:(?:meggle )?(?:milk |dairy )?|alambra (?:milk|cooking|whipping) )cream (10|20|22|23)\\s*%(?: fat)?(?:,? \\d+\\s*(?:l|ml|g))?", Pattern.CASE_INSENSITIVE);
 
@@ -124,6 +127,9 @@ final class GroceryRules {
         String shelf = category == null ? "" : category.toLowerCase(Locale.ROOT);
         if ((shelf.contains("dairy") || shelf.contains("milk cream")) && !shelf.contains("sour cream")
                 && !shelf.contains("ice cream")) {
+            if (DRINKING_CREAM_10.matcher(original.strip()).matches()) {
+                return "cream 10%";
+            }
             Matcher cream = CREAM.matcher(original.strip());
             if (cream.matches()) {
                 return "cream " + cream.group(1) + "%";

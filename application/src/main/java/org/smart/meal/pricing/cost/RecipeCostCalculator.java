@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * Cost of one portion of a recipe = Σ grams of a line × price of a gram of its ingredient, rounded to cents.
- * Staples and "to taste" lines are not bought for a meal and cost nothing. The cost is unknown (the recipe is
+ * Staples and "to taste" lines are excluded from portion cost, independently of cart availability. The cost is unknown (the recipe is
  * absent from the result) when any other line is not matched, has no weight or its ingredient has no price:
  * an underestimated cost would mislead the budget more than an unknown one.
  */

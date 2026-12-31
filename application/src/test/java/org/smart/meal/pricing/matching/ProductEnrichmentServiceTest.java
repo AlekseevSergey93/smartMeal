@@ -224,6 +224,35 @@ class ProductEnrichmentServiceTest {
     }
 
     @Test
+    void rematchesSpecificGroceriesWithoutAcceptingFlavoursOrOtherDepartments() {
+        TestStores.Store store = stores.store();
+        UUID lamb = stores.product(store, "Mince Βio Of Lamb And Sheep 200g Biopolar").category("Frozen").insert();
+        UUID stock = stores.product(store, "Frozen Brothe-Él Signature Organic Unsalted Veggie Broth, 1 L")
+                .category("Local / Brothe-Él").insert();
+        UUID fingers = stores.product(store, "Frou Frou Savoiardi 200g").category("Baking").insert();
+        UUID sauce = stores.product(store, "Adjika Red 190g").category("Sauces").insert();
+        UUID dairy = stores.product(store, "Ultra-Pasteurized Drinking Cream10% \"Galichina\" 200g")
+                .category("Dairy products").insert();
+        UUID coffee = stores.product(store, "Drinking Cream For Coffee \"Svalya\" Sterilized 10% 250ml")
+                .category("Dairy products").insert();
+        UUID bar = stores.product(store, "Papadopoulou Digestive Bar 28g").category("Biscuits").insert();
+        UUID filled = stores.product(store, "Lotus Biscoff Cream150g").category("Biscuits").insert();
+        UUID cubes = stores.product(store, "Veggie Broth Cubes").category("Frozen").insert();
+        UUID flavour = stores.product(store, "Croutons With Adjika Flavor 70g").category("Snacks").insert();
+        UUID pet = stores.product(store, "Mince Βio Of Lamb And Sheep 200g Biopolar").category("Pet food").insert();
+        enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+        Map.of(lamb, "minced_lamb", stock, "vegetable_broth", fingers, "savoiardi",
+                sauce, "adjika", dairy, "cream_10", coffee, "cream_10").forEach((id, code) -> {
+            assertThat(ingredientCode(id)).isEqualTo(code);
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        });
+        for (UUID id : List.of(bar, filled, cubes, flavour, pet)) {
+            assertThat(row(id)).doesNotContainEntry("match_status", "AUTO");
+        }
+    }
+
+    @Test
     void distinguishesMilkCreamFatContentFromSourCream() {
         TestStores.Store store = stores.store();
         UUID cream = stores.product(store, "MEGGLE Milk Cream 20% Fat 250ml").category("Chilled / Milk Creams").insert();

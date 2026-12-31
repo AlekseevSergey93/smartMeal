@@ -12,8 +12,8 @@ import java.util.UUID;
  * @param excludedAllergens     recipe must not contain any of these allergens
  * @param excludedIngredientIds recipe must not contain any of these ingredients
  * @param excludedIngredientCategories recipe must not contain an ingredient of these groups
- * @param minAvailability       minimal availability score; recipes whose score is not calculated yet
- *                              ({@code NULL}, before pricing) pass the filter; {@code null} = no filter
+ * @param minAvailability       minimum computed availability score, excluding unscored recipes;
+ *                              {@code null} disables the filter
  * @param recipeIds             only these recipes; empty = any
  */
 public record RecipeCandidateFilter(

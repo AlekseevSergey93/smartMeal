@@ -27,7 +27,7 @@ class RecipeCandidateQueryTest {
     @Test
     void onlyActiveCanonicalAvailableRecipesMatchingRestrictions() {
         TestRecipes recipes = new TestRecipes(jdbc);
-        UUID plain = recipes.recipe("MAIN", 600).insert();
+        UUID plain = recipes.recipe("MAIN", 600).availability("1").insert();
         UUID availabilityUnknown = recipes.recipe("MAIN", 600).insert();
         UUID available = recipes.recipe("MAIN", 600).availability("0.9").insert();
         UUID unavailable = recipes.recipe("MAIN", 600).availability("0.5").insert();
@@ -42,8 +42,9 @@ class RecipeCandidateQueryTest {
                 withChicken, withRice, italian, soup);
 
         assertThat(ids(new RecipeCandidateFilter(null, null, null, null, null, new BigDecimal("0.8"), all)))
-                .containsExactlyInAnyOrder(plain, availabilityUnknown, available, withEggs, withChicken, withRice,
-                        italian, soup);
+                .containsExactlyInAnyOrder(plain, available);
+        assertThat(ids(new RecipeCandidateFilter(null, null, null, null, null, BigDecimal.ONE, all)))
+                .containsExactly(plain);
 
         assertThat(ids(new RecipeCandidateFilter(Set.of(MealCategory.SOUP), null, null, null, null, null, all)))
                 .containsExactly(soup);
