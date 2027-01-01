@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression tests of {@link IngredientMatcher} on the real dictionary through V34
+ * Regression tests of {@link IngredientMatcher} on the real dictionary through V35
  * (docs/ingredient-dictionary.md): names of eda.ru recipes that matched nothing, matched a wrong ingredient by a
  * similar word form ("водка" ~ "вода") or mixed dried and fresh forms. Weights of units from V19 and V21 are checked
  * on whole eda.ru lines: parsing, matching and conversion to grams.
@@ -67,6 +67,14 @@ class IngredientDictionaryTest {
 
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource(textBlock = """
+            Белое сухое вино,               wine_white_dry
+            Сухое красное вино,             wine_red_dry
+            Белое сладкое вино,             wine_white_sweet
+            Белое полусухое вино,           wine_white_semi_dry
+            Белое сухое игристое вино,      wine_sparkling
+            Красный винный соус,            wine_sauce
+            Сельдь в красном винном соусе,  herring_wine_sauce
+            Безалкогольный сидр,            cider_alcohol_free
             Зелень,                         fresh_herbs
             Рукола,                         lettuce
             Коньяк,                         brandy

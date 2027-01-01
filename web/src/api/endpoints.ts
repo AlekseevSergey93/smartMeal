@@ -99,6 +99,8 @@ export const shoppingApi = {
   get: (listId: string) => request<ShoppingListResponse>('GET', `/shopping-lists/${listId}`),
   setInclude: (listId: string, itemId: string, include: boolean) =>
     request<ShoppingListResponse>('PATCH', `/shopping-lists/${listId}/items/${itemId}`, { include }),
+  chooseProduct: (listId: string, itemId: string, productId: string | null) =>
+    request<CartOptionsResponse>('PUT', `/shopping-lists/${listId}/items/${itemId}/product`, { productId }),
   cartOptions: (listId: string) => request<CartOptionsResponse>('GET', `/shopping-lists/${listId}/cart-options`),
 };
 

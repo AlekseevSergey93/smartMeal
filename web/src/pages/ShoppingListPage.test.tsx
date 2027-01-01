@@ -40,13 +40,14 @@ function option(entries: [string, string[], number][], savings: number | null,
   };
 }
 
-function show(cart: Partial<CartOptionsResponse>) {
+function show(cart: Partial<CartOptionsResponse>, routes: Record<string, object> = {}) {
   const calls = mockFetch({
     'GET /api/v1/shopping-lists/l1': list(true),
     'PATCH /api/v1/shopping-lists/l1/items/chicken': list(false),
     'GET /api/v1/shopping-lists/l1/cart-options': {
       shoppingListId: 'l1', maxStores: 2, options: [], missing: [], comparison: [], searchLimited: false, ...cart,
     },
+    ...routes,
   });
   render(
     <MemoryRouter initialEntries={['/shopping/l1']}>
@@ -131,6 +132,71 @@ describe('ShoppingListPage', () => {
     expect(screen.getByText(/Below the minimum order/)).toHaveTextContent('Market');
     expect(screen.getByText(/Pack weight/)).toBeVisible();
     expect(screen.queryByText(/€|Savings/)).not.toBeInTheDocument();
+  });
+
+  it('selects a bottle, shows the use and remainder, then restores automatic pricing', async () => {
+    function response(manual: boolean): CartOptionsResponse {
+      const row = option([['Market', ['wine'], manual ? 8 : 6]], 0);
+      const alternatives = [6, 8].map(price => ({
+        productId: 'w' + price, productName: 'Dry white ' + price, packGrams: 742.5, packMl: 750,
+        packs: 1, cost: price, packPrice: price, wineTier: 'STANDARD' as const, pricePer750Ml: price,
+      }));
+      Object.assign(row.stores[0].lines[0], alternatives[manual ? 1 : 0], {
+        grams: 148.5, neededMl: 150, usedCost: manual ? 1.6 : 1.2, remainingMl: 600, alternatives,
+      });
+      return { shoppingListId: 'l1', maxStores: 1, options: [row], comparison: [], missing: [],
+        searchLimited: false, selections: manual
+          ? [{ shoppingItemId: 'wine', itemName: 'White wine', productId: 'w8', available: true }] : [] };
+    }
+    const calls = show(response(false), {
+      'PUT /api/v1/shopping-lists/l1/items/wine/product': ({ body }: { body: { productId: string | null } }) =>
+        ({ body: response(body.productId === 'w8') }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Find the cheapest purchase' }));
+    await userEvent.click(await screen.findByText(/Choose a product/));
+    await userEvent.click(screen.getByRole('radio', { name: /Dry white 8/ }));
+    expect(await screen.findByText(/Recipes use 150 ml worth €1.60.*600 ml left over/)).toBeVisible();
+    expect(screen.getByText(/Purchase details/)).toHaveTextContent('€8.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Use automatic selection' }));
+    await waitFor(() => expect(screen.getByText(/Purchase details/)).toHaveTextContent('€6.00'));
+    expect(calls.filter(c => c.method === 'PUT').map(c => c.body)).toEqual([{ productId: 'w8' }, { productId: null }]);
+  });
+
+  it('refreshes offers when a product disappears between calculation and selection', async () => {
+    const row = option([['Market', ['Rice'], 6]], 0);
+    const line = row.stores[0].lines[0];
+    line.alternatives = [line, { ...line, productId: 'other', productName: 'Other rice' }]
+      .map(({ productId, productName, packGrams, packPrice, packs, cost }) =>
+        ({ productId, productName, packGrams, packPrice, packs, cost, packMl: null, wineTier: null, pricePer750Ml: null }));
+    let available = true;
+    show({}, {
+      'GET /api/v1/shopping-lists/l1/cart-options': () => ({ body: {
+        shoppingListId: 'l1', maxStores: 1, missing: [], comparison: [], searchLimited: false,
+        options: available ? [row] : [option([['Market', ['Rice'], 7]], 0)],
+      } }),
+      'PUT /api/v1/shopping-lists/l1/items/Rice/product': () => {
+        available = false;
+        return { status: 409 };
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Find the cheapest purchase' }));
+    await userEvent.click(await screen.findByText(/Choose a product/));
+    await userEvent.click(screen.getByRole('radio', { name: /Other rice/ }));
+    expect(await screen.findByText(/Your choice was not saved/)).toBeVisible();
+    expect(await screen.findByText(/Purchase details/)).toHaveTextContent('€7.00');
+    expect(screen.queryByText(/Other rice/)).not.toBeInTheDocument();
+  });
+
+  it('can mark wine as already at home without making it a staple', async () => {
+    const wine = { ...item('wine', 'Wine', true), category: 'ALCOHOL' as const };
+    const calls = show({}, {
+      'GET /api/v1/shopping-lists/l1': { ...list(true), items: [wine] },
+      'PATCH /api/v1/shopping-lists/l1/items/wine': { ...list(true), items: [{ ...wine, include: false }] },
+    });
+    const button = await screen.findByRole('button', { name: 'Already at home — Wine' });
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ include: false });
   });
 
   it('shows product links and clears the calculation after excluding an item', async () => {

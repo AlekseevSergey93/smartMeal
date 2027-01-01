@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../api/client';
 import { shoppingApi } from '../api/endpoints';
 import type { CartOptionsResponse, ShoppingItemResponse } from '../api/types';
 import { CartOptions } from './CartOptions';
@@ -17,6 +18,7 @@ export function ShoppingListPage() {
   // Cart options depend on the included items: they are recalculated on demand, never kept stale.
   const [cart, setCart] = useState<CartOptionsResponse | null>(null);
   const [cartError, setCartError] = useState<unknown>();
+  const [choiceExpired, setChoiceExpired] = useState(false);
   const [cartLoading, setCartLoading] = useState(false);
 
   async function toggle(item: ShoppingItemResponse) {
@@ -25,6 +27,8 @@ export function ShoppingListPage() {
     try {
       list.setData(await shoppingApi.setInclude(id, item.id, !item.include));
       setCart(null);
+      setChoiceExpired(false);
+      if (cart && item.category === 'ALCOHOL') await findCart();
     } catch (e) {
       setError(e);
     } finally {
@@ -32,10 +36,21 @@ export function ShoppingListPage() {
     }
   }
 
-  async function findCart() {
+  async function findCart(change?: { itemId: string; productId: string | null }) {
     setCartLoading(true);
     setCartError(undefined);
+    setChoiceExpired(false);
     try {
+      if (change) {
+        try {
+          setCart(await shoppingApi.chooseProduct(id, change.itemId, change.productId));
+          return;
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 409)) throw e;
+          setCart(null);
+          setChoiceExpired(true);
+        }
+      }
       setCart(await shoppingApi.cartOptions(id));
     } catch (e) {
       setCartError(e);
@@ -66,13 +81,17 @@ export function ShoppingListPage() {
             <section className="card stack">
               <h2>{t('shopping.cartOptions')}</h2>
               <div>
-                <button type="button" className="primary" disabled={cartLoading || pending !== null} onClick={findCart}>
+                <button type="button" className="primary" disabled={cartLoading || pending !== null} onClick={() => findCart()}>
                   {t('shopping.findCart')}
                 </button>
               </div>
               {cartLoading && <Loading />}
+              {choiceExpired && <p role="status">{t('shopping.choiceExpired')}</p>}
               <ErrorBox error={cartError} />
-              {cart && <CartOptions cart={cart} />}
+              {cart && cart.shoppingListId === id && (
+                <CartOptions cart={cart} busy={cartLoading || pending !== null}
+                             onChoose={(itemId, productId) => findCart({ itemId, productId })} />
+              )}
             </section>
           </>
         )}
@@ -96,6 +115,11 @@ function ItemTable({ items, busy, onToggle }: {
                    aria-label={t('shopping.include')} onChange={() => onToggle(item)} />
             <span>{item.name}</span>
           </label>
+          {item.category === 'ALCOHOL' && (
+            <button type="button" className="chip small" aria-pressed={!item.include}
+                    aria-label={t('shopping.atHomeItem', { item: item.name })} disabled={busy}
+                    onClick={() => onToggle(item)}>{t('shopping.atHome')}</button>
+          )}
           <span className="muted">
             {item.quantity !== null && item.unit
               ? `${formatNumber(item.quantity, 2)} ${t(`enums.unit.${item.unit}`)}`

@@ -18,15 +18,18 @@ WITH stores AS (
                 THEN '(^|[^a-z0-9.,])(non[ -]?alcoholic|alcohol[ -]?free|zero alcohol|0([.,]0+)? *%)([^a-z0-9]|$)'
                      || CASE WHEN path = 'drinks/spirits & mixers'
                              THEN '|^(schweppes pink grapefruit|tonic water|soda water|ginger ale)\M'
+                             -- Keep potential dry wines for the price and pack check at the next sync.
+                             WHEN path = 'drinks/wine' THEN '|\mdry\M'
                              ELSE '' END
            END AS keep_name
     FROM normalized
-    WHERE path ~ '^(personal care|home & cleaning|pets|baby food|baby milk|alcohol|alcoholic beverages)(/|$)'
+    WHERE path !~ '^(drinks/(wines & champagnes|alcoholic beverages)|alcohol|alcoholic beverages)/(.*/)?(red|white) wines?$'
+      AND (path ~ '^(personal care|home & cleaning|pets|baby food|baby milk|alcohol|alcoholic beverages)(/|$)'
        OR (metro AND (path ~ '^baby & special diet/baby (care|food)(/|$)'
                       OR path ~ '^drinks/(beer & cider|spirits & mixers|wine)(/|$)'))
        OR (NOT metro AND (
            path ~ '^(baby|pet pantry|home essentials|sun care|cosmetics & personal hygiene products|laundry,cleaning & paper|stationary|stationery)(/|$)'
-           OR path ~ '^drinks/(beers|apple ciders|alcoholic beverages|wines & champagnes)(/|$)'))
+           OR path ~ '^drinks/(beers|apple ciders|alcoholic beverages|wines & champagnes)(/|$)')))
 ), products AS (
     SELECT p.id, e.code, e.category, p.is_deleted, p.match_status
     FROM store_product p JOIN excluded e USING (store_id, category)

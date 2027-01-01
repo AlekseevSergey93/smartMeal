@@ -9,5 +9,6 @@ public record PreferencesResponse(
         Set<Cuisine> cuisines,
         int mealsPerDay,
         int maxStores,
-        BigDecimal visitPenaltyEur
+        BigDecimal visitPenaltyEur,
+        WineTier wineTier
 ) {}

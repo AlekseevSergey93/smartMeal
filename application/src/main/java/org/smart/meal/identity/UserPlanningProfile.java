@@ -35,7 +35,8 @@ public record UserPlanningProfile(
         Set<Cuisine> cuisines,
         int mealsPerDay,
         int maxStores,
-        BigDecimal visitPenaltyEur
+        BigDecimal visitPenaltyEur,
+        WineTier wineTier
 ) {
     public static final int STORE_LIMIT = 5;
 

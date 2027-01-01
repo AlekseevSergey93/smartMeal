@@ -97,7 +97,8 @@ class IngredientSearchTest {
     void referencesContainLocalizedIngredientCategories() throws Exception {
         mockMvc.perform(get("/api/v1/catalog/references").header(HttpHeaders.ACCEPT_LANGUAGE, "ru"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ingredientCategories", hasSize(9)))
+                .andExpect(jsonPath("$.ingredientCategories", hasSize(10)))
+                .andExpect(jsonPath("$.ingredientCategories[?(@.code == 'ALCOHOL')].name").value("Алкоголь"))
                 .andExpect(jsonPath("$.ingredientCategories[?(@.code == 'FISH')].name").value("Рыба и морепродукты"));
     }
 }

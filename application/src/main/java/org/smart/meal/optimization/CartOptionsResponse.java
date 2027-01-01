@@ -11,5 +11,8 @@ import java.util.UUID;
  */
 public record CartOptionsResponse(UUID shoppingListId, int maxStores, List<CartOptionResponse> options,
                                   List<CartOptionResponse> comparison, List<MissingItemResponse> missing,
-                                  boolean searchLimited) {
+                                  boolean searchLimited, List<Selection> selections) {
+
+    /** Remain visible even if the chosen store no longer meets its minimum order. */
+    public record Selection(UUID shoppingItemId, String itemName, UUID productId, boolean available) {}
 }

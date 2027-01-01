@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import org.smart.meal.catalog.Cuisine;
+import org.smart.meal.identity.WineTier;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -49,6 +50,10 @@ public class UserPreference {
     @Column(name = "visit_penalty_eur", nullable = false)
     private BigDecimal visitPenaltyEur;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "wine_tier", nullable = false)
+    private WineTier wineTier = WineTier.STANDARD;
+
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
@@ -61,6 +66,10 @@ public class UserPreference {
         preference.userId = Objects.requireNonNull(userId, "userId");
         preference.update(Set.of(), DEFAULT_MEALS_PER_DAY, DEFAULT_MAX_STORES, DEFAULT_VISIT_PENALTY_EUR);
         return preference;
+    }
+
+    public void preferWine(WineTier tier) {
+        this.wineTier = Objects.requireNonNull(tier);
     }
 
     public void update(Collection<Cuisine> cuisines, int mealsPerDay, int maxStores, BigDecimal visitPenaltyEur) {

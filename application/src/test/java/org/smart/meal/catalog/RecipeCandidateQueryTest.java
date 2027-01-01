@@ -72,6 +72,17 @@ class RecipeCandidateQueryTest {
     }
 
     @Test
+    void excludingAlcoholCoversCookingWinesAndSpiritsButNotAlcoholFreeProducts() {
+        TestRecipes recipes = new TestRecipes(jdbc);
+        UUID red = recipes.recipe("MAIN", 420).ingredients("wine_red_dry").insert();
+        UUID white = recipes.recipe("MAIN", 420).ingredients("wine_white_dry").insert();
+        UUID rum = recipes.recipe("DESSERT", 200).ingredients("rum").insert();
+        UUID cider = recipes.recipe("MAIN", 430).ingredients("cider_alcohol_free").insert();
+        assertThat(ids(new RecipeCandidateFilter(null, null, null, null, Set.of(IngredientCategory.ALCOHOL),
+                null, Set.of(red, white, rum, cider)))).containsExactly(cider);
+    }
+
+    @Test
     void candidateCarriesCategoryCuisineAndPortionNutrition() {
         UUID id = new TestRecipes(jdbc).recipe("BREAKFAST", 400).insert();
 

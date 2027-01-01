@@ -1,5 +1,6 @@
 package org.smart.meal.pricing.sync;
 
+import org.smart.meal.pricing.domain.WineSelection;
 import org.smart.meal.pricing.scraper.ScrapedProduct;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -152,6 +153,19 @@ class SyncSteps {
     void refreshSeen(UUID runId, OffsetDateTime now) {
         jdbc.update(DELETE_RENAMED_TRANSLATIONS, runId);
         jdbc.update(REFRESH_SEEN, now, runId);
+    }
+
+    /** Upgrade existing pending cards too. Reviewed decisions always win. */
+    void matchWines(UUID storeId, List<ScrapedProduct> selected) {
+        List<Object[]> rows = selected.stream().filter(p -> WineSelection.shelf(p.category()))
+                .map(p -> new Object[]{WineSelection.code(p.category(), p.name()), storeId, p.externalId()})
+                .filter(row -> row[0] != null).toList();
+        if (rows.isEmpty()) return;
+        jdbc.batchUpdate("""
+                UPDATE store_product p SET ingredient_id = i.id, match_confidence = 1, match_status = 'AUTO'
+                FROM ingredient i WHERE i.code = ? AND p.store_id = ? AND p.external_id = ?
+                  AND (p.match_status IS NULL OR p.match_status IN ('AUTO','PENDING'))
+                """, rows);
     }
 
     /** A too long value of a source must not fail the whole run. */

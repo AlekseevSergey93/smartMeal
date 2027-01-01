@@ -7,6 +7,8 @@ import org.smart.meal.i18n.AppLocale;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
+import org.smart.meal.pricing.domain.WineSelection;
+import org.smart.meal.pricing.domain.EffectivePrice;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -66,10 +68,17 @@ public class PortionCostComputation {
                 rs.getBigDecimal("regular_price"),
                 rs.getBigDecimal("promo_price"),
                 rs.getObject("promo_until", LocalDate.class)));
-        Set<UUID> available = products.stream().map(PricedProduct::ingredientId).collect(Collectors.toSet());
-        Map<UUID, IngredientMeasure> measures = ingredients.findMeasures(available, AppLocale.BASE).stream()
+        Set<UUID> ingredientIds = products.stream().map(PricedProduct::ingredientId).collect(Collectors.toSet());
+        Map<UUID, IngredientMeasure> measures = ingredients.findMeasures(ingredientIds, AppLocale.BASE).stream()
                 .collect(Collectors.toMap(IngredientMeasure::id, Function.identity()));
-        return new Prices(available, IngredientPriceCalculator.pricePerGram(products, measures, LocalDate.now()));
+        LocalDate today = LocalDate.now();
+        products.removeIf(p -> {
+            IngredientMeasure measure = measures.get(p.ingredientId());
+            return measure != null && WineSelection.dry(measure.code()) && WineSelection.tier(
+                    EffectivePrice.of(p.regularPrice(), p.promoPrice(), p.promoUntil(), today), p.pack()) == null;
+        });
+        Set<UUID> available = products.stream().map(PricedProduct::ingredientId).collect(Collectors.toSet());
+        return new Prices(available, IngredientPriceCalculator.pricePerGram(products, measures, today));
     }
 
     /** Known portion costs of the given recipes. */
