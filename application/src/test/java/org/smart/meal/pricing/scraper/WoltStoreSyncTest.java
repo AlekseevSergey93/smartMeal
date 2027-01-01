@@ -78,6 +78,8 @@ class WoltStoreSyncTest {
                         {"queryKey":["venue-assortment","category-listing","%s"],"state":{"data":{"categories":[
                         {"id":"pets","slug":"pet-pantry","name":"Pet Pantry","subcategories":[
                           {"id":"cats","slug":"cats","name":"Cats","subcategories":[]}]},
+                        {"id":"garden","slug":"garden","name":"GARDEN  & FLOWER STORE","subcategories":[
+                          {"id":"plants","slug":"plants","name":"Outdoor Plants","subcategories":[]}]},
                         {"id":"new","slug":"new","name":"New","subcategories":[]},
                         {"id":"baby","slug":"baby","name":"Baby","subcategories":[
                           {"id":"wipes","slug":"wipes","name":"Wet Wipes","subcategories":[]},

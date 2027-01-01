@@ -211,7 +211,7 @@ final class WoltScraper implements StoreScraper {
                 if (!id.isTextual() || id.asText().isBlank()) {
                     throw new ScraperException(FailureKind.VALIDATION, "Invalid Wolt item ID in " + category.slug());
                 }
-                expected.merge(id.asText(), department, (first, next) -> admissible(first) ? first : next);
+                expected.merge(id.asText(), department, (first, next) -> admissible(first, null) ? first : next);
             }
         }
         int skipped = 0;
@@ -223,7 +223,7 @@ final class WoltScraper implements StoreScraper {
             missing.remove(id);
             Category department = expected.getOrDefault(id, category);
             // An unassigned collection card may still be admitted by its own department later.
-            if (!admissible(department)) {
+            if (!admissible(department, item.path("name").textValue())) {
                 stats.getSample().record(id, item, "FILTERED");
                 skipped++;
                 stats.products(products.size(), 1, 0);
@@ -245,8 +245,8 @@ final class WoltScraper implements StoreScraper {
         return skipped;
     }
 
-    private boolean admissible(Category department) {
-        return !filter.excluded(code, department.name()) && !filter.collection(department.name());
+    private boolean admissible(Category department, String name) {
+        return !filter.excluded(code, department.name(), name) && !filter.collection(department.name());
     }
 
     private ScrapedProduct product(JsonNode item, String id, String category) throws IOException {
