@@ -31,7 +31,7 @@ public final class PackSelector {
                         .thenComparing(line -> line.offer().productId()));
     }
 
-    static Optional<CartLine> line(PurchaseItem item, StoreOffer offer) {
+    public static Optional<CartLine> line(PurchaseItem item, StoreOffer offer) {
         int packs;
         if (item.grams() == null || item.grams().signum() <= 0) {
             packs = 1;

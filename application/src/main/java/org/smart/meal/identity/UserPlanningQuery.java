@@ -48,6 +48,6 @@ public class UserPlanningQuery {
                 preference.getCuisines(),
                 preference.getMealsPerDay(),
                 preference.getMaxStores(),
-                preference.getVisitPenaltyEur());
+                preference.getVisitPenaltyEur(), preference.getWineTier());
     }
 }

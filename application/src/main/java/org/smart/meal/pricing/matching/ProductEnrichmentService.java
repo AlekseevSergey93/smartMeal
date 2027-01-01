@@ -11,6 +11,7 @@ import org.smart.meal.pricing.ProductClassifier;
 import org.smart.meal.pricing.StoreNotFoundException;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
+import org.smart.meal.pricing.domain.WineSelection;
 import org.smart.meal.pricing.matching.ProductMatcher.Candidate;
 import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.sync.PricingProperties;
@@ -203,6 +204,8 @@ public class ProductEnrichmentService {
                         (rs, row) -> new Unmatched(rs.getObject("id", UUID.class), rs.getString("name_original"),
                                 rs.getString("name_en"), rs.getString("brand"), rs.getString("category")),
                         store.getId()).stream()
+                // Wine selection runs at the snapshot boundary, with pack, stock and price information.
+                .filter(p -> WineSelection.code(p.category(), p.nameOriginal()) == null)
                 .filter(p -> !filter.excluded(store.getCode(), p.category(), p.nameOriginal()))
                 .toList();
     }
@@ -216,7 +219,9 @@ public class ProductEnrichmentService {
         List<Integer> uncertain = new ArrayList<>();
         for (int i = 0; i < products.size(); i++) {
             Unmatched product = products.get(i);
-            if (GroceryRules.unsuitable(product.nameOriginal(), product.brand(), product.category())
+            // Other alcoholic cards on legacy wine shelves stay pending until the next complete sync.
+            if ((WineSelection.shelf(product.category()) && !ProductImportFilter.alcoholFree(product.nameOriginal()))
+                    || GroceryRules.unsuitable(product.nameOriginal(), product.brand(), product.category())
                     || !product.nameOriginal().equals(product.text()) && GroceryRules.unsuitable(product.text(), null, null)) {
                 byRules.add(Optional.empty());
                 continue;

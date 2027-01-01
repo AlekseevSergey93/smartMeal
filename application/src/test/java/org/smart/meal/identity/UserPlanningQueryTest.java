@@ -67,7 +67,7 @@ class UserPlanningQueryTest {
         List<IngredientRef> excluded = restrictions.replaceExcludedIngredients(userId,
                 new ExcludedIngredientsRequest(Set.of("garlic")), AppLocale.EN);
         restrictions.replaceExcludedCategories(userId, new ExcludedCategoriesRequest(Set.of(IngredientCategory.FISH)));
-        preferences.updatePreferences(userId, new PreferencesRequest(Set.of(Cuisine.GREEK), 4, 3, new BigDecimal("2.50")));
+        preferences.updatePreferences(userId, new PreferencesRequest(Set.of(Cuisine.GREEK), 4, 3, new BigDecimal("2.50"), WineTier.PREMIUM));
 
         UserPlanningProfile profile = query.get(userId);
 
@@ -78,6 +78,7 @@ class UserPlanningQueryTest {
         assertThat(profile.excludedIngredientIds()).containsExactly(excluded.getFirst().id());
         assertThat(profile.excludedIngredientCategories()).containsExactly(IngredientCategory.FISH);
         assertThat(profile.cuisines()).containsExactly(Cuisine.GREEK);
+        assertThat(profile.wineTier()).isEqualTo(WineTier.PREMIUM);
         assertThat(profile.mealsPerDay()).isEqualTo(4);
         assertThat(profile.visitPenaltyEur()).isEqualByComparingTo("2.50");
     }

@@ -8,6 +8,7 @@ import org.smart.meal.pricing.domain.EffectivePrice;
 import org.smart.meal.pricing.domain.Pack;
 import org.smart.meal.pricing.domain.PackParser;
 import org.smart.meal.pricing.domain.PackUnit;
+import org.smart.meal.pricing.domain.WineSelection;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -83,17 +85,23 @@ public class StoreOfferQuery {
             BigDecimal packQty = rs.getBigDecimal("pack_qty");
             Pack pack = packQty == null ? null : new Pack(packQty, PackUnit.valueOf(rs.getString("pack_unit")));
             IngredientMeasure measure = measures.get(ingredientId);
+            pack = PackParser.forPricing(pack, rs.getString("wolt_name"));
+            BigDecimal price = EffectivePrice.of(rs.getBigDecimal("regular_price"), rs.getBigDecimal("promo_price"),
+                    rs.getObject("promo_until", LocalDate.class), today);
+            boolean dryWine = measure != null && WineSelection.dry(measure.code());
+            var tier = dryWine ? WineSelection.tier(price, pack) : null;
+            // A promotion may expire between two synchronizations.
+            if (dryWine && tier == null) return null;
             return new StoreOffer(
                     rs.getObject("id", UUID.class),
                     rs.getObject("store_id", UUID.class),
                     ingredientId,
                     rs.getString("name"),
-                    measure == null ? null : IngredientPriceCalculator.packGrams(
-                            PackParser.forPricing(pack, rs.getString("wolt_name")), measure),
-                    EffectivePrice.of(rs.getBigDecimal("regular_price"), rs.getBigDecimal("promo_price"),
-                            rs.getObject("promo_until", LocalDate.class), today),
-                    rs.getString("url"));
+                    measure == null ? null : IngredientPriceCalculator.packGrams(pack, measure),
+                    price, rs.getString("url"),
+                    pack != null && pack.unit() == PackUnit.ML ? pack.qty() : null, tier);
         });
+        offers.removeIf(Objects::isNull);
         return new StoreOffers(stores, offers);
     }
 }

@@ -357,6 +357,15 @@ function PreferencesSection({ references }: { references: CatalogReferences }) {
                 </select>
               </label>
               <label>
+                {t('profile.wineTier')}
+                <select value={form.wineTier ?? 'STANDARD'}
+                        onChange={(e) => setForm({ ...form, wineTier: e.target.value as PreferencesResponse['wineTier'] })}>
+                  {(['ECONOMY', 'STANDARD', 'PREMIUM'] as const).map(tier =>
+                    <option key={tier} value={tier}>{t(`profile.wineTiers.${tier}`)}</option>)}
+                </select>
+                <small className="muted">{t('profile.wineHint')}</small>
+              </label>
+              <label>
                 {t('profile.visitPenalty')}
                 <input type="number" required min={0} max={100} step={0.01} value={form.visitPenaltyEur}
                        onChange={(e) => setForm({ ...form, visitPenaltyEur: Number(e.target.value) })} />

@@ -171,6 +171,7 @@ final class GroceryRules {
     }
 
     static boolean compatible(String code, String text, String category) {
+        if (code.startsWith("wine_") || code.equals("herring_wine_sauce")) return false;
         String department = category == null ? "" : category.strip().toLowerCase(Locale.ROOT);
         String label = text.toLowerCase(Locale.ROOT);
         // A brand stripped from a chocolate bar or a deli cut can leave just "milk" or "chicken breast".
@@ -178,7 +179,7 @@ final class GroceryRules {
             case "milk" -> department.contains("chocolate");
             // Some Wolt stores decorate the alcohol department with emoji, bypassing the import filter.
             case "rum", "whisky", "liqueur", "cream_liqueur", "amaretto", "brandy", "tequila", "gin",
-                    "vodka", "wine", "fortified_wine", "beer", "cider", "sake" -> true;
+                    "vodka", "wine", "fortified_wine", "beer", "cider", "sake", "mirin" -> true;
             case "chocolate" -> department.contains("ice cream") || label.contains("cocoa powder");
             case "baking_powder" -> label.contains("cocoa powder");
             case "cream" -> department.contains("ice cream");

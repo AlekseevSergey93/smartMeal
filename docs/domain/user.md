@@ -11,7 +11,7 @@
 **`user_allergy`**: user_id, allergen (enum `Allergen` каталога).
 **`user_excluded_ingredient`**: user_id, ingredient_id (FK на канонический ингредиент; в REST — по `code`).
 **`user_excluded_ingredient_category`**: user_id, category — групповое исключение (например, всё `MEAT` или `FISH`).
-**`user_preference`**: user_id, meals_per_day, max_stores, visit_penalty_eur; кухни — в `user_preference_cuisine` (user_id, cuisine_code). Пустой список кухонь означает «любая». Пока предпочтения не сохранены, действуют значения по умолчанию: 3 приёма пищи, 2 магазина, €3.00.
+**`user_preference`** хранит user_id, meals_per_day, max_stores, visit_penalty_eur и wine_tier. Кухни хранятся в `user_preference_cuisine` (user_id, cuisine_code). Пустой список кухонь означает «любая». По умолчанию выбраны 3 приёма пищи, 2 магазина, 3 € за поход и [категория вина](pricing.md#подбор-сухого-вина) `STANDARD`. При обновлении предпочтений без `wineTier` сохраняется прежнее значение. Для исключения блюд с алкоголем из новых меню используется группа ингредиентов `ALCOHOL`.
 **`weight_history`**: user_id, date, weight_kg — одна запись на день, повторное изменение в тот же день перезаписывает её.
 
 Все данные пользователя удаляются вместе с ним (`ON DELETE CASCADE`).

@@ -305,7 +305,12 @@ class ProductEnrichmentServiceTest {
         UUID cocoa = stores.product(store, "Ion Cocoa Powder 125g").category("Baking").insert();
         UUID leeks = stores.product(store, "Fresh Leeks").category("Vegetables").insert();
         UUID liqueur = stores.product(store, "Baileys 1L").category("Beer, Wine & Spirits🍷 / Wines").insert();
+        UUID dry = stores.product(store, "Dry Red Wine 750ml").category("Beer, Wine & Spirits🍷 / Wines")
+                .match("wine_red_dry", "AUTO", "1").insert();
         enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+        assertThat(ingredientCode(dry)).isEqualTo("wine_red_dry");
+        assertThat(row(dry)).containsEntry("match_status", "AUTO");
         for (UUID id : List.of(nuts, cocoa, leeks, liqueur)) {
             assertThat(row(id)).containsEntry("match_status", "PENDING").containsEntry("ingredient_id", null);
         }

@@ -10,6 +10,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -26,6 +28,15 @@ class CartOptionController {
 
     CartOptionController(CartOptionService cartOptions) {
         this.cartOptions = cartOptions;
+    }
+
+    record ProductChoice(UUID productId) {}
+
+    /** A null productId restores automatic selection. All prices come from the server. */
+    @PutMapping("/api/v1/shopping-lists/{listId}/items/{itemId}/product")
+    CartOptionsResponse choose(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID listId, @PathVariable UUID itemId,
+                               @RequestBody ProductChoice choice, Locale locale) {
+        return cartOptions.choose(CurrentUser.id(jwt), listId, itemId, choice.productId(), AppLocale.from(locale));
     }
 
     @GetMapping("/api/v1/shopping-lists/{listId}/cart-options")

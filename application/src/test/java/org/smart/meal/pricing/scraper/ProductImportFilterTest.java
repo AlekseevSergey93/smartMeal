@@ -46,6 +46,21 @@ class ProductImportFilterTest {
     }
 
     @Test
+    void opensOnlyWineLeavesAndContinuesToProtectNonFoodAndZeroAlcohol() {
+        assertThat(configured.excluded(WOLT, "Drinks / Wines & Champagnes")).isTrue();
+        assertThat(configured.excluded(WOLT, "Drinks / Wines & Champagnes / White Wines")).isFalse();
+        assertThat(configured.excluded(WOLT, "Alcohol / Wines / Red Wines")).isFalse();
+        assertThat(configured.excluded(WOLT, "CAVA / ROSE WINES")).isTrue();
+        assertThat(configured.excluded(WOLT, "Wine, Champagne / Prosecco, Sparkling Wines")).isTrue();
+        assertThat(configured.excluded(WOLT, "Wine, Champagne / Alcohol Free Wines")).isFalse();
+        assertThat(configured.excluded(WOLT, "Pets / White Wines")).isTrue();
+        assertThat(configured.excluded("METRO", "Pets / White Wines", "Dry White Wine 750ml")).isTrue();
+        assertThat(configured.excluded("METRO", "Drinks / Wine", "Dry White Wine 750ml")).isFalse();
+        assertThat(configured.excluded("METRO", "Drinks / Wine", "Red Semi Dry 12%")).isTrue();
+        assertThat(configured.excluded("METRO", "Drinks / Wine", "White Wine 0%")).isFalse();
+    }
+
+    @Test
     void reportsButAllowsUnknownCategories() {
         assertThat(filter.excluded("METRO", null)).isFalse();
         assertThat(filter.known(null)).isFalse();

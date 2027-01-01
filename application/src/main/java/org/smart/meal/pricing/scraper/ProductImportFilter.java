@@ -1,5 +1,6 @@
 package org.smart.meal.pricing.scraper;
 
+import org.smart.meal.pricing.domain.WineSelection;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.List;
@@ -11,6 +12,8 @@ import java.util.regex.Pattern;
 public record ProductImportFilter(List<String> excluded, List<String> metro, List<String> wolt,
                                   List<String> collections, List<String> knownDepartments) {
 
+    private static final Pattern OTHER_WINES = Pattern.compile(
+            "(?:^|/)(?:ros[eé] wines?|champagnes?|(?:prosecco,|champagne & )?sparkling wines?)(?: ?🍾)?$");
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern SEPARATORS = Pattern.compile(" *([/,]) *");
 
@@ -51,6 +54,10 @@ public record ProductImportFilter(List<String> excluded, List<String> metro, Lis
         return false;
     }
 
+    public static boolean alcoholFree(String name) {
+        return name != null && ALCOHOL_FREE.matcher(name).find();
+    }
+
     /** Only skip a whole branch if it can be rejected without seeing individual cards. */
     public boolean excluded(String storeCode, String category) {
         return excluded(storeCode, category, null);
@@ -60,8 +67,15 @@ public record ProductImportFilter(List<String> excluded, List<String> metro, Lis
         String path = normalize(category);
         String code = storeCode.toUpperCase(Locale.ROOT);
         boolean excludedPath = matches(excluded, path)
+                || OTHER_WINES.matcher(path).find()
                 || ("METRO".equals(code) && matches(metro, path))
                 || ((code.startsWith("WOLT_") || code.startsWith("SKLAVENITIS_WOLT_")) && matches(wolt, path));
+        // Only reopen specific wine leaves under the excluded drinks departments.
+        if (excludedPath && WineSelection.colourShelf(category)
+                && (path.startsWith("drinks/wines & champagnes/") || path.startsWith("alcohol/")
+                    || path.startsWith("alcoholic beverages/") || path.startsWith("drinks/alcoholic beverages/"))) {
+            excludedPath = false;
+        }
         if (name == null) {
             return excludedPath;
         }
@@ -69,6 +83,9 @@ public record ProductImportFilter(List<String> excluded, List<String> metro, Lis
             return NonFoodNames.matches(path, SPACES.matcher(name).replaceAll(" "));
         }
         if ("METRO".equals(code)) {
+            if (path.equals("drinks/wine") && WineSelection.code(category, name) != null) {
+                return false;
+            }
             if (path.equals("drinks/spirits & mixers") && MIXER.matcher(name.strip()).find()) {
                 return false;
             }

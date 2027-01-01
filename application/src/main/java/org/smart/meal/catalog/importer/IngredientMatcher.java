@@ -88,6 +88,11 @@ public class IngredientMatcher {
             if (term.words.size() > lineWords.size() || (ravioli && !term.words.contains(first))) {
                 continue;
             }
+            // A dry-wine bottle must never be inferred from a longer phrase (vinegar, sauce, sparkling
+            // or non-alcoholic wine) or a similar word form. Word order may vary.
+            if (term.ingredient.getCode().equals("wine_white_dry") || term.ingredient.getCode().equals("wine_red_dry")) {
+                if (lineWords.size() != term.words.size() || !lineWords.containsAll(term.words)) continue;
+            }
             int exactWords = matchTerm(term.words, lineWords);
             if (exactWords < 0) {
                 continue;

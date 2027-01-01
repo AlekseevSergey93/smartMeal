@@ -1,6 +1,7 @@
 package org.smart.meal.optimization;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -16,5 +17,7 @@ import java.util.UUID;
  */
 public record CartLineResponse(UUID shoppingItemId, String itemName, BigDecimal grams, UUID productId,
                                String productName, BigDecimal packGrams, int packs, BigDecimal packPrice,
-                               BigDecimal cost, String url) {
+                               BigDecimal cost, String url, BigDecimal packMl,
+                               BigDecimal neededMl, BigDecimal usedCost, BigDecimal remainingMl,
+                               List<ProductOption> alternatives) {
 }

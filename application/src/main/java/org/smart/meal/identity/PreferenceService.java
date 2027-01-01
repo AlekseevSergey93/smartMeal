@@ -33,6 +33,9 @@ public class PreferenceService {
         requireUser(userId);
         UserPreference preference = preferences.findById(userId).orElseGet(() -> UserPreference.defaults(userId));
         preference.update(request.cuisines(), request.mealsPerDay(), request.maxStores(), request.visitPenaltyEur());
+        if (request.wineTier() != null) {
+            preference.preferWine(request.wineTier());
+        }
         return toResponse(preferences.save(preference));
     }
 
@@ -47,6 +50,6 @@ public class PreferenceService {
                 preference.getCuisines().isEmpty() ? EnumSet.noneOf(Cuisine.class) : EnumSet.copyOf(preference.getCuisines()),
                 preference.getMealsPerDay(),
                 preference.getMaxStores(),
-                preference.getVisitPenaltyEur());
+                preference.getVisitPenaltyEur(), preference.getWineTier());
     }
 }

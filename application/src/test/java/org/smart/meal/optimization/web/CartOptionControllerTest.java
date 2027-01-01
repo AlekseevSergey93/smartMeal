@@ -219,6 +219,93 @@ class CartOptionControllerTest {
     }
 
     @Test
+    void ordinaryGroceriesUseTheSameChoiceAndRecalculateFeesForAllPacks() throws Exception {
+        UUID alternative = stores.product(online, "Chicken 300g").pack("300", "G").price("2.50")
+                .match("chicken_breast", "CONFIRMED", "1").insert();
+        UUID item = jdbc.queryForObject("""
+                SELECT si.id FROM shopping_item si JOIN ingredient i ON si.ingredient_id=i.id
+                WHERE si.list_id=? AND i.code='chicken_breast'""", UUID.class, UUID.fromString(listId));
+        String path = "/api/v1/shopping-lists/" + listId + "/items/" + item + "/product";
+        JsonNode original = json(perform(get(url()), null));
+        assertThat(cartLine(original, item).get("alternatives")).hasSize(2);
+        jdbc.update("UPDATE store SET free_delivery_from=5 WHERE id=?", online.id());
+        JsonNode changed = json(perform(put(path), product(alternative)).andExpect(status().isOk()));
+        assertThat(cartLine(changed, item).get("packs").intValue()).isEqualTo(2);
+        assertThat(cartLine(changed, item).get("cost").decimalValue()).isEqualByComparingTo("5");
+        assertThat(storeCart(changed.at("/options/0"), online).get("storeCost").decimalValue()).isZero();
+        assertThat(cartLine(json(perform(get(url()), null)), item).get("productId").asText())
+                .isEqualTo(alternative.toString());
+    }
+
+    @Test
+    void choosesWineForTheWholeListAndRepricesAgainstCurrentStock() throws Exception {
+        UUID item = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO shopping_item (id, list_id, ingredient_id, name, total_grams, amount_incomplete, is_staple, include)
+                SELECT ?, ?, id, 'Dry white wine', 148.50, false, false, true FROM ingredient WHERE code='wine_white_dry'
+                """, item, UUID.fromString(listId));
+        UUID economy = bottle("Economy", "750", "3.99");
+        UUID standard = bottle("Standard", "750", "6.00");
+        UUID premium = bottle("Premium", "750", "9.00");
+        bottle("Too cheap", "750", "2.99");
+        UUID mini = bottle("Mini", "187", "1.19");
+        UUID other = stores.product(online, "Red").pack("750", "ML").price("6.00")
+                .match("wine_red_dry", "AUTO", "1").insert();
+        String path = "/api/v1/shopping-lists/" + listId + "/items/" + item + "/product";
+        JsonNode cart = json(perform(get(url()), null).andExpect(status().isOk()));
+        JsonNode line = cartLine(cart, item);
+        assertThat(line.get("alternatives")).hasSize(4);
+        assertThat(line.get("productId").asText()).isEqualTo(standard.toString());
+        assertThat(line.get("neededMl").decimalValue()).isEqualByComparingTo("150");
+        assertThat(line.get("usedCost").decimalValue()).isEqualByComparingTo("1.20");
+        assertThat(line.get("remainingMl").decimalValue()).isEqualByComparingTo("600");
+
+        perform(put(path), product(other)).andExpect(status().isConflict());
+        JsonNode changed = json(perform(put(path), product(mini)).andExpect(status().isOk()));
+        assertThat(cartLine(changed, item).get("productId").asText()).isEqualTo(mini.toString());
+        assertThat(changed.at("/options/0/total").decimalValue())
+                .isEqualByComparingTo(cart.at("/options/0/total").decimalValue().subtract(new BigDecimal("4.81")));
+        assertThat(cartLine(changed, item).get("remainingMl").decimalValue()).isEqualByComparingTo("37");
+        perform(put("/api/v1/me/preferences"), """
+                {"cuisines":[],"mealsPerDay":3,"maxStores":2,"visitPenaltyEur":3,"wineTier":"PREMIUM"}""")
+                .andExpect(status().isOk());
+        jdbc.update("UPDATE store_product SET regular_price=1.79 WHERE id=?", mini);
+        jdbc.update("UPDATE shopping_item SET total_grams=297 WHERE id=?", item);
+        JsonNode persisted = cartLine(json(perform(get(url()), null)), item);
+        assertThat(persisted.get("productId").asText()).isEqualTo(mini.toString());
+        assertThat(persisted.get("packs").intValue()).isEqualTo(2);
+        assertThat(persisted.get("cost").decimalValue()).isEqualByComparingTo("3.58");
+        jdbc.update("UPDATE store_product SET available=false WHERE id=?", mini);
+        JsonNode fallback = json(perform(get(url()), null));
+        assertThat(fallback.at("/selections/0/available").booleanValue()).isFalse();
+        assertThat(cartLine(fallback, item).get("productId").asText()).isEqualTo(premium.toString());
+        perform(put(path), product(mini)).andExpect(status().isConflict());
+        perform(put(path), product(economy)).andExpect(status().isOk());
+        JsonNode reset = json(perform(put(path), "{\"productId\":null}").andExpect(status().isOk()));
+        assertThat(reset.get("selections")).isEmpty();
+        assertThat(cartLine(reset, item).get("productId").asText()).isEqualTo(premium.toString());
+        token = registerAndLogin();
+        perform(put(path), product(economy)).andExpect(status().isNotFound());
+    }
+
+    private UUID bottle(String name, String volume, String price) {
+        return stores.product(online, name).pack(volume, "ML").price(price).match("wine_white_dry", "AUTO", "1").insert();
+    }
+
+    private static String product(UUID id) {
+        return "{\"productId\":\"" + id + "\"}";
+    }
+
+    private static JsonNode cartLine(JsonNode cart, UUID id) {
+        for (JsonNode store : cart.at("/options/0/stores")) {
+            for (JsonNode line : store.get("lines")) {
+                if (line.get("shoppingItemId").asText().equals(id.toString())) return line;
+            }
+        }
+        throw new AssertionError("Item missing: " + id);
+    }
+
+    @Test
     void listsOfOtherUsersAreNotVisible() throws Exception {
         mockMvc.perform(get(url())).andExpect(status().isUnauthorized());
         perform(get("/api/v1/shopping-lists/" + UUID.randomUUID() + "/cart-options"), null)

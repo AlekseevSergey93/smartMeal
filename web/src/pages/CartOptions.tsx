@@ -2,12 +2,18 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CartOptionResponse, CartOptionsResponse, MissingItemResponse } from '../api/types';
 import { formatEur, formatNumber } from '../lib/format';
+import { PurchaseLine } from './PurchaseLine';
 
 function itemCount(option: CartOptionResponse) {
   return option.stores.reduce((count, store) => count + store.lines.length, 0);
 }
 
-export function CartOptions({ cart }: { cart: CartOptionsResponse }) {
+interface ProductActions {
+  busy: boolean;
+  onChoose(itemId: string, productId: string | null): void;
+}
+
+export function CartOptions({ cart, busy, onChoose }: ProductActions & { cart: CartOptionsResponse }) {
   const { t } = useTranslation();
   const [choice, setChoice] = useState<CartOptionResponse>();
   const { options, comparison, maxStores, searchLimited } = cart;
@@ -54,6 +60,15 @@ export function CartOptions({ cart }: { cart: CartOptionsResponse }) {
 
   return (
     <div className="stack">
+      {cart.selections?.map(selection => (
+        <div className="row spread small" key={selection.shoppingItemId}>
+          <span>
+            <b>{selection.itemName}</b> · {t(selection.available ? 'shopping.manualChoice' : 'shopping.noLongerAvailable')}
+          </span>
+          <button type="button" className="link" disabled={busy}
+                  onClick={() => onChoose(selection.shoppingItemId, null)}>{t('shopping.autoChoice')}</button>
+        </div>
+      ))}
       {searchLimited && <p className="warning">{t('shopping.searchLimited')}</p>}
       {!best && <p className="muted">{t('shopping.noOptions')}</p>}
       {best && (
@@ -81,7 +96,7 @@ export function CartOptions({ cart }: { cart: CartOptionsResponse }) {
           )}
         </>
       )}
-      {selected ? <Purchase option={selected} comparison={comparison.includes(selected)} />
+      {selected ? <Purchase option={selected} comparison={comparison.includes(selected)} busy={busy} onChoose={onChoose} />
         : <Missing items={cart.missing} />}
     </div>
   );
@@ -92,7 +107,7 @@ function Missing({ items }: { items: MissingItemResponse[] }) {
   if (items.length === 0) return null;
   return (
     <div>
-      <h4>{t('shopping.missing')}</h4>
+      <h4>{t('shopping.missing')} · {t('shopping.buySeparately')}</h4>
       <ul className="cart-missing small">
         {items.map(item => (
           <li key={item.shoppingItemId}>
@@ -107,7 +122,9 @@ function Missing({ items }: { items: MissingItemResponse[] }) {
   );
 }
 
-function Purchase({ option, comparison }: { option: CartOptionResponse; comparison: boolean }) {
+function Purchase({ option, comparison, busy, onChoose }: ProductActions & {
+  option: CartOptionResponse; comparison: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <section className="stack">
@@ -131,22 +148,7 @@ function Purchase({ option, comparison }: { option: CartOptionResponse; comparis
           </h4>
           <ul className="items">
             {store.lines.map((line) => (
-              <li key={`${line.shoppingItemId}-${line.productId}`}>
-                <span className="grow">
-                  {line.itemName}
-                  <small className="muted"> — {line.productName}</small>
-                </span>
-                <span className="muted small">
-                  {t('shopping.packs', {
-                    count: line.packs,
-                    pack: line.packGrams !== null
-                      ? t('macros.grams', { value: formatNumber(line.packGrams) })
-                      : formatEur(line.packPrice),
-                  })}
-                </span>
-                <span>{formatEur(line.cost)}</span>
-                {line.url && <a href={line.url} target="_blank" rel="noreferrer">{t('shopping.link')}</a>}
-              </li>
+              <PurchaseLine key={line.shoppingItemId} line={line} busy={busy} onChoose={onChoose} />
             ))}
           </ul>
         </div>

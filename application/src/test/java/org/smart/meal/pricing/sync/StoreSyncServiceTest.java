@@ -104,6 +104,21 @@ class StoreSyncServiceTest {
 
     @Test
     @Transactional
+    void legacyCleanupPreservesCookingWineCandidates() throws IOException {
+        for (String code : List.of("METRO", "SKLAVENITIS_WOLT_KATHOLIKI")) {
+            UUID id = jdbc.queryForObject("SELECT id FROM store WHERE code = ?", UUID.class, code);
+            var branch = new TestStores.Store(id, code);
+            stores.product(branch, "Dry Red Wine 750ml")
+                    .category(code.equals("METRO") ? "Drinks / Wine" : "Drinks / Wines & Champagnes / Red Wines")
+                    .insert();
+        }
+        jdbc.execute("SET LOCAL smartmeal.apply_non_food = 'on'");
+        assertThat(jdbc.queryForList(new ClassPathResource("db/maintenance/non_food.sql")
+                .getContentAsString(StandardCharsets.UTF_8))).isEmpty();
+    }
+
+    @Test
+    @Transactional
     void previewAndCleanupAllowTheFirstFilteredRunWithoutWeakeningTheSafetyLimit() throws IOException {
         store = new TestStores.Store(jdbc.queryForObject("SELECT id FROM store WHERE code = 'METRO'", UUID.class),
                 "METRO");
@@ -459,6 +474,36 @@ class StoreSyncServiceTest {
     }
 
     // ------------------------------------------------------------------------------------------------
+
+    @Test
+    void onlySelectedBottlesReachTheSnapshotAndManualReviewsAreProtected() {
+        var products = new ArrayList<ScrapedProduct>();
+        for (String colour : List.of("Red", "White")) {
+            for (String price : List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "13")) {
+                String id = colour + price;
+                products.add(new ScrapedProduct(id, "Dry " + colour + " Wine " + price, null,
+                        "Wine, Champagne / " + colour + " Wines", null, Pack.of("750", PackUnit.ML),
+                        new BigDecimal(price), null, null, null));
+            }
+        }
+        var result = sync.sync(scraper(products));
+        assertThat(result.status()).isEqualTo(RunStatus.SUCCESS);
+        assertThat(snapshotSize(result.runId())).isEqualTo(10);
+        assertThat(activeProducts()).isEqualTo(10);
+        assertThat(jdbc.queryForList("""
+                SELECT i.code FROM store_product p JOIN ingredient i ON i.id=p.ingredient_id
+                WHERE p.store_id=? AND p.match_status='AUTO'
+                  AND ((p.external_id LIKE 'Red%' AND i.code='wine_red_dry')
+                       OR (p.external_id LIKE 'White%' AND i.code='wine_white_dry'))
+                """, String.class, store.id())).hasSize(10);
+        jdbc.update("""
+                UPDATE store_product SET match_status='REJECTED', ingredient_id=null, match_confidence=null
+                WHERE store_id=? AND external_id='Red5'""", store.id());
+        assertThat(sync.sync(scraper(products)).status()).isEqualTo(RunStatus.SUCCESS);
+        assertThat(jdbc.queryForObject("""
+                SELECT match_status FROM store_product WHERE store_id=? AND external_id='Red5'
+                """, String.class, store.id())).isEqualTo("REJECTED");
+    }
 
     private static List<ScrapedProduct> six() {
         List<ScrapedProduct> products = new ArrayList<>();

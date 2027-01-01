@@ -69,7 +69,7 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Moderation' })).toBeInTheDocument();
   });
 
-  it('offers one to five stores and saves the chosen maximum as a number', async () => {
+  it('saves the store limit and wine preference separately from alcohol exclusions', async () => {
     const calls = mockFetch({
       ...plansPage,
       'POST /api/v1/auth/refresh': { accessToken: jwt(['USER']), tokenType: 'Bearer', expiresInSeconds: 900 },
@@ -78,7 +78,13 @@ describe('App', () => {
       'GET /api/v1/me/allergies': { allergens: [] },
       'GET /api/v1/me/excluded-ingredient-categories': { categories: [] },
       'GET /api/v1/me/excluded-ingredients': [],
+      'GET /api/v1/catalog/references': {
+        ...plansPage['GET /api/v1/catalog/references'], ingredientCategories: [{ code: 'ALCOHOL', name: 'Alcohol' }],
+      },
       'PUT /api/v1/me/preferences': ({ body }) => ({ body }),
+      'PUT /api/v1/me/allergies': ({ body }) => ({ body }),
+      'PUT /api/v1/me/excluded-ingredient-categories': ({ body }) => ({ body }),
+      'PUT /api/v1/me/excluded-ingredients': [],
     });
     renderApp('/profile');
 
@@ -87,9 +93,19 @@ describe('App', () => {
     expect(within(select).getAllByRole('option').map((option) => option.textContent))
       .toEqual(['1', '2', '3', '4', '5']);
     await userEvent.selectOptions(select, '5');
+    const wine = screen.getByRole('combobox', { name: /Dry wine for cooking/ });
+    expect(wine).toHaveValue('STANDARD');
+    await userEvent.selectOptions(wine, 'PREMIUM');
     await userEvent.click(within(select.closest('form')!).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.url === '/api/v1/me/preferences')?.body)
-      .toMatchObject({ maxStores: 5 }));
+      .toMatchObject({ maxStores: 5, wineTier: 'PREMIUM' }));
+
+    const alcohol = await screen.findByRole('button', { name: 'Alcohol' });
+    await userEvent.click(alcohol);
+    await userEvent.click(within(alcohol.closest('form')!).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) =>
+      c.method === 'PUT' && c.url === '/api/v1/me/excluded-ingredient-categories')?.body)
+      .toEqual({ categories: ['ALCOHOL'] }));
   });
 
   it('signs out on the server and returns to the guest view', async () => {

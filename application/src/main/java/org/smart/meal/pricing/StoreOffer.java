@@ -1,5 +1,8 @@
 package org.smart.meal.pricing;
 
+import org.smart.meal.identity.WineTier;
+import org.smart.meal.pricing.domain.WineSelection;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -18,6 +21,16 @@ public record StoreOffer(
         String name,
         BigDecimal packGrams,
         BigDecimal price,
-        String url
+        String url,
+        BigDecimal packMl,
+        WineTier wineTier
 ) {
+    public BigDecimal pricePer750Ml() {
+        return wineTier == null ? null : WineSelection.perBottle(price, packMl);
+    }
+
+    public StoreOffer(UUID productId, UUID storeId, UUID ingredientId, String name, BigDecimal packGrams,
+                      BigDecimal price, String url) {
+        this(productId, storeId, ingredientId, name, packGrams, price, url, null, null);
+    }
 }

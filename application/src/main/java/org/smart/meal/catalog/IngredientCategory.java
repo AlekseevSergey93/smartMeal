@@ -13,5 +13,6 @@ public enum IngredientCategory {
     GRAIN,
     SPICE,
     OIL,
+    ALCOHOL,
     OTHER
 }

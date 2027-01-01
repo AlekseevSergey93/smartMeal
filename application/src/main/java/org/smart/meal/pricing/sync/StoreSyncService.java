@@ -10,6 +10,7 @@ import org.smart.meal.pricing.domain.ScrapeRun.Trigger;
 import org.smart.meal.pricing.domain.ScrapeRunRepository;
 import org.smart.meal.pricing.domain.Store;
 import org.smart.meal.pricing.domain.StoreRepository;
+import org.smart.meal.pricing.domain.WineSelection;
 import org.smart.meal.pricing.scraper.AttemptStats;
 import org.smart.meal.pricing.scraper.ProductImportFilter;
 import org.smart.meal.pricing.scraper.ScrapedProduct;
@@ -25,8 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -150,7 +151,7 @@ public class StoreSyncService {
                 statistics.download(runId, stats);
             });
             stats.stage(AttemptStats.Stage.SANITY);
-            outcome = transactions.execute(tx -> diff(store, runId, products.size(), catalogue, stats));
+            outcome = transactions.execute(tx -> diff(store, runId, products, catalogue, stats));
         } catch (RuntimeException e) {
             outcome = fail(runId, stats, FailureKind.DATABASE, e);
         }
@@ -159,9 +160,10 @@ public class StoreSyncService {
     }
 
     /** Sanity check and the diff steps, all in the caller's transaction. */
-    private SyncOutcome diff(Store store, UUID runId, int found, StoreScraper.Catalogue catalogue,
+    private SyncOutcome diff(Store store, UUID runId, List<ScrapedProduct> products, StoreScraper.Catalogue catalogue,
                              AttemptStats stats) {
         ScrapeRun run = runs.findById(runId).orElseThrow();
+        int found = products.size();
         int active = steps.countActive(store.getId());
         int missing = steps.countMissing(store.getId(), runId);
         Optional<String> violation = SanityCheck.violation(found, active, missing,
@@ -182,6 +184,7 @@ public class StoreSyncService {
         int removed = catalogue.temporarilyClosed() ? 0 : steps.markMissing(store.getId(), runId);
         int priceChanged = steps.updatePrices(runId, now);
         steps.refreshSeen(runId, now);
+        steps.matchWines(store.getId(), products);
         if (catalogue.minimumOrder() != null) {
             steps.updateMinimumOrder(store.getId(), catalogue.minimumOrder());
         }
@@ -220,10 +223,13 @@ public class StoreSyncService {
             }
             byId.putIfAbsent(product.externalId(), product);
         }
+        var selected = WineSelection.select(byId.values(), LocalDate.now(clock));
+        int skipped = excluded + byId.size() - selected.size();
+        int duplicates = scraped.size() - excluded - byId.size();
         log.info("Store {}: excluded {} before snapshot, ignored {} duplicates, unrecognized categories: {}",
-                storeCode, excluded, scraped.size() - excluded - byId.size(), unknown);
-        stats.products(byId.size(), excluded, scraped.size() - excluded - byId.size());
-        return new ArrayList<>(byId.values());
+                storeCode, skipped, duplicates, unknown);
+        stats.products(selected.size(), skipped, duplicates);
+        return selected;
     }
 
     private static SyncOutcome outcome(ScrapeRun run) {

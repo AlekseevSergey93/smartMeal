@@ -11,7 +11,7 @@ export type Allergen =
   | 'GLUTEN' | 'LACTOSE' | 'NUTS' | 'PEANUTS' | 'EGGS' | 'FISH'
   | 'SHELLFISH' | 'SOY' | 'SESAME' | 'CELERY' | 'MUSTARD';
 export type IngredientCategory =
-  | 'MEAT' | 'FISH' | 'DAIRY' | 'VEGETABLE' | 'FRUIT' | 'GRAIN' | 'SPICE' | 'OIL' | 'OTHER';
+  | 'MEAT' | 'FISH' | 'DAIRY' | 'VEGETABLE' | 'FRUIT' | 'GRAIN' | 'SPICE' | 'OIL' | 'ALCOHOL' | 'OTHER';
 export type Cuisine =
   | 'RUSSIAN' | 'GREEK' | 'ITALIAN' | 'FRENCH' | 'JAPANESE' | 'ASIAN'
   | 'MEXICAN' | 'AMERICAN' | 'MEDITERRANEAN' | 'OTHER';
@@ -59,11 +59,14 @@ export interface DailyTargetResponse extends Macros {
   manual: boolean;
 }
 
+export type WineTier = 'ECONOMY' | 'STANDARD' | 'PREMIUM';
+
 export interface PreferencesResponse {
   cuisines: Cuisine[];
   mealsPerDay: number;
   maxStores: number;
   visitPenaltyEur: number;
+  wineTier?: WineTier;
 }
 
 export type PreferencesRequest = PreferencesResponse;
@@ -278,7 +281,24 @@ export interface ShoppingListResponse extends ShoppingListSummary {
 }
 
 // optimization
+export interface ProductOption {
+  productId: string;
+  productName: string;
+  packGrams: number | null;
+  packMl: number | null;
+  packPrice: number;
+  packs: number;
+  cost: number;
+  wineTier: WineTier | null;
+  pricePer750Ml: number | null;
+}
+
 export interface CartLineResponse {
+  packMl?: number | null;
+  neededMl?: number | null;
+  remainingMl?: number | null;
+  usedCost?: number | null;
+  alternatives?: ProductOption[];
   shoppingItemId: string;
   itemName: string;
   grams: number | null;
@@ -319,6 +339,7 @@ export interface CartOptionResponse {
 }
 
 export interface CartOptionsResponse {
+  selections?: { shoppingItemId: string; itemName: string; productId: string; available: boolean }[];
   shoppingListId: string;
   maxStores: number;
   searchLimited: boolean;
