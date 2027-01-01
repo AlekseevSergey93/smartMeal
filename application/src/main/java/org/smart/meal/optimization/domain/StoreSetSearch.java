@@ -9,6 +9,7 @@ import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.smart.meal.optimization.domain.CartOptimizer.cents;
@@ -37,15 +38,16 @@ final class StoreSetSearch {
     private final long[] subtotal;
     private final int[] owner;
     private final Map<UUID, Integer> index = new HashMap<>();
-    private int unresolvedCount;
-    private long unresolvedCost = Long.MAX_VALUE;
+    private final int[] assigned;
+    private final Pending[] pending;
     private int visited;
 
-    StoreSetSearch(List<StoreCart> stores, int limit, BigDecimal visitPenalty,
-                   CartOptimizer.Candidates candidates, long deadline) {
+    private record Pending(int count, long bound, int[] stores) {}
+
+    StoreSetSearch(List<StoreCart> stores, int limit, BigDecimal visitPenalty, long deadline) {
         this.stores = stores;
         this.visitPenalty = visitPenalty;
-        this.candidates = candidates;
+        candidates = new CartOptimizer.Candidates(stores, limit);
         this.deadline = deadline;
         for (StoreCart cart : stores) {
             for (CartLine line : cart.lines()) {
@@ -75,7 +77,10 @@ final class StoreSetSearch {
             delivery[s] = cents(StoreCart.fixedCost(store, visitPenalty)) - fixed[s];
             freeFrom[s] = delivery[s] == 0 ? 0 : cents(store.freeDeliveryFrom());
         }
+        limit = Math.min(limit, Math.min(n, index.size()));
         chosen = new int[limit];
+        assigned = new int[limit];
+        pending = new Pending[limit + 1];
         prefixPrices = new long[limit][index.size()];
         Arrays.fill(prefixPrices[0], Long.MAX_VALUE);
         suffixPrices = new long[n][index.size()];
@@ -90,14 +95,32 @@ final class StoreSetSearch {
         Arrays.setAll(covered, i -> new BitSet(index.size()));
     }
 
-    /** True if either pass reached the shared time limit. */
-    boolean run() {
-        if (visit(0, 0, false)) {
-            return true;
+    Set<UUID> singleStoreItems() {
+        return candidates.singleStoreItems();
+    }
+
+    List<CartOption> options() {
+        return candidates.options(singleStoreItems());
+    }
+
+    boolean scan() {
+        return chosen.length >= 2 && visit(0, 0, false);
+    }
+
+    boolean refine() {
+        // Try the most promising set for each size first. Alphabetical enumeration alone
+        // can spend the whole budget on smaller baskets before reaching a full one.
+        boolean remaining = false;
+        for (int size = chosen.length; size >= 2; size--) {
+            Pending first = pending[size];
+            if (first != null && candidates.competitive(size, first.count(), first.bound())) {
+                if (solve(first.stores(), size)) {
+                    return true;
+                }
+                remaining |= candidates.competitive(size, first.count(), first.bound());
+            }
         }
-        // The cutoff may have fallen since a set was flagged for redistribution.
-        return unresolvedCount > 0 && candidates.competitive(unresolvedCount, unresolvedCost)
-                && visit(0, 0, true);
+        return remaining && visit(0, 0, true);
     }
 
     private boolean visit(int depth, int from, boolean refine) {
@@ -105,8 +128,8 @@ final class StoreSetSearch {
         long[] prefix = prefixPrices[depth];
         // Once all items can be covered, even buying at the cheapest prices across the
         // whole remaining suffix must be competitive. Otherwise prune this branch.
-        if (depth > 0 && candidates.covers(index.size())
-                && !canBeatCutoff(prefix, suffixPrices[from], false)) {
+        if (depth > 0 && candidates.covers(depth + 1, index.size())
+                && !canBeatCutoff(depth + 1, prefix, suffixPrices[from], false)) {
             return false;
         }
         for (int s = from; s < stores.size(); s++) {
@@ -119,8 +142,8 @@ final class StoreSetSearch {
             union.or(available[s]);
             int size = depth + 1;
             int count = union.cardinality();
-            if (size >= 2 && size <= count && candidates.competitive(count, 0)
-                    && (count < index.size() || canBeatCutoff(prefix, prices[s], true))
+            if (size >= 2 && size <= count && candidates.competitive(size, count, 0)
+                    && (count < index.size() || canBeatCutoff(size, prefix, prices[s], true))
                     && evaluate(size, union, count, refine)) {
                 return true;
             }
@@ -137,7 +160,7 @@ final class StoreSetSearch {
         return false;
     }
 
-    private boolean canBeatCutoff(long[] prefix, long[] additional, boolean allAvailable) {
+    private boolean canBeatCutoff(int size, long[] prefix, long[] additional, boolean allAvailable) {
         long lowerBound = 0;
         for (int i = 0; i < prefix.length; i++) {
             long price = Math.min(prefix[i], additional[i]);
@@ -146,12 +169,12 @@ final class StoreSetSearch {
             }
             lowerBound += price;
         }
-        return candidates.competitive(prefix.length, lowerBound);
+        return candidates.competitive(size, prefix.length, lowerBound);
     }
 
     private boolean evaluate(int size, BitSet union, int count, boolean refine) {
         Arrays.fill(subtotal, 0);
-        int used = 0;
+        Arrays.fill(assigned, 0);
         for (int i = union.nextSetBit(0); i >= 0; i = union.nextSetBit(i + 1)) {
             int best = 0;
             long price = prices[chosen[0]][i];
@@ -164,52 +187,112 @@ final class StoreSetSearch {
             }
             owner[i] = best;
             subtotal[best] += price;
-            used |= 1 << best;
+            assigned[best]++;
         }
 
-        boolean valid = used == (1 << size) - 1;
+        boolean valid = true;
+        boolean needsMove = false;
         long goods = 0;
         long minGoods = 0;
         long fees = 0;
-        long avoidable = 0;
         for (int k = 0; k < size; k++) {
             int s = chosen[k];
-            valid &= subtotal[k] >= minimum[s];
+            valid &= assigned[k] > 0 && subtotal[k] >= minimum[s];
+            needsMove |= assigned[k] > 0 && (subtotal[k] < minimum[s] || subtotal[k] < freeFrom[s]);
             goods += subtotal[k];
             minGoods += minimum[s];
             fees += fixed[s];
-            if (subtotal[k] < freeFrom[s]) {
-                avoidable += delivery[s];
-            }
-        }
-        if (!refine && valid && candidates.competitive(count, goods + fees + avoidable)) {
-            List<StoreCart> carts = new ArrayList<>();
-            for (int k = 0; k < size; k++) {
-                StoreCart store = stores.get(chosen[k]);
-                List<CartLine> lines = new ArrayList<>();
-                for (CartLine line : store.lines()) {
-                    if (owner[index.get(line.item().itemId())] == k) {
-                        lines.add(line);
-                    }
-                }
-                carts.add(StoreCart.of(store.store(), lines, visitPenalty));
-            }
-            candidates.add(CartOption.of(carts));
         }
         long lowerBound = Math.max(goods, minGoods) + fees;
-        if ((valid && avoidable == 0) || !candidates.competitive(count, lowerBound)) {
+        // An empty store cannot improve on the subset of used stores when that
+        // subset meets every minimum and already pays only unavoidable fees.
+        if (!valid && !needsMove || !candidates.competitive(size, count, lowerBound)) {
             return false;
         }
+        // A cheap feasible split matters even when CP-SAT cannot finish. Keep the
+        // original lower bound: moving a line greedily is not a proof of optimality.
+        if (!refine && (valid || repair(size, union))) {
+            long cost = fees;
+            for (int k = 0; k < size; k++) {
+                int s = chosen[k];
+                cost += subtotal[k] + (subtotal[k] < freeFrom[s] ? delivery[s] : 0);
+            }
+            if (candidates.competitive(size, count, cost)) {
+                accept(size);
+            }
+            if (cost == lowerBound) {
+                return false;
+            }
+        }
+        if (!needsMove) {
+            return false;
+        }
+        Pending first = pending[size];
         if (!refine) {
-            if (count > unresolvedCount || count == unresolvedCount && lowerBound < unresolvedCost) {
-                unresolvedCount = count;
-                unresolvedCost = lowerBound;
+            if (first == null || count > first.count() || count == first.count() && lowerBound < first.bound()) {
+                pending[size] = new Pending(count, lowerBound, Arrays.copyOf(chosen, size));
             }
             return false;
+        }
+        return first != null && !Arrays.equals(chosen, 0, size, first.stores(), 0, size) && solve(chosen, size);
+    }
+
+    /** Fill short orders with shared items without making another order infeasible. */
+    private boolean repair(int size, BitSet union) {
+        for (int k = 0; k < size; k++) {
+            int target = chosen[k];
+            while (assigned[k] == 0 || subtotal[k] < minimum[target]) {
+                long extra = Long.MAX_VALUE;
+                int move = -1;
+                for (int i = union.nextSetBit(0); i >= 0; i = union.nextSetBit(i + 1)) {
+                    int from = owner[i];
+                    int source = chosen[from];
+                    if (from == k || assigned[from] <= 1 || prices[target][i] == Long.MAX_VALUE
+                            || subtotal[from] - prices[source][i] < minimum[source]) {
+                        continue;
+                    }
+                    long delta = prices[target][i] - prices[source][i];
+                    if (delta < extra) {
+                        move = i;
+                        extra = delta;
+                    }
+                }
+                if (move < 0) {
+                    return false;
+                }
+                int from = owner[move];
+                assigned[from]--;
+                subtotal[from] -= prices[chosen[from]][move];
+                owner[move] = k;
+                assigned[k]++;
+                subtotal[k] += prices[target][move];
+            }
+        }
+        return true;
+    }
+
+    private void accept(int size) {
+        List<StoreCart> carts = new ArrayList<>();
+        for (int k = 0; k < size; k++) {
+            StoreCart store = stores.get(chosen[k]);
+            List<CartLine> lines = new ArrayList<>();
+            for (CartLine line : store.lines()) {
+                if (owner[index.get(line.item().itemId())] == k) {
+                    lines.add(line);
+                }
+            }
+            carts.add(StoreCart.of(store.store(), lines, visitPenalty));
+        }
+        candidates.add(CartOption.of(carts));
+    }
+
+    private boolean solve(int[] indices, int size) {
+        if (deadline - System.nanoTime() <= 0) {
+            return true;
         }
         List<StoreCart> subset = new ArrayList<>();
         for (int k = 0; k < size; k++) {
-            subset.add(stores.get(chosen[k]));
+            subset.add(stores.get(indices[k]));
         }
         return new CpSatCartSearch(subset, visitPenalty).solve(deadline, candidates::add);
     }

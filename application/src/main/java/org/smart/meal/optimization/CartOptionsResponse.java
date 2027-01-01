@@ -4,13 +4,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Where to buy the shopping list.
- *
- * @param options cheapest first: at most 3, always with the best single-store option when one store sells
- *                everything; empty when nothing can be bought or no set of stores satisfies the limits
- * @param missing positions outside the returned carts, including those omitted due to store limits
+ * @param options distinct store-limit winners, highest coverage first
+ * @param comparison separate options for the single-store subset if the main options vary in composition
+ * @param missing items outside the first option, or all requested items if no order is feasible
  * @param searchLimited true when the search timed out and better options may exist
  */
 public record CartOptionsResponse(UUID shoppingListId, int maxStores, List<CartOptionResponse> options,
-                                  List<MissingItemResponse> missing, boolean searchLimited) {
+                                  List<CartOptionResponse> comparison, List<MissingItemResponse> missing,
+                                  boolean searchLimited) {
 }

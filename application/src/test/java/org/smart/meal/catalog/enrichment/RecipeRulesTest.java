@@ -167,6 +167,21 @@ class RecipeRulesTest {
     }
 
     @Test
+    void unresolvedChickpeasRequireReviewUntilPreparationIsKnown() {
+        var unresolved = new Ingredient("chickpeas", IngredientCategory.VEGETABLE, BaseUnit.G);
+        var recipe = recipe(MealCategory.MAIN, 30, bd(378), null);
+        recipe.replaceIngredients(List.of(line(unresolved, "100")));
+        calculator.recalculate(recipe, byId(unresolved));
+        assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.NEEDS_REVIEW);
+        assertThat(recipe.portionNutrition()).isEmpty();
+        var dry = new Ingredient("chickpeas_dry", IngredientCategory.VEGETABLE, BaseUnit.G);
+        dry.applyFoodNutrients(new FoodNutrients("173756", "Dry chickpeas", facts(378, 20.47, 6.04, 62.95)));
+        recipe.replaceIngredients(List.of(line(dry, "100")));
+        calculator.recalculate(recipe, byId(dry));
+        assertThat(recipe.getStatus()).isEqualTo(RecipeStatus.ACTIVE);
+    }
+
+    @Test
     void fishStockDoesNotAssignBrothNutrientsToFishBonesWithTheSameCode() {
         var fish = ingredient("fish_bones", Diet.NON_VEGETARIAN, Set.of(Allergen.FISH), facts(17, 2, 1, 0));
         var stock = new RecipeIngredient(fish.getId(), "Рыбный бульон", bd(200), MeasureUnit.G,

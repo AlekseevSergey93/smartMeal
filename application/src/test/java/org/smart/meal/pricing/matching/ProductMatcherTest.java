@@ -42,6 +42,9 @@ class ProductMatcherTest {
             KEO Beer Tins 330ml X8                      | Keo                  | Beer Tins
             Philippos Free Range Eggs X6 63-73 Large    | Philippos            | Free Range Eggs Large
             Carlsberg Beer Tins 8x330ml                 | null                 | Carlsberg Beer Tins
+            Lotus Biscoff Cream150g                     | null                 | Lotus Biscoff Cream
+            Cheese Whiz210g                             | null                 | Cheese Whiz
+            Barilla Fusilli No98 500g                   | null                 | Barilla Fusilli
             Charalambides Fresh Milk Light, 1,5% Fat, 1L| null                 | Charalambides Fresh Milk Light Fat
             """)
     void cleansBrandPackAndNumbers(String name, String brand, String expected) {

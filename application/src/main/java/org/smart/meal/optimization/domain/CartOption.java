@@ -1,15 +1,14 @@
 package org.smart.meal.optimization.domain;
 
+import org.smart.meal.shopping.PurchaseItem;
+
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
-/**
- * A set of stores and the products bought in each.
- *
- * @param total   goods + store costs
- * @param savings how much cheaper than the best single-store option; {@code null} when no single store sells
- *                everything that can be bought
- */
+/** Savings are defined only for the same shopping item IDs as the best feasible single store. */
 public record CartOption(List<StoreCart> stores, BigDecimal goods, BigDecimal storeCosts, BigDecimal total,
                          BigDecimal savings) {
 
@@ -19,6 +18,16 @@ public record CartOption(List<StoreCart> stores, BigDecimal goods, BigDecimal st
 
     public boolean singleStore() {
         return stores.size() == 1;
+    }
+
+    Set<UUID> itemIds() {
+        return stores.stream().flatMap(store -> store.lines().stream())
+                .map(line -> line.item().itemId()).collect(Collectors.toSet());
+    }
+
+    public List<PurchaseItem> missingFrom(List<PurchaseItem> items) {
+        Set<UUID> included = itemIds();
+        return items.stream().filter(item -> !included.contains(item.itemId())).toList();
     }
 
     static CartOption of(List<StoreCart> stores) {

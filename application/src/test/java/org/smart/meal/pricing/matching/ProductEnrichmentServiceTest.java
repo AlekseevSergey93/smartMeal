@@ -121,6 +121,39 @@ class ProductEnrichmentServiceTest {
     }
 
     @Test
+    void rematchesReviewedShelfNamesWithoutPromotingSimilarProductsOrOverridingModeration() {
+        TestStores.Store store = stores.store();
+        UUID wheat = stores.product(store, "Dari Celini Wheat Grits 800g")
+                .category("FOODS OF THE WORLD / Eastern Europe").match("whey", "PENDING", "0.125").insert();
+        UUID grass = stores.product(store, "Fresh Lemongrass 100g")
+                .category("ASIAN CUISINE / ASIAN VEGETABLES").match("lemongrass", "PENDING", "0.5").insert();
+        UUID paste = stores.product(store, "Patak's Curry Paste Mild 283gr")
+                .category("SAUCES, OILS & DIPS / SAUCES").match("curry_paste", "PENDING", "0.5").insert();
+        UUID milk = stores.product(store, "MILKMAID Sweetened Condensed Milk 397g")
+                .category("Food Cupboard / Milk & Creamers").insert();
+        UUID seeds = stores.product(store, "Amalia Raw Pumpkin Seeds 200g").category("NUTS / Raw Nuts").insert();
+        UUID rejected = stores.product(store, "Alion Fresh Lemongrass, 100 g")
+                .category("Vegetables / Herbs").match(null, "REJECTED", null).insert();
+        UUID tea = stores.product(store, "Fresh Lemongrass Tea 100g").category("Herbs").insert();
+        UUID oil = stores.product(store, "Amalia Pumpkin Seed Oil 200ml").category("Nuts").insert();
+        UUID cookies = stores.product(store, "Cookies with Condensed Milk 180g").category("Milk").insert();
+
+        enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+
+        Map.of(wheat, "wheat_groats", grass, "lemongrass", paste, "curry_paste",
+                milk, "condensed_milk", seeds, "pumpkin_seeds").forEach((id, code) -> {
+            assertThat(ingredientCode(id)).isEqualTo(code);
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        });
+        assertThat(row(rejected)).containsEntry("match_status", "REJECTED");
+        for (UUID id : List.of(tea, oil, cookies)) {
+            assertThat(row(id)).doesNotContainEntry("match_status", "AUTO");
+        }
+        assertThat(enrichment.rematch(store.code()).changed()).isZero();
+    }
+
+    @Test
     void uncertainRuleMatchIsSuggestedForModeration() {
         TestStores.Store store = stores.store();
         UUID beetroot = stores.product(store, "Steamed Beetroot 500g").insert();
@@ -188,6 +221,58 @@ class ProductEnrichmentServiceTest {
         assertThat(ingredientCode(pet)).isNull();
         assertThat(ingredientCode(pate)).isNull();
         assertThat(classified).doesNotContain("Whiskas Beef 85g", "Chicken Wings 600g");
+    }
+
+    @Test
+    void rematchesSpecificGroceriesWithoutAcceptingFlavoursOrOtherDepartments() {
+        TestStores.Store store = stores.store();
+        UUID lamb = stores.product(store, "Mince Βio Of Lamb And Sheep 200g Biopolar").category("Frozen").insert();
+        UUID stock = stores.product(store, "Frozen Brothe-Él Signature Organic Unsalted Veggie Broth, 1 L")
+                .category("Local / Brothe-Él").insert();
+        UUID fingers = stores.product(store, "Frou Frou Savoiardi 200g").category("Baking").insert();
+        UUID sauce = stores.product(store, "Adjika Red 190g").category("Sauces").insert();
+        UUID dairy = stores.product(store, "Ultra-Pasteurized Drinking Cream10% \"Galichina\" 200g")
+                .category("Dairy products").insert();
+        UUID coffee = stores.product(store, "Drinking Cream For Coffee \"Svalya\" Sterilized 10% 250ml")
+                .category("Dairy products").insert();
+        UUID bar = stores.product(store, "Papadopoulou Digestive Bar 28g").category("Biscuits").insert();
+        UUID filled = stores.product(store, "Lotus Biscoff Cream150g").category("Biscuits").insert();
+        UUID cubes = stores.product(store, "Veggie Broth Cubes").category("Frozen").insert();
+        UUID flavour = stores.product(store, "Croutons With Adjika Flavor 70g").category("Snacks").insert();
+        UUID pet = stores.product(store, "Mince Βio Of Lamb And Sheep 200g Biopolar").category("Pet food").insert();
+        enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+        Map.of(lamb, "minced_lamb", stock, "vegetable_broth", fingers, "savoiardi",
+                sauce, "adjika", dairy, "cream_10", coffee, "cream_10").forEach((id, code) -> {
+            assertThat(ingredientCode(id)).isEqualTo(code);
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        });
+        for (UUID id : List.of(bar, filled, cubes, flavour, pet)) {
+            assertThat(row(id)).doesNotContainEntry("match_status", "AUTO");
+        }
+    }
+
+    @Test
+    void rematchesChickpeaPreparationsPitaAndSesamePaste() {
+        TestStores.Store store = stores.store();
+        UUID dry = stores.product(store, "Mitsides Large Chickpeas 500g").category("Pulses & Legumes").insert();
+        UUID can = stores.product(store, "CAMPAGNA Chickpeas 400g").category("Canned Food").insert();
+        UUID ready = stores.product(store, "Halvatzi Steam Chickpeas 300gr").category("Pulses").insert();
+        UUID bread = stores.product(store, "K3 Greek Pita Bread 10cm X8 360g").category("Bakery").insert();
+        UUID paste = stores.product(store, "Armeftis White Tahini 240gr").category("Tahini & Halvas").insert();
+        UUID dip = stores.product(store, "Ambrosia Tahini 250g").category("Chilled Dips").insert();
+        UUID unknown = stores.product(store, "Chickpeas 400g").category("Canned / Legumes").insert();
+        UUID frozen = stores.product(store, "Chickpeas 500g").category("Frozen / Legumes").insert();
+        enrichment.enrich(store.id());
+        enrichment.rematch(store.code());
+        Map.of(dry, "chickpeas_dry", can, "chickpeas_canned", ready, "chickpeas_cooked",
+                bread, "pita", paste, "tahini").forEach((id, code) -> {
+            assertThat(ingredientCode(id)).isEqualTo(code);
+            assertThat(row(id)).containsEntry("match_status", "AUTO");
+        });
+        for (UUID id : List.of(dip, unknown, frozen)) {
+            assertThat(row(id)).doesNotContainEntry("match_status", "AUTO");
+        }
     }
 
     @Test

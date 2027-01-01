@@ -64,9 +64,9 @@ grep -q '^name,lines,recipes,example' data/reports/unmatched-ingredients-*.csv
 compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U smart_meal <<'SQL'
 WITH meals AS (
     INSERT INTO recipe (id, code, meal_category, servings, source, source_url, source_locale,
-                        kcal_portion, protein_portion, fat_portion, carbs_portion, status, created_at, updated_at)
+                        kcal_portion, protein_portion, fat_portion, carbs_portion, availability_score, status, created_at, updated_at)
     SELECT gen_random_uuid(), 'smoke_' || category, category, 1, 'EDA_RU', 'https://example.com/' || category,
-           'en', kcal, kcal * 0.06, kcal / 30.0, kcal * 0.115, 'ACTIVE', now(), now()
+           'en', kcal, kcal * 0.06, kcal / 30.0, kcal * 0.115, 1, 'ACTIVE', now(), now()
     FROM (VALUES ('BREAKFAST', 500), ('SNACK', 200), ('SOUP', 700), ('MAIN', 600)) AS slots(category, kcal)
     RETURNING id, code
 )

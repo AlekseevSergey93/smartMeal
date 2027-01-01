@@ -73,15 +73,15 @@ class ShoppingListControllerTest {
     @BeforeEach
     void setUp() throws Exception {
         TestRecipes recipes = new TestRecipes(jdbc);
-        omelet = recipes.recipe("BREAKFAST", 600).cuisine(CUISINE).insert();
+        omelet = recipes.recipe("BREAKFAST", 600).cuisine(CUISINE).availability("1").insert();
         line(omelet, 0, "egg", "яйца", "100");
         line(omelet, 1, "salt", "соль", "2");
         line(omelet, 2, null, "Соус  Понзу", null); // not matched, "to taste"
-        chickenStew = recipes.recipe("MAIN", 700).cuisine(CUISINE).insert();
+        chickenStew = recipes.recipe("MAIN", 700).cuisine(CUISINE).availability("1").insert();
         line(chickenStew, 0, "chicken_breast", "куриное филе", "250");
         line(chickenStew, 1, "olive_oil", "оливковое масло", "15");
         line(chickenStew, 2, null, "соус понзу", "30");
-        chickenSalad = recipes.recipe("MAIN", 650).cuisine(CUISINE).insert();
+        chickenSalad = recipes.recipe("MAIN", 650).cuisine(CUISINE).availability("1").insert();
         line(chickenSalad, 0, "chicken_breast", "куриная грудка", "200");
         token = registerAndLogin();
     }

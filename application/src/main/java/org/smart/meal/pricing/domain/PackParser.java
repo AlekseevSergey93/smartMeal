@@ -30,6 +30,11 @@ public final class PackParser {
     private static final Pattern COUNT = Pattern.compile("(?<![\\p{L}\\d])[x×]\\s*(\\d+)(?![\\d.,])", FLAGS);
     private static final Pattern PIECES = Pattern.compile(
             STANDALONE + "(\\d+)\\s*(pcs|pc|pieces|τεμάχια|τεμαχια|τεμ)(?!\\p{L})", FLAGS);
+    // On these pitas Xn is the number of breads in one labelled bag, not a multipack.
+    private static final Pattern PITA_BAG = Pattern.compile(
+            "(?:K3 Greek Pita Bread (?:10cm X8|17cm X4) |Fitides (?:Cyprus Pitta Bread|Pitta Bread Small) X5 )"
+                    + "([1-9]\\d*)g", FLAGS);
+    private static final Pattern CAMPAGNA_CAN = Pattern.compile("Campagna Chick ?Peas 400\\s*gr?", FLAGS);
 
     private PackParser() {
     }
@@ -42,7 +47,17 @@ public final class PackParser {
         if (stored == null || woltName == null) {
             return stored;
         }
-        Pack label = parse(woltName).orElse(null);
+        String name = woltName.strip();
+        if (CAMPAGNA_CAN.matcher(name).matches()) {
+            // Weight of the drained solids, the same basis as the recipe unit and nutrient profile.
+            if (stored.equals(Pack.of("400", PackUnit.G)) || stored.equals(Pack.of("1", PackUnit.PCS))
+                    || stored.equals(Pack.of("240", PackUnit.G))) {
+                return Pack.of("240", PackUnit.G);
+            }
+            return null;
+        }
+        Matcher bag = PITA_BAG.matcher(name);
+        Pack label = bag.matches() ? Pack.of(bag.group(1), PackUnit.G) : parse(name).orElse(null);
         if (label == null) {
             return stored;
         }

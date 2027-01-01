@@ -220,7 +220,7 @@ class MealPlanControllerTest {
                     SELECT (SELECT count(*) FROM recipe_allergen WHERE recipe_id = ? AND allergen = 'EGGS')
                          + (SELECT count(*) FROM recipe_ingredient ri JOIN ingredient i ON i.id = ri.ingredient_id
                             WHERE ri.recipe_id = ? AND (i.category = 'MEAT' OR i.code = 'rice'))
-                         + (SELECT count(*) FROM recipe WHERE id = ? AND availability_score < 0.8)
+                         + (SELECT count(*) FROM recipe WHERE id = ? AND availability_score IS DISTINCT FROM 1)
                     """, Integer.class, recipeId, recipeId, recipeId);
             assertThat(violations).as("recipe %s", recipeId).isZero();
         }
@@ -313,16 +313,25 @@ class MealPlanControllerTest {
         String planId = generate(1, START, TARGET, 3).get("id").asText();
         String breakfastUrl = "/api/v1/meal-plans/" + planId + "/days/1/variants/1/meals/1";
 
-        UUID dessert = new TestRecipes(jdbc).recipe("DESSERT", 600).cuisine(CUISINE).insert();
+        UUID dessert = new TestRecipes(jdbc).recipe("DESSERT", 600).cuisine(CUISINE).availability("1").insert();
         perform(put(breakfastUrl), """
                 {"recipeId": "%s"}""".formatted(dessert)).andExpect(status().isBadRequest());
 
         UUID eggBreakfast = new TestRecipes(jdbc).recipe("BREAKFAST", 600).cuisine(CUISINE)
-                .ingredients("egg").allergens("EGGS").insert();
+                .availability("1").ingredients("egg").allergens("EGGS").insert();
         perform(put(breakfastUrl), """
                 {"recipeId": "%s"}""".formatted(eggBreakfast)).andExpect(status().isBadRequest());
 
-        UUID breakfast = new TestRecipes(jdbc).recipe("BREAKFAST", 600).cuisine(CUISINE).insert();
+        UUID partial = new TestRecipes(jdbc).recipe("BREAKFAST", 600).cuisine(CUISINE).availability("0.999").insert();
+        UUID unknown = new TestRecipes(jdbc).recipe("BREAKFAST", 600).cuisine(CUISINE).insert();
+        JsonNode options = json(perform(get(breakfastUrl + "/alternatives"), null).andExpect(status().isOk()));
+        for (UUID missing : List.of(partial, unknown)) {
+            assertThat(options).extracting(a -> a.get("recipe").get("id").asText()).doesNotContain(missing.toString());
+            perform(put(breakfastUrl), """
+                    {"recipeId": "%s"}""".formatted(missing)).andExpect(status().isBadRequest());
+        }
+
+        UUID breakfast = new TestRecipes(jdbc).recipe("BREAKFAST", 600).cuisine(CUISINE).availability("1").insert();
         perform(put(breakfastUrl), """
                 {"recipeId": "%s", "portionMultiplier": 2.5}""".formatted(breakfast)).andExpect(status().isBadRequest());
         perform(put(breakfastUrl), """
@@ -453,10 +462,7 @@ class MealPlanControllerTest {
                             .shares(0.18 + random.nextDouble() * 0.14, 0.24 + random.nextDouble() * 0.12)
                             .ingredients(ingredients.toArray(String[]::new))
                             .allergens(allergens.toArray(String[]::new));
-                    if (i == 24) {
-                        builder.availability("0.1");
-                    }
-                    builder.insert();
+                    builder.availability(i == 24 ? "0.9" : "1").insert();
                 }
             }
             catalogCreated = true;

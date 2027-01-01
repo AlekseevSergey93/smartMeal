@@ -1,6 +1,7 @@
 package org.smart.meal.catalog.importer;
 
 import org.smart.meal.catalog.domain.Ingredient;
+import org.smart.meal.catalog.domain.Recipe;
 import org.smart.meal.catalog.domain.RecipeContent;
 import org.smart.meal.catalog.domain.RecipeIngredient;
 import org.smart.meal.i18n.AppLocale;
@@ -10,7 +11,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Builds domain recipe content from parsed JSON-LD: parses ingredient lines, matches them with
@@ -43,7 +47,7 @@ public class RecipeContentFactory {
             ParsedIngredientLine parsedLine = lineParser.parse(line, locale);
             var review = ReviewedRecipeIngredients.review(locale == AppLocale.RU ? sourceUrl : null, parsedLine, stepTexts);
             ParsedIngredientLine calculation = review.calculation();
-            Optional<Ingredient> ingredient = matcher.match(calculation.name(), locale);
+            Optional<Ingredient> ingredient = match(calculation, locale, stepTexts, matcher);
             BigDecimal gramsPerPortion = gramsPerPortion(calculation, ingredient.orElse(null), servings, stepTexts);
             matching.add(new MatchingStats.Line(parsedLine.name(), parsedLine.originalText(),
                     ingredient.map(Ingredient::getCode).orElse(null), unitLabel(parsedLine), gramsPerPortion != null));
@@ -76,6 +80,48 @@ public class RecipeContentFactory {
                 ingredients,
                 steps,
                 RecipeClassifier.equipment(stepTexts));
+    }
+
+    private static Optional<Ingredient> match(ParsedIngredientLine line, AppLocale locale, List<String> steps,
+                                               IngredientMatcher matcher) {
+        String name = locale == AppLocale.RU ? ChickpeaPreparation.name(line.name(), line.unit(), steps) : line.name();
+        return matcher.match(name, locale);
+    }
+
+    /** V34. Only reweigh reviewed source lines that are still bound to their old dictionary entry. */
+    public static void refreshSplitIngredients(Recipe recipe, Map<UUID, Ingredient> ingredients, IngredientMatcher matcher) {
+        List<String> steps = null;
+        var lines = recipe.getIngredients();
+        for (int pos = 0; pos < lines.size(); pos++) {
+            RecipeIngredient old = lines.get(pos);
+            Ingredient parent = old.isMatched() ? ingredients.get(old.getIngredientId()) : null;
+            if (parent == null || old.hasReviewedYield() || !splitLine(parent.getCode(), old.getName())) {
+                continue;
+            }
+            if (steps == null) {
+                steps = recipe.getSteps().stream().map(s -> s.text(AppLocale.RU).orElse("")).toList();
+            }
+            var line = new ParsedIngredientLine(old.getOriginalText(), old.getName(), old.getQuantity(),
+                    old.getUnit(), old.isToTaste());
+            Ingredient target = match(line, AppLocale.RU, steps, matcher).orElseThrow();
+            if (!target.getId().equals(parent.getId())) {
+                lines.set(pos, new RecipeIngredient(target.getId(), line.name(), line.quantity(), line.unit(),
+                        gramsPerPortion(line, target, recipe.getServings(), steps), line.toTaste(), line.originalText()));
+            }
+        }
+    }
+
+    private static boolean splitLine(String parent, String name) {
+        return switch (parent) {
+            case "chickpeas" -> switch (name.toLowerCase(Locale.ROOT)) {
+                case "нут", "консервированный нут", "проростки гороха нут", "пюре из нута", "коричневый нут" -> true;
+                default -> false;
+            };
+            case "bread" -> name.equalsIgnoreCase("Пита");
+            case "sesame" -> name.equalsIgnoreCase("Тахини") || name.equalsIgnoreCase("Кунжутная паста");
+            case "gluten_free_flour" -> name.equalsIgnoreCase("Нутовая мука");
+            default -> false;
+        };
     }
 
     private static BigDecimal gramsPerPortion(ParsedIngredientLine line, Ingredient ingredient,

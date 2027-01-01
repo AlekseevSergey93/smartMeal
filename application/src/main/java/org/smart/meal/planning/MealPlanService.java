@@ -115,7 +115,7 @@ public class MealPlanService {
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(MealCategory.class)));
         List<RecipeCandidate> candidates = candidates(profile, cuisines, categories, Set.of());
         if (candidates.isEmpty()) {
-            throw new MealPlanGenerationException("No recipe matches the restrictions and cuisines");
+            throw new MealPlanGenerationException("No available recipe matches the restrictions and cuisines");
         }
         Map<UUID, BigDecimal> portionCosts = costs.portionCosts(ids(candidates));
         List<PlannerRecipe> plannerRecipes = candidates.stream().map(c -> new PlannerRecipe(c.id(), c.category(),
@@ -258,7 +258,7 @@ public class MealPlanService {
                 Set.of(request.recipeId())).stream().findFirst()
                 .orElseThrow(() -> new InvalidMealPlanException("Recipe " + request.recipeId()
                         + " cannot be planned for " + spec.slot()
-                        + ": it is not active, does not fit the slot or conflicts with the restrictions"));
+                        + ": check ingredient availability, recipe status, meal slot and restrictions"));
 
         BigDecimal multiplier;
         if (request.portionMultiplier() != null) {

@@ -20,7 +20,7 @@
 | source_kcal | numeric | калории порции по данным источника (для сверки) |
 | usda_recalculated | boolean | КБЖУ порции полностью пересчитаны по USDA после расхождения с источником |
 | kcal_portion, protein_portion, fat_portion, carbs_portion, fiber_portion | numeric | рассчитанные КБЖУ порции (денормализованы) |
-| availability_score | numeric 0..1 | доля ингредиентов, доступных в Лимасоле |
+| availability_score | numeric 0..1 | доля доступных небазовых позиций списка покупок |
 | duplicate_of | FK recipe, nullable | ссылка на канонический рецепт |
 | status | enum | `IMPORTED`, `NEEDS_REVIEW`, `ACTIVE`, `HIDDEN` (см. правила) |
 | created_at, updated_at | timestamptz | |
@@ -36,7 +36,7 @@
 - `recipe_duplicate_candidate(recipe_id, candidate_id, title_similarity, ingredient_similarity)` — пограничные пары для ручной проверки
 
 ## Правила
-- В подборе меню участвуют только рецепты со статусом `ACTIVE`, `duplicate_of IS NULL`, с категорией из `MealCategory.STANDALONE` и КБЖУ и `availability_score ≥ порог` (`smartmeal.planning.min-availability`). Пока оценка доступности не рассчитана (`NULL`, до фазы 5 pricing), рецепт фильтр проходит. Отбор — публичный `RecipeCandidateQuery` (вместе с ограничениями пользователя), см. [meal-planning.md](meal-planning.md).
+- В подборе меню участвуют только рецепты со статусом `ACTIVE`, `duplicate_of IS NULL`, с категорией из `MealCategory.STANDALONE` и КБЖУ и `availability_score ≥ порог` (`smartmeal.planning.min-availability`). Порог равен 1 по умолчанию. Если оценка отсутствует, рецепт ждёт пересчёта. [Доступность](pricing.md#доступность-рецептов-и-стоимость-блюд) проверяется также при замене блюда. Отбор — публичный `RecipeCandidateQuery` (вместе с ограничениями пользователя), см. [meal-planning.md](meal-planning.md).
 - КБЖУ пересчитываются при изменении состава. КБЖУ считается, только если у всех строк с весом есть сопоставленный ингредиент с нутриентами; частичная сумма занизила бы калории, поэтому иначе КБЖУ пусты.
 - Статус вычисляется автоматически (кроме `HIDDEN`, который ставится вручную и не меняется):
   - `IMPORTED` — данные неполные: есть несопоставленные строки, КБЖУ не посчитаны или не определена категория;

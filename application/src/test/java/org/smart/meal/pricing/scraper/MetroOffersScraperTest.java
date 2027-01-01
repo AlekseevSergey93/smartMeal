@@ -49,6 +49,7 @@ class MetroOffersScraperTest {
                 {"t":"Beer 0.0% 6x330ml","n":"1","ge":"Drinks","c":"BEER & CIDER"},
                 {"t":"Wine 10.0%","n":"1","ge":"Drinks","c":"WINE"},
                 {"t":"Vodka","n":"1","ge":"Drinks","c":"SPIRITS & MIXERS"},
+                {"t":"Strepsils Honey & Lemon","n":"1","ge":"Confectionery","c":"Mints & Candy"},
                 {"t":"Lurpak Unsalted Foil","n":"1","ge":"Dairy, Cheese & Deli"},
                 {"t":"Sponge Fingers","n":"1","ge":"Pantry"},
                 {"t":"Unknown","n":"1"}];</script>

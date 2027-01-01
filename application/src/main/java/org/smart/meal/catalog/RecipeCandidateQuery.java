@@ -50,7 +50,7 @@ public class RecipeCandidateQuery {
         MapSqlParameterSource params = new MapSqlParameterSource("categories", names(categories));
 
         if (filter.minAvailability() != null) {
-            sql.append(" AND (r.availability_score IS NULL OR r.availability_score >= :minAvailability)");
+            sql.append(" AND r.availability_score >= :minAvailability");
             params.addValue("minAvailability", filter.minAvailability());
         }
         if (!filter.recipeIds().isEmpty()) {

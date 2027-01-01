@@ -172,8 +172,8 @@ smartmeal:
     variants-per-day: 3
     max-shared-recipes: 1       # between two variants of a day
     repeat-interval-days: 3     # a recipe again no earlier than 3 days later (confirmed plans included)
-    # Recipes with a calculated availability score below it are skipped; not calculated yet = allowed
-    min-availability: 0.8
+    # All default shopping items must be available. Unscored recipes wait for pricing.
+    min-availability: 1
     alternatives-limit: 10
   pricing:
     # Opt in on the production server only. Local copies have independent database locks.
@@ -212,6 +212,133 @@ smartmeal:
         - Baby Milk
         - Alcohol
         - Alcoholic Beverages
+        # Tobacco, vaping and smoking accessories
+        - Tobacco Products
+        - Kiosk / Cigarettes & Tobacco
+        - Kiosk / E-cigarettes
+        - Kiosk / Other Tobacco
+        - Kiosk / Smoking Accessories
+        - Cigarettes Accessories🚬
+        - Smoking Accessories
+        - Shisha🚬
+        - Shisha Accessories
+        # Electrical goods. Some stores use icons as part of the actual department name.
+        - Electronics
+        - Electronics & Gadgets
+        - Electrical Appliances
+        - Batteries
+        - Batteries🔋
+        - Batteries 🔋
+        - Batteries & Gadgets 🔋⚡
+        - Batteries ( Mπαταρίες ) ( батарейки )
+        - Bulbs, Lights, Led Lamps
+        - Lamps💡
+        - Extension Cablels & Accessories
+        - Mobile Accessories
+        - Mobile Phones & Accessories 📱🎧
+        - Phone Charges & Earphones🔋
+        - General Products / Batteries
+        - General Products / Electrical Accessories
+        - General Products / Light Bulbs
+        - Home & General / Batteries
+        - Home & General / Light Bulbs
+        - Home & Living / Electrical Devices
+        - Home & Office / Light Bulbs, Batteries
+        - Household & Miscellaneous / Batteries, Chargers,Lambs & Electrical Accessories
+        - Household Products / Electrical Accessories
+        - Household Products / Lighting & Illumination
+        - Household 🏠 / Batteries
+        - Household 🏠 / Electric
+        - Houseware 🍽️ / Batteries And Gadgets
+        - Other Essentials / Electronics
+        # Clothing and footwear
+        - Caps, Hats Sun Protection Material
+        - Gents Garments
+        - Ladies Garments
+        - Shoes & Slippers
+        - Socks & Tights
+        - Socks, Tights & Slippers 🧦
+        - Tights🦵
+        - Women Care 💃 / Ladies Tights
+        - Houseware 🍽️ / Ladies Tights
+        # Kitchenware, including disposable utensils in food departments
+        - Kitchenware
+        - Kitchen Accessories
+        - Kitchen / Cleaning Tools 🍴 / 🍽 Cooking tools 🍽
+        - Authentic Flavors of Asia / Chopsticks & Tableware
+        - Baking / Paper Cups
+        - BBQ Charcoal 🔥 / Bbq Tools
+        - Champagne & Wine 🍾🥂 / Wine Accessories
+        - Cupboard Food / Kitchen Assessories
+        - Ethnic Food / Disposable Items
+        - General Products / Cutlery & Utensils
+        - General Products / Food Storage & Containers
+        - General Products / Glasses & Drinkware
+        - General Products / Japanese Ceramics
+        - General Products / Kitchen Accessories
+        - General Products / Kitchen Utensils
+        - General Products / Plates & Dinnerware
+        - Home & General / Kitchen Utensils & Tableware
+        - Home & Living / Asian Cooking Tools
+        - Home & Living / Bakeware
+        - Home & Living / Bar - Wine - Coffee
+        - Home & Living / Buffet & Serving
+        - Home & Living / Cutting
+        - Home & Living / Dinnerware
+        - Home & Living / Drinkware
+        - Home & Living / Kitchen Storage
+        - Home & Living / Kitchen Tools
+        - Home & Living / Storage & Organization
+        - Home & Office / Bottles, Cups, Plates, Cutleries
+        - Home Baking / Bakeware
+        - Household / Foil Trays & Food Storage
+        - Household / Food Storage
+        - Household & Miscellaneous / Kitchenware 🍽🥄
+        - Household 🏠 / Disposable Items
+        - Houseware 🍲
+        - Houseware 🍽️ / Cooking And Dining
+        - Houseware 🍽️ / Kitchen Appliances
+        - Pic-Nic Tools 🥤
+        - Plastic & Paper Utensils
+        - Paper & Disposables / Disposable Cups
+        - Paper & Disposables / Disposable Plates
+        - Paper & Disposables / Food Containers
+        - Soda, Juice & Drinks 🥤🧃 / Drinking Straws
+        - Stock Clearance / Vivo Cookware
+        # Keep mixed sections such as Superfoods & Supplements and Medicine & Lozenges.
+        - Supplements
+        - Baby Care / Baby Vitamins
+        - Health Care / Vitamins
+        - Health Care / Healing Ointment
+        - Moleqlar / Capsules
+        - Moleqlar / Powders
+        - ⚕ Pharmacy ⚕ / 💊Pain Killers & Tablets
+        # The Various and Craft & Activity Kits sections also contain snacks.
+        - Toys
+        - Toys 🎁👶👧👦
+        - Toys Kid's Fun
+        - Toys&Cards-Παιχνιδια&Τραπουλοχαρτα-Игрушки и карты
+        - Christmas Gifts & Toys
+        - Gifts, Toys, Party / Toys, Board Games
+        - Holiday / Toys
+        - Model Cars
+        - Pokemon TCG & More
+        - Souvenirs, Toys & Bags
+        - Toys & Collectibles / Figures & Collectibles
+        - Toys & Collectibles / Funko POP
+        - Toys & Collectibles / Plush Toys
+        - Toys, Funko POP & Anime Figures / Blind Boxes
+        - Toys, Funko POP & Anime Figures / Figures
+        - Toys, Funko POP & Anime Figures / Funko
+        - Toys, Funko POP & Anime Figures / Lego
+        - Toys, Funko POP & Anime Figures / Nerf Guns
+        - Toys, Funko POP & Anime Figures / Panini
+        - Toys, Funko POP & Anime Figures / Plush Toys
+        - Toys, Funko POP & Anime Figures / Squishies
+        - Toys, Funko POP & Anime Figures / Toys
+        # Cut flowers, garden supplies, indoor/outdoor plants and trees
+        - Garden & Flower Store
+        - Gardening 🪴
       metro:
         - Baby & Special Diet / Baby Care
         - Baby & Special Diet / Baby Food

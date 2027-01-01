@@ -35,6 +35,21 @@ class WoltScraperTest {
     private final ProductImportFilter filter = new ProductImportFilter(null, null, List.of("Food / Beer"), null, null);
 
     @Test
+    void skipsNonFoodByNameBeforeParsingPricesAndReservingTheId() throws IOException {
+        ObjectNode first = page(1, 0, 2, "next");
+        ((ObjectNode) first.get("items").get(0)).put("name", "Strepsils Honey & Lemon").remove("price");
+        ((ObjectNode) first.get("items").get(1)).put("name", "USB-C Charger").remove("price");
+        var stats = new AttemptStats();
+        var result = scraper(uri -> uri.getHost().equals("wolt.com") ? HOME :
+                uri.getQuery().contains("page_token") ? page(2, 0, 1, null).toString() : first.toString())
+                .catalogue(Instant.MAX, stats);
+        assertThat(result.products()).extracting(ScrapedProduct::name).containsExactly("Fruit 0");
+        assertThat(stats.getFiltered()).isEqualTo(2);
+        assertThat(stats.getDuplicates()).isZero();
+        assertThat(stats.getKnownMissing()).isZero();
+    }
+
+    @Test
     void auditCapturesOnlySelectedFieldsAndIdsAndKeepsTheFirstEligibleCopy(@TempDir Path directory)
             throws IOException {
         LocalDate day = LocalDate.of(2026, 12, 26);
