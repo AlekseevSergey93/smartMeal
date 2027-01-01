@@ -91,12 +91,14 @@ def check(src_path, dst_path):
     if [r["id"] for r in src] != [r["id"] for r in dst]:
         errors.append("recipe ids or order differ")
     for where, ru, en in pairs(src, dst):
+        if ru is not None and not ru.strip() and en == ru:
+            continue  # blank source text stays as-is, like TranslationService and the sql command do
         if not en or not en.strip():
             errors.append(f"{where}: missing translation")
             continue
         if CYRILLIC.search(en):
             errors.append(f"{where}: Cyrillic left: {en[:80]}")
-        lost = numbers(ru) - numbers(en)
+        lost = numbers(html.unescape(ru)) - numbers(en)  # "&#189;" is ½, not the number 189
         if lost:
             errors.append(f"{where}: numbers lost {sorted(lost)}")
     for e in errors:
