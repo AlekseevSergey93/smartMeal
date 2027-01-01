@@ -165,9 +165,10 @@ class StoreSyncServiceTest {
         var duplicate = new ScrapedProduct("A", "Dishwasher salt", null, "Home & Cleaning / Salt", null,
                 null, BigDecimal.TEN, null, null, null);
         var pet = new ScrapedProduct("B", "Pet food", null, "Pets", null, null, BigDecimal.ONE, null, null, null);
+        var medicine = product("A", "Strepsils Vitamin C", "2.00", null);
         var food = product("A", "Table salt", "1.00", null);
 
-        var first = sync.sync(scraper(duplicate, pet, food));
+        var first = sync.sync(scraper(duplicate, pet, medicine, food));
         assertThat(first.status()).isEqualTo(RunStatus.SUCCESS);
         assertThat(first.itemsFound()).isOne();
         assertThat(snapshotSize(first.runId())).isOne();

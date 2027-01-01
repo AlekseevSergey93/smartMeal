@@ -43,24 +43,32 @@ public record ProductImportFilter(List<String> excluded, List<String> metro, Lis
     }
 
     private static boolean matches(List<String> rules, String path) {
-        return rules.stream().anyMatch(rule -> path.equals(rule) || path.startsWith(rule + "/"));
+        for (String rule : rules) {
+            if (path.startsWith(rule) && (path.length() == rule.length() || path.charAt(rule.length()) == '/')) {
+                return true;
+            }
+        }
+        return false;
     }
 
+    /** Only skip a whole branch if it can be rejected without seeing individual cards. */
     public boolean excluded(String storeCode, String category) {
+        return excluded(storeCode, category, null);
+    }
+
+    public boolean excluded(String storeCode, String category, String name) {
         String path = normalize(category);
         String code = storeCode.toUpperCase(Locale.ROOT);
-        return matches(excluded, path)
+        boolean excludedPath = matches(excluded, path)
                 || ("METRO".equals(code) && matches(metro, path))
                 || ((code.startsWith("WOLT_") || code.startsWith("SKLAVENITIS_WOLT_")) && matches(wolt, path));
-    }
-
-    /** Apply name exceptions only within METRO's three mixed alcohol sections. */
-    public boolean excluded(String storeCode, String category, String name) {
-        if (!excluded(storeCode, category)) {
-            return false;
+        if (name == null) {
+            return excludedPath;
         }
-        if ("METRO".equalsIgnoreCase(storeCode) && name != null) {
-            String path = normalize(category);
+        if (!excludedPath) {
+            return NonFoodNames.matches(path, SPACES.matcher(name).replaceAll(" "));
+        }
+        if ("METRO".equals(code)) {
             if (path.equals("drinks/spirits & mixers") && MIXER.matcher(name.strip()).find()) {
                 return false;
             }
